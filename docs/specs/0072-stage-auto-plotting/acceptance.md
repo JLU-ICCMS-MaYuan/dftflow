@@ -137,3 +137,17 @@ bash "scripts/build-native.sh" test --release -p epwflow --locked --jobs 2 \
 - 使用标准构建脚本按产品发布 `epw_phonon`、`epw_superconductivity`、`epw_clear`，三者公开入口与新 release 制品 SHA-256 一致。`epw_wannier` 的公开入口保留现用版本，新版本仅在构建缓存中就绪，第 5／6 步入口覆盖尚待活动进程退出。
 - Ubuntu 示例第 1～4 步使用更新后的公开入口，第 5 步使用新 release 构建产物执行 `--plot`。五步全部成功，11 个已有图片文件全部更新，其中 8 张 PNG 解码通过、3 个 SVG 更新；15 份科学日志／XML 和 5 份作业记录的内容及修改时间均不变。证据为 `docs/local/0072-stage-all-plots/ubuntu-all-plots.json`，其中记录实际测试程序路径。
 - 第 6～8 步本轮由隔离进程契约覆盖，不将已有作业的进度或前五步重绘当作新增科学计算验收。
+
+## 2026-11-19：活动进程退出后的固定入口覆盖验证
+
+用户明确授权：
+
+> 我刚刚杀掉了程序使用。你可以编译，覆盖，验证了。
+
+- 本轮检查未发现 `epw_wannier` 进程，用户 Slurm 活动队列为空。重新执行标准 release 构建，全产品发布成功；`epw_phonon`、`epw_wannier`、`epw_superconductivity`、`epw_clear` 四个固定入口与当前 release 制品的 SHA-256 一致，四个 `--help` 均成功。上一轮第 5／6 步入口尚未覆盖的安装限制已解除。
+- 覆盖后重新执行七项 `stage_plot_cli` 专项回归，全部通过。此次未修改产品代码，不重复运行已通过的全套相关检查。
+- Ubuntu 前五步这次全部使用安装后的固定命令重绘，11 个既有图片文件全部更新；15 份科学日志／XML 和 5 份作业记录的内容及修改时间均不变。
+- 使用安装后的 `epw_wannier --stage coarse --plot` 验证第 6 步：五类衰减图的 PNG／SVG／PDF 共 15 个文件生成并通过图片检查，现有输入、科学日志、原生衰减数据和作业记录均未改变，Slurm 队列仍为空。
+- 第 6 步的声子比较图未生成：当前工作目录缺少 `epw_compare.out` 和 `phband.freq`，CLI 对该组返回非零，同时继续完成衰减图。本次没有为了补齐缺失数据恢复或提交计算；这项数据缺口与入口安装成功分别记录。
+
+原始证据位于 `docs/local/0072-stage-all-plots/install-complete/`：`build.log`、`installed.json`、`stage-plot-cli.log`、`ubuntu-all-plots.json` 和 `ubuntu-coarse.json`。本轮只有验收记录发生 Git 变更，用户已有 `examples/MgB2/ubuntu/input.toml` 修改保留。
