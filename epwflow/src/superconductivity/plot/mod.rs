@@ -261,6 +261,34 @@ pub(super) fn parameter_title(dir: &Path) -> String {
     let label = name.split("-Tc").next().unwrap_or(&name);
     label.replace("-mu", ", μc = ")
 }
+/// 第 7 步的显式请求覆盖所有已保存参数组，不由当前输入筛掉旧组。
+pub fn plot_fine_existing(work_root: &Path, results: &Path, formats: &[PlotFormat]) -> Result<PlotReport> {
+    let stage=work_root.join("7.epw-fine");
+    let mut dirs=vec![stage.clone()];
+    for entry in fs::read_dir(&stage)? {
+        let entry=entry?;
+        if entry.file_type()?.is_dir() && entry.file_name().to_string_lossy()
+            .split_once('.').is_some_and(|(n,_)| n.parse::<u64>().is_ok()) {
+            dirs.push(entry.path());
+        }
+    }
+    dirs.sort();
+    let mut report=PlotReport::default();
+    for dir in dirs {
+        let mut task=PlotTask::from_work_dir(&dir,results.join("7.epw-fine").join(dir.strip_prefix(&stage)?))?;
+        if dir==stage && task.data.a2f.is_none() {continue;}
+        task.formats=formats.into();
+        match task.execute_coupling() {
+            Ok(r)=>{report.files.extend(r.files);report.warnings.extend(r.warnings);}
+            Err(error)=>{
+                let message=format!("{}: {error:#}",dir.display());
+                eprintln!("Warning: fine-grid plot: {message}");
+                report.warnings.push(message);
+            }
+        }
+    }
+    Ok(report)
+}
 /// 扫描第 8 步，手动模式不要求清单完成，也不加载或验证科学程序、赝势。
 pub fn plot_existing(
     work_root: &Path,

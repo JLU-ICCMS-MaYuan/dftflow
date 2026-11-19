@@ -82,13 +82,17 @@ impl Request {
         Ok(true)
     }
     fn run(&self, render: impl FnOnce() -> Result<()>) -> Result<()> {
+        self.run_mode(false,render)
+    }
+    fn run_mode(&self, force: bool, render: impl FnOnce() -> Result<()>) -> Result<()> {
         let (cfg,step,label)=self.location()?;
-        if let Some(reason)=super::readable_state::read(&cfg.work_dir,step)?.get(&label,"Failure") {
+        if !force {
+          if let Some(reason)=super::readable_state::read(&cfg.work_dir,step)?.get(&label,"Failure") {
             anyhow::bail!("plot_failed: {reason}; automatic retry is disabled; request plotting explicitly");
-        }
-
-        if self.complete()? {
+          }
+          if self.complete()? {
             return Ok(());
+          }
         }
         let rendered=fs::create_dir_all(&self.dir).map_err(anyhow::Error::from).and_then(|_|render());
         if let Err(error)=rendered {
@@ -160,6 +164,17 @@ pub fn electronic(cfg: &Config, leaf: &str) -> Result<()> {
     pdos
 }
 
+/// 仅从已有 XML、DOS／PDOS 恢复图参，不调用 projwfc 或其他原生程序。
+pub fn redraw_electronic(cfg: &Config) -> Result<()> {
+    let dir=super::stage_results::root(cfg).join("3.qe-electronic");
+    fs::create_dir_all(&dir)?;
+    let fermi=nscf::parse_xml(&nscf_xml(cfg))?.fermi;
+    workspace_plot::qe_bands(cfg,&dir,fermi)?;
+    workspace_plot::qe_dos(cfg,&dir,fermi)?;
+    super::workspace_pdos::export(cfg,&dir,fermi)?;
+    super::combined_plot::electronic(cfg,&dir,&dir)
+}
+
 fn phonon_inputs(cfg: &Config) -> Vec<(PathBuf, PathBuf)> {
     let dir = Step::Phonon.directory(cfg);
     [
@@ -186,8 +201,14 @@ fn phonon_request(cfg: &Config) -> Result<Request> {
 }
 
 pub fn phonon(cfg: &Config) -> Result<()> {
+    phonon_mode(cfg,false)
+}
+pub fn redraw_phonon(cfg: &Config) -> Result<()> {
+    phonon_mode(cfg,true)
+}
+fn phonon_mode(cfg: &Config, force: bool) -> Result<()> {
     let request = phonon_request(cfg)?;
-    request.run(|| {
+    request.run_mode(force,|| {
         let qe = QeSettings::from_config(cfg)?;
         let text = fs::read_to_string(
             Step::Phonon

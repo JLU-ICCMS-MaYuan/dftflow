@@ -46,6 +46,14 @@ fn curve(name: &str, points: Vec<(f64, f64)>) -> Curve {
 }
 
 pub fn run(cfg: &Config) -> Result<()> {
+    run_mode(cfg,true)
+}
+
+/// 显式重绘只读现有插值输出，不创建输入、恢复尝试或执行 EPW。
+pub fn redraw(cfg: &Config) -> Result<()> {
+    run_mode(cfg,false)
+}
+fn run_mode(cfg: &Config, execute: bool) -> Result<()> {
     let Some(kpath) = &cfg.kpath else {
         return Ok(());
     };
@@ -101,7 +109,7 @@ pub fn run(cfg: &Config) -> Result<()> {
         }
         Ok(bands)
     };
-    let bands = super::attempt::run(
+    let bands = if execute { super::attempt::run(
         &cfg.work_dir,
         "comparison-epw",
         &dir,
@@ -131,7 +139,7 @@ pub fn run(cfg: &Config) -> Result<()> {
         },
         outputs,
         |_| Ok(vec![]),
-    )?;
+    )? } else { outputs()? };
     let qe_path = super::comparison::native_path(&path, &reference.points_cartesian, &reciprocal)?;
     let mut curves = Vec::new();
     for (name, positions, values) in [

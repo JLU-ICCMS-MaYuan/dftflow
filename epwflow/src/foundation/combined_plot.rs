@@ -77,17 +77,24 @@ pub fn redraw_stage(cfg: &Config, step: Step) -> Result<Option<std::path::PathBu
     let stage = step.directory(cfg);
     let output = super::stage_results::root(cfg).join(step.directory(cfg).file_name().unwrap());
     let near = output.join("electronic.plot.json");
-    if near.is_file() {
-        let mut data: Figure = store::read(&near)?;
-        data.renderer_version = VERSION;
+    let full = output.join("electronic-from-lowest-to-highest.plot.json");
+    if near.is_file() || full.is_file() {
+        let mut data: Figure = store::read(if near.is_file() {&near} else {&full})?;
+        let mut full_data: Figure = if full.is_file() { store::read(&full)? } else {
+            let mut copy=data.clone();
+            let energies=|| copy.bands.iter().filter(|c|c.name=="QE").flat_map(|c|c.points.iter().map(|p|p.1));
+            copy.bounds=[energies().fold(f64::INFINITY,f64::min),energies().fold(f64::NEG_INFINITY,f64::max)];
+            ensure!(copy.bounds[0].is_finite() && copy.bounds[0]<copy.bounds[1],"data_invalid: missing full-window electronic energy range");
+            copy
+        };
         data.bounds = cfg.plot.bounds();
-        data.dos_reference_bounds = Some(cfg.plot.bounds());
-        write(&output.join("electronic.png"), &data)?;
-        let full = output.join("electronic-from-lowest-to-highest.plot.json");
-        let mut data: Figure = store::read(&full)?;
-        data.renderer_version = VERSION;
-        data.dos_reference_bounds = Some(cfg.plot.bounds());
-        write(&output.join("electronic-from-lowest-to-highest.png"), &data)?;
+        let mut failures=Vec::new();
+        for (name,figure) in [("electronic.png",&mut data),("electronic-from-lowest-to-highest.png",&mut full_data)] {
+            figure.renderer_version=VERSION;
+            figure.dos_reference_bounds=Some(cfg.plot.bounds());
+            if let Err(error)=write(&output.join(name),figure) {failures.push(format!("{name}: {error:#}"));}
+        }
+        ensure!(failures.is_empty(),"plot_failed: {}",failures.join("; "));
         let metadata = output.join("electronic-display.json");
         if metadata.is_file() {
             let mut data: serde_json::Value = store::read(&metadata)?;

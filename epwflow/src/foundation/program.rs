@@ -506,33 +506,57 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
 /// 只重绘目标阶段，绝不通过 refresh_post 补算原生后处理或上游数据。
 fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Result<()> {
     use super::stages::Step;
-    let mut output = super::stage_results::root(cfg).join(stage.directory(cfg).file_name().unwrap());
+    let output = super::stage_results::root(cfg).join(stage.directory(cfg).file_name().unwrap());
+    let mut failures=Vec::new();
+    let mut draw=|name:&str,result:Result<()>| {
+        if let Err(error)=result {
+            let reason=format!("{} / {name}: {error:#}",stage.name());
+            eprintln!("Warning: plot: {reason}");
+            failures.push(reason);
+        }
+    };
     match stage {
-        Step::Scf | Step::Nscf => super::band_ranges::redraw_workspace(cfg, stage)?,
+        Step::Scf | Step::Nscf => draw("band ranges",super::band_ranges::redraw_workspace(cfg, stage)),
         Step::Electronic | Step::Wannier => {
-            if super::combined_plot::redraw_stage(cfg, stage)?.is_none() {
-                if stage == Step::Wannier {
-                    let path = super::wannier_diagnostics::generate(cfg)?;
-                    println!("diagnostic_plots: {}", path.display());
-                    return Ok(());
+            let mut diagnostic_only=false;
+            let combined=(|| {
+                if super::combined_plot::redraw_stage(cfg, stage)?.is_none() {
+                    if stage==Step::Electronic {
+                        return super::workspace_qe_plot::redraw_electronic(cfg);
+                    }
+                    diagnostic_only=true;
+                    eprintln!("Warning: plot: saved electronic bands and DOS unavailable; redrawing existing Wannier diagnostics");
                 }
-                anyhow::bail!("required: saved electronic bands and DOS are needed for stage 3 redraw");
-            }
-            if stage == Step::Electronic && output.join("electronic-band-ranges.json").is_file() {
-                super::band_ranges::redraw_workspace(cfg, stage)?;
+                Ok(())
+            })();
+            draw("electronic combinations",combined);
+            if stage == Step::Electronic {
+                draw("band ranges",super::band_ranges::redraw_workspace(cfg, stage));
+            } else if diagnostic_only || stage.directory(cfg).join("diagnostics").is_dir() {
+                draw("Wannier diagnostics",super::wannier_diagnostics::generate(cfg).map(|path| {
+                    println!("diagnostic_plots: {}",path.display());
+                }));
             }
         }
-        Step::Phonon | Step::Coarse => {
-            ensure!(output.is_dir(), "required: saved plot data directory is missing: {}", output.display());
-            super::stage_results::redraw(&output)?;
+        Step::Phonon => {
+            draw("phonon combination",if output.join("phonon.plot.json").is_file() {
+                super::combined_plot::redraw(&output.join("phonon.plot.json"))
+            } else {super::workspace_qe_plot::redraw_phonon(cfg)});
+        }
+        Step::Coarse => {
+            draw("phonon combination",if output.join("phonon.plot.json").is_file() {
+                super::combined_plot::redraw(&output.join("phonon.plot.json"))
+            } else {crate::interpolation::phonon_comparison::redraw(cfg)});
+            draw("real-space decay",if output.join("decay.plot.json").is_file() {
+                crate::delivery::decay::redraw(&output)
+            } else {crate::delivery::decay::collect(&stage.directory(cfg).join("epw_coarse.in"),&output)});
         }
         Step::Fine => {
-            let source = crate::interpolation::fine::directory(cfg)?;
-            output = output.join(source.file_name().unwrap());
-            let mut task = crate::superconductivity::plot::PlotTask::from_work_dir(&source, output.clone())?;
-            task.formats = cfg.plot.formats()?;
-            let report = task.execute_coupling()?;
-            ensure!(!report.files.is_empty(), "required: no usable fine-grid spectrum data in {}", source.display());
+            let report=crate::superconductivity::plot::plot_fine_existing(
+                &cfg.work_dir,&super::stage_results::root(cfg),&cfg.plot.formats()?,
+            )?;
+            ensure!(!report.files.is_empty(),"required: no usable fine-grid spectrum data in {}",stage.directory(cfg).display());
+            println!("fine_grid_plots: {}\nplot_warnings: {}",report.files.len(),report.warnings.len());
         }
         Step::Superconductivity => {
             let report = crate::superconductivity::plot::plot_existing(
@@ -542,6 +566,7 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
             println!("superconductivity_plots: {}\nplot_warnings: {}", report.files.len(), report.warnings.len());
         }
     }
+    ensure!(failures.is_empty(),"plot_failed: {}",failures.join("; "));
     super::readable_state::update(&cfg.work_dir, stage, |doc| {
         doc.remove("Plot failure");
         Ok(())
