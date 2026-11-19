@@ -187,10 +187,7 @@ impl PlotTask {
     }
     /// 五类图独立并行；日志在全部线程结束后一次写入，缺失或损坏数据不传播至科学流程。
     pub fn execute(&self) -> Result<PlotReport> {
-        ensure!(!self.formats.is_empty(), "plot formats cannot be empty");
-        fs::create_dir_all(&self.result_dir)?;
-        type Draw = fn(&PlotTask) -> Result<Option<Vec<Panel>>>;
-        let jobs: [(&str, Draw); 5] = [
+        self.execute_jobs(&[
             ("coupling_strength", coupling::plot_coupling_triple),
             (
                 "gap_imaginary_real",
@@ -199,9 +196,17 @@ impl PlotTask {
             ("aniso_gap_vs_T", gap_temperature::plot_aniso_gap_vs_t),
             ("iso_gap_vs_T", gap_temperature::plot_iso_gap_vs_t),
             ("superconducting_dos", dos::plot_superconducting_dos),
-        ];
+        ])
+    }
+    /// 第 7 步只画已有谱及耦合分布，不请求第 8 步的能隙或 DOS。
+    pub fn execute_coupling(&self) -> Result<PlotReport> {
+        self.execute_jobs(&[("coupling_strength", coupling::plot_coupling_triple)])
+    }
+    fn execute_jobs(&self, jobs: &[(&str, fn(&PlotTask) -> Result<Option<Vec<Panel>>>)]) -> Result<PlotReport> {
+        ensure!(!self.formats.is_empty(), "plot formats cannot be empty");
+        fs::create_dir_all(&self.result_dir)?;
         // 独立线程池最多五路，防止宿主线程数放大 PDF 转换内存。
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(5).build()?;
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(jobs.len()).build()?;
         let files = pool.install(|| {
             jobs.par_iter()
                 .flat_map(|(name, draw)| {

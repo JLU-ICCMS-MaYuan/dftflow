@@ -532,10 +532,19 @@ fn render(r: &Report) -> (String, u32, u32) {
 
 /// 阶段完成／复用后生成诊断，不把不合法窗口当作有效科学结果。
 pub fn generate(cfg: &Config, step: Step) -> Result<()> {
+    generate_mode(cfg, step, false)
+}
+
+/// 显式请求总是用现有 XML 和当前能窗重绘，即使自动绘图缓存仍有效。
+pub fn redraw_workspace(cfg: &Config, step: Step) -> Result<()> {
+    generate_mode(cfg, step, true)
+}
+
+fn generate_mode(cfg: &Config, step: Step, force: bool) -> Result<()> {
     let (dir, sources, key) = request(cfg, step)?;
     let stem = format!("{}-band-ranges", step.name());
     let files = ["png", "svg", "json"].map(|ext| format!("{stem}.{ext}"));
-    if !current(&dir, &stem, &key) {
+    if force || !current(&dir, &stem, &key) {
         fs::create_dir_all(&dir)?;
         let mut report = summarize(cfg, step, sources.clone(), key)?;
         let (svg, width, height) = render(&report);
