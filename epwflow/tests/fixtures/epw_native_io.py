@@ -67,7 +67,7 @@ if coarse or reread:
             Path(name).write_text('# R [Ang] max matrix element [Ry]\n0.0 1.0\n2.0 1.0D-2\n2.0 2.0D-2\n4.0 0.0\n')
     if coarse:
         # 实际 EPW 在写完粗矩阵后仍加载插值网格，不能靠替身放过缺失网格。
-        if value('elph')=='.true.':
+        if value('elph')=='.true.' and not re.search(r'(?m)^\s*interpolate\s*=\s*\.false\.',text):
             for axis in (1,2,3):
                 assert int(value('nkf'+str(axis)))==int(value('nk'+str(axis)))>0, '粗阶段缺少同源 NSCF k 网格'
                 assert int(value('nqf'+str(axis)))==int(value('nq'+str(axis)))>0, '粗阶段缺少同源 PH q 网格'

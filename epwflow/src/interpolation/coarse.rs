@@ -163,12 +163,13 @@ pub(super) fn prepare_coarse(epw_cfg: &EpwConfig, work: &Path) -> Result<()> {
     }
     fs::write(
         dir.join("epw_coarse.in"),
-        epw_cfg.native_input(
+        if crate::foundation::layout::enabled(work) { epw_cfg.coarse_model_input("./out",
+            &crate::foundation::workspace_data::relative(&dir,&crate::foundation::stages::Step::Phonon.directory_in(work).join("save"))?.to_string_lossy())? } else { epw_cfg.native_input(
             super::epw_config::NativeStage::ReuseWannier,
             "./out",
             &if crate::foundation::layout::enabled(work) {crate::foundation::workspace_data::relative(&dir,&crate::foundation::stages::Step::Phonon.directory_in(work).join("save"))?.to_string_lossy().into_owned()}else{"./save".into()},
             epw_cfg.cfg.interpolation.phonon_smearings_mev[0],
-        )?,
+        )? },
     )?;
     Ok(())
 }
@@ -176,7 +177,12 @@ pub(super) fn prepare_coarse(epw_cfg: &EpwConfig, work: &Path) -> Result<()> {
 pub fn collect_coarse(work: &Path, epw_cfg: &EpwConfig) -> Result<CoarseResult> {
     let dir = crate::foundation::layout::path(&work, "coarse");
     let expected = epw_cfg.native_input(super::epw_config::NativeStage::ReuseWannier, "./out", &if crate::foundation::layout::enabled(work) {crate::foundation::workspace_data::relative(&dir,&crate::foundation::stages::Step::Phonon.directory_in(work).join("save"))?.to_string_lossy().into_owned()}else{"./save".into()}, epw_cfg.cfg.interpolation.phonon_smearings_mev[0])?;
-    let normalize = |text: &str| text.lines().map(|line| line.split('!').next().unwrap_or("")).flat_map(str::split_whitespace).collect::<Vec<_>>().join(" ");
+    let normalize = |text: &str| { let mut lines = text.lines().filter(|line| {
+        let key = line.split_once('=').map(|(k,_)|k.trim());
+        !crate::foundation::layout::enabled(work) || !key.is_some_and(|k|
+            ["interpolate", "nkf1", "nkf2", "nkf3", "nqf1", "nqf2", "nqf3", "filkf", "filqf"].contains(&k))
+    }).map(|line| line.split('!').next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ")).filter(|line|!line.is_empty()).collect::<Vec<_>>();
+        lines.sort(); lines.join("\n") };
     ensure!(normalize(&fs::read_to_string(dir.join("epw_coarse.in"))?) == normalize(&expected),
         "input_conflict: The coarse grid actually entered does not match the current parameter");
     super::native::checked_log(&fs::read_to_string(scientific_logs::output(&dir, "epw_coarse"))?, 0)?;

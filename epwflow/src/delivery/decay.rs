@@ -241,8 +241,6 @@ where
 }
 
 fn render_all(dir: &Path, data: &Data) -> Result<()> {
-    let mut options = svg2pdf::usvg::Options::default();
-    options.fontdb_mut().load_system_fonts();
     for (i, name) in FIGURES.iter().enumerate() {
         let size = if i == 4 { (1600, 1100) } else { (1000, 700) };
         let svg = dir.join(format!("{name}.svg"));
@@ -252,10 +250,7 @@ fn render_all(dir: &Path, data: &Data) -> Result<()> {
             data,
             i,
         )?;
-        let tree = svg2pdf::usvg::Tree::from_str(&fs::read_to_string(&svg)?, &options)?;
-        let pdf = svg2pdf::to_pdf(&tree, Default::default(), Default::default())
-            .map_err(|e| anyhow::anyhow!("PDF conversion failed: {e}"))?;
-        fs::write(dir.join(format!("{name}.pdf")), pdf)?;
+        qf_plot::svg_to_pdf(&fs::read_to_string(&svg)?, &dir.join(format!("{name}.pdf")))?;
     }
     Ok(())
 }

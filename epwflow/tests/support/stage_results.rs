@@ -43,6 +43,18 @@ impl Case {
         }
         use std::{io::Write, os::unix::fs::MetadataExt};
         let (step, doc) = allocation.unwrap();
+        if step == Step::Coarse && doc.sections.keys().any(|s|s.starts_with("Coarse task · ")) {
+            if doc.get("Coarse task · model","Status")==Some("submitted") {
+                let output=self.coarse_execute_task("model");
+                if !output.status.success() {return output;}
+            }
+            for branch in ["phonon-band","phonon-dos"] {
+                if logs::read(&cfg.work_dir,step).unwrap().get(&format!("Coarse task · {branch}"),"Status")==Some("submitted") {
+                    self.coarse_execute_task(branch);
+                }
+            }
+            return self.coarse_execute_task("finalize");
+        }
         if step == Step::Electronic {
             for branch in ["qe_eband", "qe_eledos"] {
                 if logs::read(&cfg.work_dir, step).unwrap().get(&format!("Electronic branch · {branch}"), "Status") == Some("submitted") {

@@ -1089,6 +1089,7 @@ pub fn evidence(cfg: &Config, step: Step) -> Result<Vec<Identity>> {
                 return false;
             }
             if step==Step::Coarse && (name.starts_with("epw_compare") || matches!(name.as_ref(),"phband.freq"|"band.eig"|"kpoints.dat"|"qpoints.dat"|"reuse-decision.json")) {return false;}
+            if step==Step::Coarse && (rel.starts_with("phonon-band/") || rel.starts_with("phonon-dos/")) {return false;}
             if matches!(step, Step::Coarse | Step::Superconductivity)
                 && (rel.starts_with("batch-finalization.lock/")
                     || rel.starts_with("comparison/")

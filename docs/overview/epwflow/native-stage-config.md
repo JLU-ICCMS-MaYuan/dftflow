@@ -24,7 +24,7 @@ conv_thr = 1e-6 # Ry
 | `3.qe-electronic` | 主段为能带 PW；`.bands` 为 bands.x，`.dos` 为 dos.x，`.projwfc` 为 projwfc.x |
 | `4.qe-phonon-nosplit/index/coords` | 只选实际模式；主段为 PH，`.q` 为 index/coords 逐 q PH，`.q2r/.dispersion/.dos` 为后处理 |
 | `5.epw-wannier` | 主段为 EPW；`.wannier90` 为内嵌 Wannier90 参数，`.postw90` 为 DOS 重读 |
-| `6.epw-coarse` | 主段为粗网格 EPW；`.q2r/.matdyn/.comparison` 为独立比较调用 |
+| `6.epw-coarse` | 主段生成粗模型；路径与 DOS 两分支由本阶段工作流生成，旧比较子段仅兼容历史调用 |
 | `7.epw-fine` | 主段为细网格 EPW；可选 `.spectra.名称` 为完整独立的额外展宽调用 |
 | `8.epw-superconductivity` | `.iso/.aniso` 两个独立求解调用，各自填写 temps、muc、nsiter 等 |
 
@@ -132,3 +132,10 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 第 8 步若要补齐 Mori Fig. 7／9 所需数据，在 iso 和 aniso 两个 `INPUTEPW` 配置中设置 `lpade = true`、`npade = 50`。EPW 5.9 的 Padé 路径会自动调用 `dos_quasiparticle` 生成 `qdos_*`，不添加 `qdos_k`；qdos 第二列已经是 `N_S/N_F`。结果图写入配置目录下的 `run/results/8.epw-superconductivity/`（work_dir=run）。
 
 2026-11-19 方案 B 实跑已验证：iso/aniso 各 20／30／40 K 收敛，生成 Padé 与 qdos；aniso 目录生成五类图三格式共 15 个文件，iso 目录生成可用图共 12 个。此前合成样本与缺数据回测记录仍保留在 0076 验收文档。
+
+
+## 第 6 步两个独立插值请求（0077）
+
+主段使用 `interpolate=false` 保存粗模型；新分支从主段获取物理参数，不要求配置旧 `comparison` 子段。程序为两个分支分别生成重读控制、单个电子 Γ 点及完整 q 选择；均匀 q 点只放在 DOS 分支，高对称 q 点只放在路径分支。
+
+`[workflow."6.epw-coarse"].points_per_edge` 控制路径，`dos_qmesh=[12,12,12]` 控制 DOS 网格。主段不再填写本步不用的密 `nkf/nqf`；第 7 步自行声明其细网格。`interpolate`、`prtgkk` 按原生布尔类型读取，字符串形式拒绝。分支采用 `prtgkk=true` 与 100 eV 打印窗口，原生矩阵元日志的含义仍是 g(Γ,q)。

@@ -199,8 +199,8 @@ ngaussw = 0
 efermi_read = true
 nk = [6, 6, 6]
 nq = [3, 3, 3]
-nkf = [40, 40, 40]
-nqf = [20, 20, 20]
+nkf = [12, 12, 12]
+nqf = [6, 6, 6]
 epwread = false
 epwwrite = true
 wannierize = true
@@ -246,6 +246,8 @@ dos_smr_fixed_en_width = 0.1
 dos_smr_type = "gauss"
 
 [workflow."6.epw-coarse"]
+# DOS 分支独立使用均匀 q 网格；路径分支由 points_per_edge 控制。
+dos_qmesh = [12, 12, 12]
 # EPW 声子比较独立采样，不为差值统计匹配 QE 点数（0043）。
 points_per_edge = 20
 
@@ -271,13 +273,12 @@ efermi_read = true
 nk = [6, 6, 6]
 nq = [3, 3, 3]
 epwread = false
+interpolate = false # 先保存粗模型；两个重读分支再分别插值。
 epwwrite = true
 wannierize = false
 ephwrite = false
 eliashberg = false
 band_plot = false
-nkf = [40, 40, 40]
-nqf = [20, 20, 20]
 
 [stages."7.epw-fine"]
 # fsthick/degaussw/wscut/gap_edge：eV；degaussq：meV；eps_acoustic：cm^-1；temps：K。
@@ -310,8 +311,8 @@ laniso = false
 mp_mesh_k = true
 nstemp = 1
 temps = [ 5.0,]
-nkf = [40, 40, 40]
-nqf = [20, 20, 20]
+nkf = [12, 12, 12]
+nqf = [6, 6, 6]
 
 [workflow."8.epw-superconductivity"]
 task = "gap"
@@ -358,8 +359,8 @@ nqstep = 500
 iverbosity = 2
 eps_acoustic = 1.0
 mp_mesh_k = true
-nkf = [40, 40, 40]
-nqf = [20, 20, 20]
+nkf = [12, 12, 12]
+nqf = [6, 6, 6]
 
 [stages."8.epw-superconductivity".aniso]
 # fsthick/degaussw/wscut/gap_edge：eV；degaussq：meV；eps_acoustic：cm^-1；temps：K。
@@ -399,5 +400,5 @@ nqstep = 500
 iverbosity = 2
 eps_acoustic = 1.0
 mp_mesh_k = true
-nkf = [40, 40, 40]
-nqf = [20, 20, 20]
+nkf = [12, 12, 12]
+nqf = [6, 6, 6]

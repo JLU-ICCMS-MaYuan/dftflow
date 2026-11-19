@@ -24,7 +24,8 @@ fn issue_0072_six_stage_image_inventory() {
         let doc = epwflow::foundation::readable_state::read(&c.root.join("run"), step).unwrap();
         assert_eq!(doc.get("Stage allocation", "Status"), Some("submitted"), "{stage}: must submit a whole-stage allocation");
         let script = epwflow::foundation::readable_state::resolve(&c.root.join("run"), doc.get("Stage allocation", "Script").unwrap());
-        assert!(fs::read_to_string(script).unwrap().contains(&format!("--allocated-stage {stage}")));
+        let entry=if stage=="coarse" {"--coarse-task model".to_owned()} else {format!("--allocated-stage {stage}")};
+        assert!(fs::read_to_string(script).unwrap().contains(&entry));
         success(c.stage_execute());
         let mut names = fs::read_dir(c.root.join("run/results").join(folder)).unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

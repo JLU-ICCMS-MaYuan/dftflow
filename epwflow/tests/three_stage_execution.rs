@@ -64,6 +64,7 @@ impl Case {
             );
         }
         c.script("epw.x", &format!(r#"#!/usr/bin/python3
+# DFTFLOW_EPW_INTERPOLATE=1
 import io,pathlib,re,runpy,sys
 root=pathlib.Path({root})
 text=pathlib.Path(sys.argv[sys.argv.index('-inp')+1]).read_text() if '-inp' in sys.argv else sys.stdin.read()
@@ -1878,5 +1879,7 @@ mod stage_auto_plotting_0072;
 mod stage_plot_cli;
 #[path = "support/electronic_parallel_0073.rs"]
 mod electronic_parallel_0073;
+#[path = "support/coarse_parallel_0077.rs"]
+mod coarse_parallel_0077;
 #[path = "support/superconductivity_plot_0076.rs"]
 mod superconductivity_plot_0076;

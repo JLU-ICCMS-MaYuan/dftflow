@@ -73,6 +73,8 @@ struct Options {
     allocated_stage: Option<super::stages::Step>,
     #[arg(long, hide = true, value_parser = ["qe_eband", "qe_eledos"])]
     electronic_branch: Option<String>,
+    #[arg(long, hide = true, value_parser = ["model", "phonon-band", "phonon-dos", "finalize"])]
+    coarse_task: Option<String>,
     #[arg(long, hide = true)]
     phonon_task: Option<String>,
     #[arg(long, hide = true)]
@@ -172,6 +174,11 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             &o.config, branch, o.resume,
             o.allocation_id.as_deref().context("allocation: electronic branch allocation ID missing")?,
         );
+    }
+    if let Some(task) = &o.coarse_task {
+        ensure!(phase == Phase::Wannier, "configuration: coarse tasks belong to epw_wannier");
+        return super::coarse_parallel::allocated(&o.config, task, o.resume,
+            o.allocation_id.as_deref().context("allocation: coarse task allocation ID missing")?);
     }
     if let Some(stage) = o.allocated_stage {
         return super::workspace::allocated(
@@ -544,6 +551,7 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
             } else {super::workspace_qe_plot::redraw_phonon(cfg)});
         }
         Step::Coarse => {
+            draw("independent phonon data",crate::interpolation::phonon_comparison::export_existing(cfg));
             draw("phonon combination",if output.join("phonon.plot.json").is_file() {
                 super::combined_plot::redraw(&output.join("phonon.plot.json"))
             } else {crate::interpolation::phonon_comparison::redraw(cfg)});

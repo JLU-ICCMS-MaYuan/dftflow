@@ -11,6 +11,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
 pub(crate) fn check_active(cfg: &Config, own: Option<&str>) -> Result<()> {
     crate::qe_data::phonon_parallel::check_active(cfg, own)?;
     super::electronic_parallel::check_active(cfg)?;
+    super::coarse_parallel::check_active_except(cfg,own)?;
     native_jobs::check_orphan_jobs(cfg)?;
     for step in Step::ALL {
         let doc = log::read(&cfg.work_dir, step)?;
@@ -101,6 +102,9 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         return super::native_workspace::advance(config, target, submit, resume);
     }
     let cfg = super::readable_state::load_config(config)?;
+    if target == Step::Coarse && super::layout::enabled(&cfg.work_dir) {
+        return super::coarse_parallel::prepare(config, resume, submit);
+    }
     if target == Step::Phonon && crate::qe_data::phonon_parallel::enabled(&cfg) {
         return crate::qe_data::phonon_parallel::prepare(&cfg, config, resume, submit);
     }
@@ -311,6 +315,9 @@ pub fn start(config: &Path, target: Step, submit: bool) -> Result<()> {
 }
 pub fn start_allocated(config: &Path, target: Step, resume: bool) -> Result<()> {
     let cfg = super::readable_state::load_config(config)?;
+    if target == Step::Coarse && super::layout::enabled(&cfg.work_dir) {
+        return super::coarse_parallel::run_local(config, resume);
+    }
     check_active(&cfg, None)?;
     let generation = store::token();
     let job = std::env::var("SLURM_JOB_ID")
@@ -324,8 +331,11 @@ pub fn start_allocated(config: &Path, target: Step, resume: bool) -> Result<()> 
 }
 /// 仅删除已确认不再运行的旧内容，保留阶段根 inode。
 pub(super) fn archive_step(cfg: &Config, step: Step) -> Result<()> {
+    archive_step_owned(cfg,step,None)
+}
+pub(super) fn archive_step_owned(cfg: &Config, step: Step, own: Option<&str>) -> Result<()> {
     super::electronic_reuse::invalidate(step);
-    check_active(cfg, None)?;
+    check_active(cfg, own)?;
     native_jobs::check_groups(cfg)?;
     let dir = step.directory(cfg);
     fs::create_dir_all(&dir)?;

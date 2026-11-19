@@ -145,12 +145,18 @@ pub fn parameters(cfg: &Config, step: Step) -> Result<Value> {
     }
     if step == Step::Coarse {
         native.as_object_mut().unwrap().remove("comparison");
+        if let Some(input) = native.get_mut("epw").and_then(|v|v.get_mut("INPUTEPW")).and_then(Value::as_object_mut) {
+            for key in ["interpolate", "nkf1", "nkf2", "nkf3", "nqf1", "nqf2", "nqf3", "filkf", "filqf", "prtgkk"] {
+                input.remove(key);
+            }
+        }
     }
     if let Some(workflow) = native.get_mut("workflow").and_then(Value::as_object_mut) {
         workflow.remove("phonon_sigma_cm1");
         if matches!(step, Step::Wannier | Step::Coarse) {
             workflow.remove("points_per_edge");
         }
+        if step == Step::Coarse { workflow.remove("dos_qmesh"); }
         if let Some(derived) = workflow.get_mut("derived").and_then(Value::as_object_mut) {
             derived.retain(|key, _| {
                 !(step == Step::Wannier && key.starts_with("electron_dos."))

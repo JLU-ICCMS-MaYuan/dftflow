@@ -222,12 +222,12 @@ Linux 上配置 `DFTFLOW_NATIVE_PREFIX` 时，自动设置私有 ELF interpreter
 各 flow 统一采用 `[slurm].header` 多行字符串填写 Slurm 文件头，MPI 启动参数由 launcher／现有程序启动命令指定。EPW 已删除整个 `[resources]`，不再自动补写或通过 sbatch 参数覆盖分区、节点数和任务数。旧输入须迁移，历史冻结快照不手改；示例见 [EPW 配置说明](epwflow/README.md#slurm-文件头)。
 
 SCF／NSCF 的原始电荷密度和波函数不做哈希、大小、非空、存在性或文件集合核对，实际复制和原生读取保留；其他科学证据照常验证，见 [0067](docs/specs/0067-unchecked-density-wavefunctions/spec.md)。
-修改当前配置后执行 `epw_wannier --stage wannier -s`，直接读取必要的既有 NSCF 数据，缺失时停止，不补算上游。第 1～4 步也在当前阶段完成后自动生成各自的 QE 图，第 3 步正常图含元素 PDOS；八个阶段均支持 `--stage <阶段> --plot`，例如 `epw_phonon -c "input.toml" --stage scf --plot`；使用已有数据立即重绘并覆盖当前图片，无需 Slurm 分配，不搭配 `-s`、`-r` 或 `--resume`，数据不足时报错。每次重绘覆盖该步骤全部现有图种；第 3 步包括范围诊断和两张组合图，第 5 步包括已有拟合诊断，第 6 步包括全部五张衰减图。第 7／8 步遍历全部已保存参数组；缺数据明确报告，不静默跳过。八步命令见 [EPW 总览](docs/overview/epwflow/README.md)。独立结果目录仍支持 `--plot --results`。第 5 步在一个 Slurm 分配内自动完成拟合、核验、能带／DOS 后处理和绘图；`--stage coarse -s` 同样自动完成第 6 步粗网格、路径插值与 QE／EPW 比较绘图。两步脚本从开始调用阶段 CLI，无需重复命令推进后处理。
+修改当前配置后执行 `epw_wannier --stage wannier -s`，直接读取必要的既有 NSCF 数据，缺失时停止，不补算上游。第 1～4 步也在当前阶段完成后自动生成各自的 QE 图，第 3 步正常图含元素 PDOS；八个阶段均支持 `--stage <阶段> --plot`，例如 `epw_phonon -c "input.toml" --stage scf --plot`；使用已有数据立即重绘并覆盖当前图片，无需 Slurm 分配，不搭配 `-s`、`-r` 或 `--resume`，数据不足时报错。每次重绘覆盖该步骤全部现有图种；第 3 步包括范围诊断和两张组合图，第 5 步包括已有拟合诊断，第 6 步包括全部五张衰减图。第 7／8 步遍历全部已保存参数组；缺数据明确报告，不静默跳过。八步命令见 [EPW 总览](docs/overview/epwflow/README.md)。独立结果目录仍支持 `--plot --results`。第 5 步在一个 Slurm 分配内自动完成拟合、核验、能带／DOS 后处理和绘图；`--stage coarse -s` 自动完成第 6 步粗模型生成，随后独立提交 Γ 电子点上的路径和均匀 q 网格重读作业，再核验并生成 QE／EPW 对比图。两个分支分别导出 `epw_phband.dat`、`epw_phdos.dat`，恢复只补失败分支。DOS 网格使用 `[workflow."6.epw-coarse"].dos_qmesh`，第 7 步密网格不变。
 `--stage coarse` 到粗网格，`epw_superconductivity --stage fine` 到细网格。
 
 各阶段 `reuse` 按来源列出实际接续文件，续行缩进 7 空格；不递归核验历史阶段或刷新其他阶段图表。第 7 步即使只有一组参数，也使用 `7.epw-fine/01.k40x40x40-q20x20x20-fsthick0.4eV-degaussw0.1eV/` 这样的子目录；第 8 步逐文件软链接所选组的细矩阵。详见 [当前文件接续规则](docs/overview/epwflow/preflight-and-reuse.md)。
 
-第 3 步 `--stage electronic -s` 同时提交能带和 DOS 两个独立分支（各分支内部顺序执行），两边核验成功后由依赖作业统一绘图；失败后 `--resume -s` 只补失败分支，成功 PW／DOS 保留。已有分配内 `-r` 顺序执行，避免 MPI 超额。第 5 步完成电子能带／总 DOS 对比，第 6 步完成声子谱／TDOS 对比及总览，图片、数据和来源按阶段保存在工作区根 `results/`。
+第 3 步 `--stage electronic -s` 同时提交能带和 DOS 两个独立分支（各分支内部顺序执行），两边核验成功后由依赖作业统一绘图；失败后 `--resume -s` 只补失败分支，成功 PW／DOS 保留。已有分配内 `-r` 顺序执行，避免 MPI 超额。第 5 步完成电子能带／总 DOS 对比，第 6 步完成声子谱／TDOS 对比及实空间衰减图，图片、数据和来源按阶段保存在工作区根 `results/`。
 第 3 步通过两个独立分支和依赖收尾作业完成后处理，第 4～6 步在阶段分配内自动完成科学核验与绘图；第 7／8 步原生作业结束后再次执行相同公开命令核验和推进；第 5 步不等待声子。详见[阶段结果说明](docs/specs/0050-epw-stage-results/quickstart.md)。
 输入、按目的命名的 `.sh` 和科学输出位于各实际计算目录，空 pool 在生成、提交及脚本启动时阻断。
 旧工作区可只读核验后一次性导入，不为目录改版重跑 QE。

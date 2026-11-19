@@ -137,6 +137,9 @@ impl Config {
             positive(c.electronic_sigma_ev,"stages.5.epw-wannier.electron_dos.postw90.dos_smr_fixed_en_width")?;
             positive(c.phonon_sigma_cm1,&format!("stages.{ph}.workflow.phonon_sigma_cm1"))?;
         }
+        if self.native_value::<serde_json::Value>(&[super::native_config::COARSE,"workflow","dos_qmesh"]).is_ok() {
+            crate::interpolation::phonon_comparison::dos_grid(self)?;
+        }
         ensure!(!self.pseudos.is_empty()&&self.pseudos.keys().all(|s|!s.is_empty()&&s.chars().all(|c|c.is_ascii_alphabetic())),"configuration: pseudos: requires a nonempty element-to-file mapping");
         for (el,mass) in &self.atomic_masses {ensure!(self.pseudos.contains_key(el),"configuration: stages.1.qe-scf.pw.ATOMIC_SPECIES: {el} has no declared pseudopotential element");positive(*mass,&format!("stages.1.qe-scf.pw.ATOMIC_SPECIES.{el}"))?;}
         for (n,p) in self.programs.iter() {

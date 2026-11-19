@@ -29,6 +29,21 @@ fn quoted(value: &str) -> Result<String> {
 }
 
 impl<'a> EpwConfig<'a> {
+    /// 粗模型与细插值分开；旧原生版本使用既有粗网格接续。
+    pub fn coarse_model_input(&self, outdir: &str, dvscf_dir: &str) -> Result<String> {
+        let input = self.native_input(NativeStage::ReuseWannier, outdir, dvscf_dir,
+            self.cfg.interpolation.phonon_smearings_mev[0])?;
+        let supports = supports_interpolate(&self.cfg.programs.epw.path)?;
+        let mut values = vec![("band_plot", ".false.".into())];
+        if supports { values.push(("interpolate", ".false.".into())); }
+        else {
+            for (names,grid) in [(["nkf1","nkf2","nkf3"],self.cfg.qe.nscf.k_grid),(["nqf1","nqf2","nqf3"],self.cfg.phonon.q_grid)] {
+                for (name,n) in names.into_iter().zip(grid) {values.push((name,n.to_string()));}
+            }
+        }
+        Ok(input_controls(&input, &values,
+            &["nkf1", "nkf2", "nkf3", "nqf1", "nqf2", "nqf3", "filkf", "filqf", "interpolate"]))
+    }
     pub fn from_config(cfg: &'a config::Config) -> Result<Self> {
         Ok(Self {
             cfg,
@@ -354,7 +369,8 @@ impl<'a> EpwConfig<'a> {
         // EPW 5.9 写完粗矩阵后仍进入 use_wannier，必须提供可加载的网格。
         // 粗阶段沿用已有 NSCF/PH 网格，不生成独立抽样点文件。
         let grids = match stage {
-            NativeStage::ReuseWannier => Some([
+            NativeStage::ReuseWannier if self.cfg.native_value::<u32>(&[COARSE,"epw","INPUTEPW","nkf1"]).is_ok()
+                && self.cfg.native_value::<u32>(&[COARSE,"epw","INPUTEPW","nqf1"]).is_ok() => Some([
                 ("nkf", self.cfg.qe.nscf.k_grid),
                 ("nqf", self.cfg.phonon.q_grid),
             ]),
@@ -418,9 +434,51 @@ impl<'a> EpwConfig<'a> {
     }
 }
 
+/// 识别真实模块变量符号，不把自然语言 interpolated 当作 namelist 能力。
+pub(crate) fn supports_interpolate(path: &std::path::Path) -> Result<bool> {
+    use std::{collections::HashMap, sync::{Mutex,OnceLock}, time::SystemTime};
+    type Key=(std::path::PathBuf,u64,SystemTime);
+    static CACHE:OnceLock<Mutex<HashMap<Key,bool>>>=OnceLock::new();
+    let metadata=std::fs::metadata(path)?;
+    let key=(path.to_owned(),metadata.len(),metadata.modified()?);
+    let mut cache=CACHE.get_or_init(Default::default).lock().map_err(|_|anyhow::anyhow!("execution_failed: EPW capability cache unavailable"))?;
+    if let Some(value)=cache.get(&key) {return Ok(*value);}
+    let bytes=std::fs::read(path)?;
+    let symbols:&[&[u8]]=&[b"input_mp_interpolate_",b"__input_MOD_interpolate",b"input_interpolate_",b"DFTFLOW_EPW_INTERPOLATE=1"];
+    let supported=symbols.iter().any(|symbol|bytes.windows(symbol.len()).any(|w|w==*symbol));
+    cache.insert(key,supported);
+    Ok(supported)
+}
+
+/// 仅替换当前调用拥有的原生控制项，避免重复 namelist 字段。
+pub(crate) fn input_controls(input: &str, values: &[(&str, String)], remove: &[&str]) -> String {
+    let mut result = String::new();
+    for line in input.lines() {
+        let key = line.split_once('=').map(|(key, _)| key.trim());
+        if key.is_some_and(|key| remove.contains(&key) || values.iter().any(|(name, _)| *name == key)) {
+            continue;
+        }
+        if line.trim() == "/" {
+            for (name, value) in values { result.push_str(&format!(" {name} = {value}\n")); }
+        }
+        result.push_str(line);
+        result.push('\n');
+    }
+    result
+}
+
 #[cfg(test)]
 mod direct_fine_tests {
     use super::*;
+    #[test]
+    fn interpolate_capability_requires_a_variable_marker() {
+        let path=std::env::temp_dir().join(format!("epw-capability-{}",crate::foundation::store::token()));
+        std::fs::write(&path,b"The phonons are interpolated; interpolate on the fine mesh").unwrap();
+        assert!(!supports_interpolate(&path).unwrap());
+        std::fs::write(&path,b"ELF symbol input_mp_interpolate_").unwrap();
+        assert!(supports_interpolate(&path).unwrap());
+        std::fs::remove_file(path).unwrap();
+    }
     #[test]
     fn existing_model_fine_input_needs_no_window_binding_and_honors_explicit_fermi() {
         let mut cfg:config::Config=toml::from_str(include_str!("../../tests/fixtures/input.toml")).unwrap();
