@@ -51,6 +51,8 @@ header = """
 #SBATCH --nodes=1
 #SBATCH --ntasks=12
 #SBATCH --cpus-per-task=1
+# EPW 批量插值的临时数组需要超过默认 8 MiB 的进程栈。
+ulimit -s unlimited
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 """
 
