@@ -177,3 +177,22 @@ Mori 第 23～25 页用于视觉参照：图 1 三联布局、图 2 虚／实频
 验证：release `superconductivity_plot` 16 项通过；`three_stage_execution` 过滤 `superconductivity_plot_0076` 的 2 项通过。测试检查三种单面板图的 SVG 面板数量、600×600 PNG 尺寸且无第二组空白占位；两项公开 CLI 验证跳过、复用、失败隔离。release 构建覆盖固定命令成功，实际 `--plot-only` 出图 24 个文件、0 警告。4 张真实单面板 PNG 均为 600×600，SVG 只有一个 panel，PDF 为 600×600 pt；已实看能隙分布和 DOS PNG。44 份科学输入／输出哈希不变，无新增科学作业、无 Claude 委托。
 
 证据：本机忽略目录 `docs/local/0076-superconductivity-plot/single-mu-{tests,cli-tests,build,redraw}.log`、`single-mu-science-before.json` 和 `single-mu-verification.json`。GitHub #76 正文已更新需求与唯一 `type:feature` 类型标签；本地 Spec 变更未自动推送，远程链接的变更发布仍待后续授权。
+
+## 2026-11-20 提交后自动绘图缺口与增补边界
+
+本次关联 [Gitee IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)。原始科学来源只读排查，尚未实施自动收尾，不将历史 T017／T041 的勾选作为本次通过证据。
+
+### 已只读复现的事实
+
+- 本机 Slurm 作业 154（iso）于 10:59:44～11:00:20 运行，155（aniso）于 11:00:20～11:01:59 运行，均退出 0；两个方法脚本仅执行原生 EPW，没有自动核验／绘图命令。
+- 对应 `examples/MgB2/ubuntu/run/epw-state/8.epw-superconductivity.log` 仍是 `validation pending`，两个方法仍记为 `submitted`；阶段 `manifest.json` 的 `attempts` 长度为 0，`execution_complete`／`data_complete` 均为 false。
+- iso 的 10／15／20 K 与 aniso 的 10～55 K 有原生收敛记录；这仅说明原生执行结束，未重新运行 DFTFlow 科学核验，不能直接宣布阶段科学有效。
+- 自动绘图调用位于 `foundation/native_workspace.rs` 的科学完成边界；`superconductivity/batch.rs` 初次 `-s` 提交后返回等待，未提交自动收尾。已有 `superconductivity_plot_0076` 用例走 `-r`，不覆盖本次故障路径。
+
+### 本轮文档与待验收事项
+
+Spec 增补 FR-014～019／SC-014～018，任务追加 T052～T059，保留历史任务和验证边界。拟用隔离公开进程验证自动收尾／恢复／失败，再以已有原生 MgB₂ 数据验证固定命令的 `--plot`；不为出图重算科学任务。
+
+当前尚未确认本版草稿、修改产品代码、运行新增回归、构建覆盖固定命令、提交 Slurm 或重绘真实数据；线上增补和远程 Spec 发布分别验收。文档检查与独立方案审查不计入功能测试通过数量。
+
+独立方案审查：Claude Code 已完成两轮只读核对；第二轮认为方案可行、无方案阻断，要求补齐收尾入口、快作业身份、部分提交和旧目录边界，主会话已复核并写入计划。首轮关于清空 `attempts`、二进制入口和删除完成绘图调用的错误判断已纠正；资源硬编码、强制重提及额外目录参数未采纳。这只证明方案审查完成，不证明自动收尾或固定命令已交付。
