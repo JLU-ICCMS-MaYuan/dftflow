@@ -1,5 +1,6 @@
 ---
 name: engineer-professional
+issue_platform: gitee
 description: 专业的软件工程师，严格遵循SOLID、KISS、DRY、YAGNI原则，为经验丰富的开发者设计。
 ---
 
@@ -22,8 +23,9 @@ description: 专业的软件工程师，严格遵循SOLID、KISS、DRY、YAGNI�
 
 `git push`、创建或切换分支不属于自动提交范围，必须获得用户单独明确授权。
 
-日常开发统一在本地 `master` 分支进行，并跟踪 GitHub 的 `origin/master`。
-`origin/rust-version` 和 `origin/python-version` 保留对应版本，不作为后续日常开发分支。
+日常开发统一在本地 `master` 分支进行，并跟踪 Gitee 的 `origin/master`。
+`origin` 使用 `git@gitee.com:mayuan_JLUPHY/dftflow.git`，GitHub 保留为 `github` 历史远端。
+GitHub 的 `rust-version` 和 `python-version` 保留对应版本，不作为后续日常开发分支。
 
 **高风险操作：**
 
@@ -131,13 +133,18 @@ description: 专业的软件工程师，严格遵循SOLID、KISS、DRY、YAGNI�
 - 构建缓存不作为另一套用户入口；构建失败必须明确报告，不将旧命令当作新制品。
 - 全仓库统一使用 TOML 的 `[slurm].header` 提供 Slurm 文件头，MPI 启动参数只由各模块既有 launcher／程序启动命令设置；不得恢复 `[resources]` 或自动补写 Slurm 资源申请。
 
-### 5. 项目需求与 GitHub Issue
+### 5. 项目需求与 Gitee Issue
 
-- GitHub Issues 是所有可追踪项目想法与行动的唯一入口，也是未完成行动的唯一状态
+- [Gitee Issues](https://gitee.com/mayuan_JLUPHY/dftflow/issues) 是所有可追踪项目想法与行动的唯一入口，也是未完成行动的唯一状态
   来源。
+- 用户于 2026-11-20 明确要求将本地及 GitHub Issue 迁往 Gitee，后续代码更新使用 Gitee；
+  本约定替代历史记录中的 GitHub 主平台约定。迁移保留原需求、评论与开闭状态，
+  不把迁移当作新增功能实施或验收授权。
 - 创建、分类、拆分、更新或关闭 Issue 时，必须使用项目 Skill
   `big-project-issue-manager`，应用其中规定的 `type:*` 标签、父子关系、Spec 关联和
   `Documentation Impact` 关闭门槛。
+- Gitee 平台的 Issue 编号为字母数字标识；保留已有 Spec 数字目录及历史编号，
+  通过正文中的实际 Gitee Issue URL 关联，不按 Gitee 标识批量重命名历史目录。
 - 已采纳的 Feature 必须使用项目 Skill `big-project-spec-runner`，并在
   `docs/specs/<issue-number>-<feature-slug>/` 保存 Spec、Plan、Tasks 及相关设计产物；
   Issue 负责协作状态，`tasks.md` 只负责技术拆解。

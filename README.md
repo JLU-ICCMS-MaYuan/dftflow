@@ -14,6 +14,8 @@ EPW 的 SCF、NSCF 及 electronic 路径数据完成核验后即时生成 `*-ban
 
 ## 分支约定
 
+代码与需求协作使用 [Gitee 仓库](https://gitee.com/mayuan_JLUPHY/dftflow) 和 [Gitee Issues](https://gitee.com/mayuan_JLUPHY/dftflow/issues)。`origin` 为 Gitee SSH 地址 `git@gitee.com:mayuan_JLUPHY/dftflow.git`；GitHub 保留为 `github` 历史远端。
+
 - `master`：默认主分支，合并当前最新 Rust 代码，后续日常修改统一在此分支进行；本地 `master` 跟踪 `origin/master`。
 - `rust-version`：原 GitHub `rust-master` 的版本保留分支，保存本次合入 `master` 前的最新 Rust 代码。
 - `python-version`：保留原 Python 版本，提交为 `7a172fe`；原 `python` 名称不再使用。
