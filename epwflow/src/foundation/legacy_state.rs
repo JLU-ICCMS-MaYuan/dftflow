@@ -157,7 +157,7 @@ pub fn prepare_at(cfg: &Config, state: &Path) -> Result<Option<Conversion>> {
     }
     let mut complete = vec![];
     let mut leaves = vec![];
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let native_receipt = stages::receipt(&cfg.work_dir, step);
         let central = state.join("steps").join(format!("{}.json", step.name()));
         let receipt = if native_receipt.is_file() {
@@ -208,7 +208,7 @@ pub fn prepare_at(cfg: &Config, state: &Path) -> Result<Option<Conversion>> {
     }))
 }
 pub fn finish(cfg: &Config, version: &Path, conversion: Conversion) -> Result<()> {
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         log::update(&cfg.work_dir, step, |d| {
             if d.get("Stage", "Batch").is_none() {
                 d.set("Stage", "Batch", format!("converted-{}", step.name()));
@@ -243,7 +243,7 @@ pub fn finish(cfg: &Config, version: &Path, conversion: Conversion) -> Result<()
             }
         }
     }
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let deps = stages::upstream(cfg, step)?;
         log::update(&cfg.work_dir, step, |d| {
             for (dep, batch) in &deps {
@@ -252,7 +252,7 @@ pub fn finish(cfg: &Config, version: &Path, conversion: Conversion) -> Result<()
             Ok(())
         })?;
     }
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let receipt = stages::receipt(&cfg.work_dir, step);
         if receipt.exists() {
             fs::remove_file(receipt)?;

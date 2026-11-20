@@ -43,6 +43,14 @@ pub fn preflight(cfg: &Config, step: super::stages::Step, allocation: bool) -> R
     let images=read_count(args,IMAGE_FLAGS,1)?;
     if epw { check_epw_images(args)?; }
     ensure!(mpi%images==0 && (mpi/images)%pools==0,"configuration: MPI={mpi}, image={images}, pool={pools} are not divisible");
+    if step == super::stages::Step::PathCoupling {
+        // 矩阵元的 filkf 固定单点，不能拿第七步网格验证它；EPW 原生
+        // fkbounds 支持少于 pool 数的显式点。密 k 积分另取第九步配置。
+        crate::path_coupling::request::load(cfg)?;
+        ensure!(images == 1 && pools == mpi,
+            "configuration: stage 9 requires the existing single-image EPW launcher with one MPI process per pool");
+        return Ok(());
+    }
     if epw {
         let grid=if step>=super::stages::Step::Fine {cfg.interpolation.k_grid} else {cfg.qe.nscf.k_grid};
         let mut nk=grid.iter().map(|&x|u64::from(x)).product::<u64>();

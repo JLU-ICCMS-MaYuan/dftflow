@@ -638,7 +638,7 @@ fn decode(d: &Document) -> Result<RuntimeConfig> {
     })
 }
 
-fn validate_node(node: &Value, path: &str) -> Result<()> {
+pub(crate) fn validate_node(node: &Value, path: &str) -> Result<()> {
     let object = node
         .as_object()
         .with_context(|| format!("configuration: {path}: configuration table required"))?;
@@ -661,12 +661,12 @@ fn section_parameters(section: &str) -> Option<&'static str> {
         "CONTROL"=>Some("calculation prefix outdir pseudo_dir verbosity tstress tprnfor disk_io restart_mode wf_collect nstep"),
         "SYSTEM"=>Some("ibrav nat ntyp nbnd ecutwfc ecutrho occupations smearing degauss nosym noinv force_symmorphic use_all_frac nr1 nr2 nr3 nr1s nr2s nr3s"),
         "ELECTRONS"=>Some("conv_thr electron_maxstep mixing_beta mixing_ndim mixing_mode diagonalization diago_thr_init diago_david_ndim startingpot startingwfc scf_must_converge"),
-        "INPUTPH"=>Some("prefix outdir tr2_ph ldisp only_init lqdir recover only_wfc fildyn fildvscf nq1 nq2 nq3 start_q last_q alpha_mix nmix_ph niter_ph trans epsil amass verbosity"),
+        "INPUTPH"=>Some("prefix outdir tr2_ph ldisp only_init lqdir recover only_wfc fildyn fildvscf nq1 nq2 nq3 start_q last_q alpha_mix nmix_ph niter_ph trans epsil amass verbosity qplot q_in_band_form electron_phonon kx ky kz"),
         "BANDS"=>Some("prefix outdir filband lsym no_overlap lp plot_2d"),
         "DOS"=>Some("prefix outdir fildos ngauss degauss Emin Emax DeltaE bz_sum"),
         "PROJWFC"=>Some("prefix outdir filpdos filproj ngauss degauss Emin Emax DeltaE lsym pawproj lwrite_overlaps diag_basis kresolveddos"),
         "INPUT"=>Some("fildyn flfrc zasr asr flfrq fldos q_in_cryst_coord q_in_band_form dos ndos nk1 nk2 nk3 amass loto_2d write_lr read_lr"),
-        "INPUTEPW"=>Some("prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf liso laniso mp_mesh_k nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
+        "INPUTEPW"=>Some("prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf nest_fn nsmear liso laniso mp_mesh_k nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
         "wannier90"=>Some("num_wann num_iter conv_tol conv_window dis_num_iter dis_conv_tol dis_conv_window guiding_centres projections exclude_bands bands_plot bands_num_points dis_proj_min dis_proj_max dis_froz_proj dis_win_min dis_win_max dis_froz_min dis_froz_max"),
         "postw90"=>Some("write_hr write_bvec bands_plot dos num_elec_per_state dos_kmesh dos_energy_min dos_energy_max dos_energy_step dos_adpt_smr dos_smr_fixed_en_width dos_smr_type fermi_energy"),
         _=>None,
@@ -833,7 +833,7 @@ impl Config {
             .keys()
         {
             ensure!(
-                expected.contains(&key.as_str()),
+                expected.contains(&key.as_str()) || key == crate::path_coupling::STAGE,
                 "configuration: stages.{key}: unknown stage"
             );
         }
@@ -867,6 +867,7 @@ impl Config {
         }
         finite(&v, "stages")?;
         for (name, stage) in v.as_object().unwrap() {
+            if name == crate::path_coupling::STAGE { crate::path_coupling::request::load(self)?; continue; }
             validate_node(stage, &format!("stages.{name}"))?;
         }
         for stage in [SCF, NSCF] {

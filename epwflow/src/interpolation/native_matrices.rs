@@ -15,23 +15,35 @@ pub struct State {
 pub const FORMAT: &str = "epw5.9-le-i4-r8";
 pub const RY_EV: f64 = 4.3597447222071e-18 / 1.602176634e-19 / 2.0;
 
+fn printed_band_bound(log: &str, name: &str) -> Result<usize> {
+    let re = regex::Regex::new(&format!(
+        r"(?m)^\s*{name}\s*=\s*(\d+)\s+ebnd(?:min|max)\s*="
+    ))?;
+    let values = re
+        .captures_iter(log)
+        .map(|c| c[1].parse::<usize>())
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    ensure!(
+        !values.is_empty() && values[0] > 0 && values.iter().all(|x| *x == values[0]),
+        "data_invalid: Missing or conflicting native belt borders"
+    );
+    Ok(values[0])
+}
+
+/// 原生明确打印的带窗可小于模型空间；缺省时由调用方要求完整模型表。
+pub fn printed_band_window(log: &str) -> Result<Option<[usize; 2]>> {
+    if !log.contains("ibndmin") && !log.contains("ibndmax") {
+        return Ok(None);
+    }
+    let lo = printed_band_bound(log, "ibndmin")?;
+    let hi = printed_band_bound(log, "ibndmax")?;
+    ensure!(hi >= lo, "data_invalid: reversed native band window");
+    Ok(Some([lo, hi]))
+}
+
 pub fn band_offset(log: &str, bands: usize) -> Result<usize> {
-    let bound = |name: &str| -> Result<usize> {
-        let re = regex::Regex::new(&format!(
-            r"(?m)^\s*{name}\s*=\s*(\d+)\s+ebnd(?:min|max)\s*="
-        ))?;
-        let values = re
-            .captures_iter(log)
-            .map(|c| c[1].parse::<usize>())
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        ensure!(
-            !values.is_empty() && values[0] > 0 && values.iter().all(|x| *x == values[0]),
-            "data_invalid: Missing or conflicting native belt borders"
-        );
-        Ok(values[0])
-    };
-    let lo = bound("ibndmin")?;
-    let hi = bound("ibndmax")?;
+    let lo = printed_band_bound(log, "ibndmin")?;
+    let hi = printed_band_bound(log, "ibndmax")?;
     ensure!(
         hi >= lo && hi - lo + 1 == bands,
         "data_invalid: egnv The number does not match the native tape window"
@@ -58,7 +70,10 @@ impl<'a> Reader<'a> {
     }
     fn int(&mut self) -> Result<usize> {
         let v = i32::from_le_bytes(self.take()?);
-        ensure!(v >= 0, "data_invalid: Negative or not supported bytes for native integers");
+        ensure!(
+            v >= 0,
+            "data_invalid: Negative or not supported bytes for native integers"
+        );
         Ok(v as usize)
     }
     fn real(&mut self) -> Result<f64> {

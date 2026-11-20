@@ -20,9 +20,10 @@ pub enum Step {
     Coarse,
     Fine,
     Superconductivity,
+    PathCoupling,
 }
 impl Step {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Scf,
         Self::Nscf,
         Self::Electronic,
@@ -31,6 +32,7 @@ impl Step {
         Self::Coarse,
         Self::Fine,
         Self::Superconductivity,
+        Self::PathCoupling,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -42,6 +44,7 @@ impl Step {
             Self::Coarse => "coarse",
             Self::Fine => "fine",
             Self::Superconductivity => "superconductivity",
+            Self::PathCoupling => "path-coupling",
         }
     }
     pub fn directory(self, cfg: &Config) -> PathBuf {
@@ -57,6 +60,7 @@ impl Step {
             Self::Coarse => layout::path(root, "coarse"),
             Self::Fine => layout::path(root, "fine"),
             Self::Superconductivity => layout::path(root, "superconductivity"),
+            Self::PathCoupling => root.join("9.epw-path-coupling"),
         }
     }
     pub fn dependencies(self) -> &'static [Self] {
@@ -69,6 +73,7 @@ impl Step {
             Self::Coarse => &[Self::Phonon, Self::Wannier],
             Self::Fine => &[Self::Coarse],
             Self::Superconductivity => &[Self::Fine],
+            Self::PathCoupling => &[Self::Scf, Self::Coarse],
         }
     }
     pub fn closure(self) -> Vec<Self> {
@@ -87,6 +92,9 @@ impl Step {
         }
         out.sort();
         out
+    }
+    pub fn configured(self, cfg: &Config) -> bool {
+        self != Self::PathCoupling || crate::path_coupling::configured(cfg)
     }
     pub fn epw(self) -> bool {
         self >= Self::Wannier
@@ -125,6 +133,7 @@ pub fn parameters(cfg: &Config, step: Step) -> Result<Value> {
             let v = serde_json::to_value(&cfg.interpolation)?;
             json!({"interpolation":v,"epw":program(&cfg.programs.epw.path)?})
         }
+        Step::PathCoupling => json!({"kpath": cfg.kpath, "epw": program(&cfg.programs.epw.path)?, "ph": program(&cfg.programs.ph.path)?}),
         Step::Superconductivity => {
             json!({"solver":cfg.superconductivity,"epw":program(&cfg.programs.epw.path)?})
         }
@@ -138,8 +147,9 @@ pub fn parameters(cfg: &Config, step: Step) -> Result<Value> {
         Step::Coarse => super::native_config::COARSE.to_owned(),
         Step::Fine => super::native_config::FINE.to_owned(),
         Step::Superconductivity => super::native_config::SUPER.to_owned(),
+        Step::PathCoupling => crate::path_coupling::STAGE.to_owned(),
     };
-    let mut native: Value = cfg.native_value(&[&name])?;
+    let mut native: Value = if step == Step::PathCoupling && !step.configured(cfg) { json!(null) } else { cfg.native_value(&[&name])? };
     if step == Step::Wannier {
         native.as_object_mut().unwrap().remove("electron_dos");
     }

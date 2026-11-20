@@ -1,6 +1,8 @@
 # 实施计划：第 9 步路径电声分析
 
-**Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+**历史 Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+
+**当前 Issue**：[Gitee 0078 / IKWRVF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)。2026-11-20 通过平台 API 核实标题、正文需求和开放状态；历史数字目录保持。
 
 **基线**：[已确认规格](spec.md)、[研究](research.md)、[契约](contracts.md)。用户已答复“确认，开始实施”。
 
@@ -52,4 +54,4 @@ bash "scripts/build-native.sh" build --release -p epwflow --bins --locked
 
 ## 文档与关闭
 
-逐项记录 [Tasks](tasks.md) 证据并执行收敛。实现后用 Overview Skill 更新当前功能说明，补根 README、模块手册和独立第 9 步 MgB₂ 使用说明，不能改动用户现有 TOML。Issue 与本地 Spec 的链接先保留相对路径和未发布说明，不自动推送。科学、文档或远程链接关闭门未通过则保持 #78 开放。
+逐项记录 [Tasks](tasks.md) 证据并执行收敛。实现后用 Overview Skill 更新当前功能说明，补根 README、模块手册和独立第 9 步 MgB₂ 使用说明，不能改动用户现有 TOML。当前平台为 Gitee，历史 GitHub #78 链接和数字目录保留；本功能迁移链接为 [Gitee 0078](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)，Spec 远程链接保持未发布说明，不自动推送。科学、文档、迁移或远程链接关闭门未通过时，不宣称平台事项已经关闭。

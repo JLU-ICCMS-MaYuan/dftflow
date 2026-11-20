@@ -232,7 +232,7 @@ pub fn check_inputs(cfg: &super::config::Config, step: super::stages::Step) -> R
             files.extend(phonon_inputs(cfg)?);
             files
         }
-        Step::Fine | Step::Superconductivity => Vec::new(),
+        Step::Fine | Step::Superconductivity | Step::PathCoupling => Vec::new(),
     };
     for path in paths {
         crate::qe_data::save::nonempty(&path)?;

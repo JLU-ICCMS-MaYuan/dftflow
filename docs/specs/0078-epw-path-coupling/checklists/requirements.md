@@ -1,6 +1,8 @@
 # 规格质量核对：第 9 步路径电声分析
 
-**Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+**历史 Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+
+**当前 Issue**：[Gitee 0078 / IKWRVF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)。2026-11-20 通过平台 API 核实标题、正文需求和开放状态；历史数字目录保持。
 
 此表只核对需求草案质量，不代表实现、软件测试、科学验收或安装通过。
 

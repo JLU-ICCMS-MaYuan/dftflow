@@ -12,6 +12,8 @@ EPW 可在 `[baseparams]` 一次填写 `fermi_source = "f2"`（或 `"fine_fixed_
 
 EPW 的 SCF、NSCF 及 electronic 路径数据完成核验后即时生成 `*-band-ranges.png`，用于检查逐带能量范围、四窗口和冻结态容量；位置及补图方式见 [三阶段诊断说明](docs/overview/epwflow/usage.md)。
 
+可选第 9 步由 `epw_wannier --stage path-coupling` 计算路径上的 QE／EPW 矩阵元对比和 EPW 费米面嵌套，不要求先完成第 7、8 步；输入、两张图及已验证边界见[第 9 步说明](docs/overview/epwflow/path-coupling.md)。
+
 ## 分支约定
 
 代码与需求协作使用 [Gitee 仓库](https://gitee.com/mayuan_JLUPHY/dftflow) 和 [Gitee Issues](https://gitee.com/mayuan_JLUPHY/dftflow/issues)。`origin` 为 Gitee SSH 地址 `git@gitee.com:mayuan_JLUPHY/dftflow.git`；GitHub 保留为 `github` 历史远端。

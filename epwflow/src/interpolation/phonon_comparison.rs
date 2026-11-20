@@ -25,7 +25,7 @@ fn numbers(line: &str) -> Result<Vec<f64>> {
         .collect()
 }
 
-fn reciprocal_lattice(crystal: &str) -> Result<[[f64; 3]; 3]> {
+pub(crate) fn reciprocal_lattice(crystal: &str) -> Result<[[f64; 3]; 3]> {
     // 前四个标量后依次为实格和倒格矩阵；Fortran 格式化输出可将矩阵分行。
     let header = crystal.split_whitespace().take(22).collect::<Vec<_>>();
     ensure!(
@@ -181,8 +181,16 @@ pub fn branch_input(cfg: &Config) -> Result<String> {
 /// 两个任务只链接模型，分别拥有可写 out；不重复扫描完整大矩阵。
 pub fn prepare_branch(cfg: &Config, branch: &str) -> Result<()> {
     let q = points(cfg, branch)?;
+    let dir = Step::Coarse.directory(cfg).join(branch);
+    link_model(cfg, &dir)?;
+    EpwConfig::write_points(&dir, &[[0., 0., 0.]], &q)?;
+    fs::write(dir.join("epw.in"), branch_input(cfg)?)?;
+    Ok(())
+}
+
+/// 各只读消费任务共用同一模型接续；只创建任务自己的链接和 out。
+pub(crate) fn link_model(cfg: &Config, dir: &std::path::Path) -> Result<()> {
     let model = Step::Coarse.directory(cfg);
-    let dir = model.join(branch);
     fs::create_dir_all(dir.join("out"))?;
     let mut used = Vec::new();
     for name in [
@@ -205,14 +213,13 @@ pub fn prepare_branch(cfg: &Config, branch: &str) -> Result<()> {
         }
     }
     let source = model.join("out").join(format!("{}.epmatwp", cfg.qe.prefix));
+    crate::qe_data::save::nonempty(&source)?;
     crate::foundation::reuse_files::link(
         &source,
         &dir.join("out").join(source.file_name().unwrap()),
     )?;
     used.push(source);
     crate::foundation::reuse_files::report(&cfg.work_dir, used);
-    EpwConfig::write_points(&dir, &[[0., 0., 0.]], &q)?;
-    fs::write(dir.join("epw.in"), branch_input(cfg)?)?;
     Ok(())
 }
 

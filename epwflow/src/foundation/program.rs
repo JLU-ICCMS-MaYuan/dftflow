@@ -35,7 +35,7 @@ impl Phase {
             (Self::Phonon, None) => Step::Phonon,
             (Self::Phonon, Some(s @ (Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon))) => s,
             (Self::Wannier, None) => Step::Coarse,
-            (Self::Wannier, Some(s @ (Step::Wannier | Step::Coarse))) => s,
+            (Self::Wannier, Some(s @ (Step::Wannier | Step::Coarse | Step::PathCoupling))) => s,
             (Self::Superconductivity, None) => Step::Superconductivity,
             (Self::Superconductivity, Some(s @ (Step::Fine | Step::Superconductivity))) => s,
             _ => anyhow::bail!("input_conflict: --stage does not belong to this program"),
@@ -77,6 +77,8 @@ struct Options {
     coarse_task: Option<String>,
     #[arg(long, hide = true, value_parser = ["finalize"])]
     superconductivity_task: Option<String>,
+    #[arg(long, hide = true, value_parser = ["epw-g", "qe-g", "epw-nesting", "finalize"])]
+    path_coupling_task: Option<String>,
     #[arg(long, hide = true)]
     phonon_task: Option<String>,
     #[arg(long, hide = true)]
@@ -177,6 +179,10 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             o.allocation_id.as_deref().context("allocation: electronic branch allocation ID missing")?,
         );
     }
+    if let Some(task) = &o.path_coupling_task {
+        ensure!(phase == Phase::Wannier, "configuration: stage 9 tasks belong to epw_wannier");
+        return crate::path_coupling::scheduler::allocated(&o.config, task, o.resume, o.allocation_id.as_deref().context("allocation: stage 9 task ID missing")?);
+    }
     if o.superconductivity_task.is_some() {
         ensure!(phase == Phase::Superconductivity, "configuration: superconductivity finalization belongs to epw_superconductivity");
         return crate::superconductivity::finalize::allocated(&o.config,
@@ -209,6 +215,10 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
                 o.config = super::readable_state::current_config(work)?;
             }
         }
+    }
+    if o.plot && o.stage == Some(super::stages::Step::PathCoupling) {
+        ensure!(phase == Phase::Wannier, "configuration: stage 9 belongs to epw_wannier");
+        return crate::path_coupling::plot::from_config(&o.config);
     }
     if o.plot && o.results.is_none() && phase == Phase::Superconductivity
         && o.stage.is_none_or(|s| s == super::stages::Step::Superconductivity) {
@@ -322,6 +332,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             return super::workspace::status(&cfg);
         }
         if o.check {
+            if target == Step::PathCoupling { crate::path_coupling::request::load(&cfg)?; }
             for s in super::stages::execution_steps(&cfg, target) {
                 if s == target || !super::stages::reusable(&cfg, s)? {
                     super::parallelism::preflight(&cfg, s, false)?;
@@ -337,7 +348,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             return Ok(());
         }
         if o.submit {
-            if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse) {
+            if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::PathCoupling) {
                 return super::workspace::start_stage(&o.config, target, o.resume);
             }
             return super::native_workspace::advance(&o.config, target, true, o.resume);
@@ -345,7 +356,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
         if o.run {
             return super::workspace::start_allocated(&o.config, target, o.resume);
         }
-        if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse) && !o.all {
+        if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::PathCoupling) && !o.all {
             return super::workspace::prepare_stage(&o.config, target, false, false);
         }
         super::native_workspace::advance(
@@ -573,6 +584,7 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
                 crate::delivery::decay::redraw(&output)
             } else {crate::delivery::decay::collect(&stage.directory(cfg).join("epw_coarse.in"),&output)});
         }
+        Step::PathCoupling => return crate::path_coupling::plot::redraw(cfg),
         Step::Fine => {
             let report=crate::superconductivity::plot::plot_fine_existing(
                 &cfg.work_dir,&super::stage_results::root(cfg),&cfg.plot.formats()?,

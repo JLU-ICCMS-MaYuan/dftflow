@@ -1950,3 +1950,6 @@ mod electronic_parallel_0073;
 mod coarse_parallel_0077;
 #[path = "support/superconductivity_plot_0076.rs"]
 mod superconductivity_plot_0076;
+
+#[path = "support/path_coupling_0078.rs"]
+mod path_coupling_0078;

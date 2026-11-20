@@ -385,6 +385,7 @@ pub fn generate(cfg: &Config, target: Step) -> Result<()> {
                     )?;
                 }
             }
+            Step::PathCoupling => crate::path_coupling::inputs::prepare_all(cfg)?,
             Step::Superconductivity => {}
         }
     }
@@ -396,6 +397,7 @@ pub fn run(cfg: &Config, step: Step) -> Result<()> {
     let root = &cfg.work_dir;
     let qe = QeSettings::from_config(cfg)?;
     match step {
+        Step::PathCoupling => return crate::path_coupling::scheduler::run_tasks(cfg),
         Step::Scf => {
             qe_data::scf::run_scf(&qe, root, &cfg.programs.launcher, Backend::Local)?;
             // 自动绘制 SCF 能带范围图
@@ -960,6 +962,7 @@ fn electronic_comparison_inner(cfg: &Config, dir: &Path, fermi: f64) -> Result<(
 pub fn validate(cfg: &Config, step: Step) -> Result<()> {
     let dir = step.directory(cfg);
     match step {
+        Step::PathCoupling => return crate::path_coupling::collect::validate(cfg),
         Step::Scf => {
             let output = dir.join("scf.out");
             qf_io::qe_completion::checked_log(&output, true)?;

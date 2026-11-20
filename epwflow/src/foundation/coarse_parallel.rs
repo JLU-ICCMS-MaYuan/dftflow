@@ -15,10 +15,21 @@ fn label(role: &str) -> String {
 }
 
 pub(crate) fn check_active_except(cfg: &Config, own: Option<&str>) -> Result<()> {
-    let doc = log::read(&cfg.work_dir, Step::Coarse)?;
-    let jobs = log::jobs(&cfg.work_dir, Step::Coarse)?;
-    for role in ROLES {
-        let section = label(role);
+    check_branch_activity(cfg, Step::Coarse, &ROLES, "Coarse task", own)
+}
+
+/// 同一回执语义用于共享模型的所有独立读者与写者。
+pub(crate) fn check_branch_activity(
+    cfg: &Config,
+    step: Step,
+    roles: &[&str],
+    prefix: &str,
+    own: Option<&str>,
+) -> Result<()> {
+    let doc = log::read(&cfg.work_dir, step)?;
+    let jobs = log::jobs(&cfg.work_dir, step)?;
+    for role in roles {
+        let section = format!("{prefix} · {role}");
         if own.is_some() && doc.get(&section, "Submission ID") == own {
             continue;
         }
@@ -29,15 +40,15 @@ pub(crate) fn check_active_except(cfg: &Config, own: Option<&str>) -> Result<()>
             continue;
         }
         let job = jobs.get(&section).context(
-            "scheduler_unknown: coarse task receipt missing; inspect Slurm before retrying",
+            "scheduler_unknown: stage task receipt missing; inspect Slurm before retrying",
         )?;
         let state = slurm::accounting(*job)?;
         ensure!(
             state.terminal,
-            "scheduler_unknown: coarse task {role} job {job} remains {}; shared model is protected",
+            "scheduler_unknown: stage task {role} job {job} remains {}; shared model is protected",
             state.state
         );
-        log::update(&cfg.work_dir, Step::Coarse, |d| {
+        log::update(&cfg.work_dir, step, |d| {
             d.set(
                 &section,
                 "Status",
@@ -213,14 +224,40 @@ fn submit_task(
     submit: bool,
     dependencies: &[u64],
 ) -> Result<Option<u64>> {
-    let dir = if phonon::BRANCHES.contains(&role) {
-        Step::Coarse.directory(cfg).join(role)
+    submit_branch_task(
+        cfg,
+        version,
+        Step::Coarse,
+        role,
+        resume,
+        submit,
+        dependencies,
+        "Coarse task",
+        "coarse-task",
+    )
+}
+
+/// 生成脚本、提交与未知回执的唯一分支实现；科学执行由各阶段分派。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn submit_branch_task(
+    cfg: &Config,
+    version: &Path,
+    step: Step,
+    role: &str,
+    resume: bool,
+    submit: bool,
+    dependencies: &[u64],
+    prefix: &str,
+    option: &str,
+) -> Result<Option<u64>> {
+    let dir = if role != "finalize" && role != "model" {
+        step.directory(cfg).join(role)
     } else {
-        Step::Coarse.directory(cfg)
+        step.directory(cfg)
     };
     fs::create_dir_all(&dir)?;
-    let script = dir.join(format!("coarse-{role}.sh"));
-    let section = label(role);
+    let script = dir.join(format!("{}-{role}.sh", step.name()));
+    let section = format!("{prefix} · {role}");
     let id = store::token();
     let q = slurm::shell_quote;
     let mut body = slurm::script_header(
@@ -246,7 +283,7 @@ fn submit_task(
         body.push_str(&super::workflow::source_environment(env)?);
     }
     body.push_str(&format!(
-        "exec {} --config {} --coarse-task {} --allocation-id {}{}\n",
+        "exec {} --config {} --{option} {} --allocation-id {}{}\n",
         q(&std::env::current_exe()?.to_string_lossy()),
         q(&version.to_string_lossy()),
         role,
@@ -255,12 +292,12 @@ fn submit_task(
     ));
     store::atomic_bytes(&script, body.as_bytes())?;
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755))?;
-    log::set_job(&cfg.work_dir, Step::Coarse, &section, None)?;
-    let alias = matches!(role, "model" | "finalize");
+    log::set_job(&cfg.work_dir, step, &section, None)?;
+    let alias = role == "finalize" || (step == Step::Coarse && role == "model");
     if alias {
-        log::set_job(&cfg.work_dir, Step::Coarse, "Stage allocation", None)?;
+        log::set_job(&cfg.work_dir, step, "Stage allocation", None)?;
     }
-    log::update(&cfg.work_dir, Step::Coarse, |d| {
+    log::update(&cfg.work_dir, step, |d| {
         for name in if alias {
             vec![section.as_str(), "Stage allocation"]
         } else {
@@ -283,7 +320,7 @@ fn submit_task(
         );
         Ok(())
     })?;
-    println!("script: {}; coarse_task: {role}", script.display());
+    println!("script: {}; stage_task: {role}", script.display());
     if !submit {
         return Ok(None);
     }
@@ -296,26 +333,21 @@ fn submit_task(
         .and_then(|out| {
             ensure!(
                 out.status.success(),
-                "submission_failed: coarse task {role} sbatch failed: {}",
+                "submission_failed: stage task {role} sbatch failed: {}",
                 String::from_utf8_lossy(&out.stderr)
             );
             slurm::parse_job_id(String::from_utf8_lossy(&out.stdout).trim())
         });
     match result {
         Ok(job) => {
-            log::set_job(&cfg.work_dir, Step::Coarse, &section, Some(job.job_id))?;
+            log::set_job(&cfg.work_dir, step, &section, Some(job.job_id))?;
             if alias
-                && log::read(&cfg.work_dir, Step::Coarse)?.get("Stage allocation", "Submission ID")
+                && log::read(&cfg.work_dir, step)?.get("Stage allocation", "Submission ID")
                     == Some(id.as_str())
             {
-                log::set_job(
-                    &cfg.work_dir,
-                    Step::Coarse,
-                    "Stage allocation",
-                    Some(job.job_id),
-                )?;
+                log::set_job(&cfg.work_dir, step, "Stage allocation", Some(job.job_id))?;
             }
-            log::update(&cfg.work_dir, Step::Coarse, |d| {
+            log::update(&cfg.work_dir, step, |d| {
                 for name in if alias {
                     vec![section.as_str(), "Stage allocation"]
                 } else {
@@ -329,11 +361,11 @@ fn submit_task(
                 }
                 Ok(())
             })?;
-            println!("job_id: {}; coarse_task: {role}", job.job_id);
+            println!("job_id: {}; stage_task: {role}", job.job_id);
             Ok(Some(job.job_id))
         }
         Err(e) => {
-            log::update(&cfg.work_dir, Step::Coarse, |d| {
+            log::update(&cfg.work_dir, step, |d| {
                 let status = if format!("{e:#}").contains("submission_failed:") {
                     "failed"
                 } else {

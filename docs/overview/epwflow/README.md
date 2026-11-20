@@ -37,7 +37,8 @@
 
 ### 使用手册
 
-- 三个主程序：`epw_phonon`（1～4）／`epw_wannier`（5～6）／`epw_superconductivity`（7～8）
+- 三个主程序：`epw_phonon`（1～4）／`epw_wannier`（5～6、可选 9）／`epw_superconductivity`（7～8）
+- [第 9 步路径矩阵元与嵌套](path-coupling.md)：固定单 k 的 QE／EPW 对比、独立密 k 嵌套及两张图。
 - [常用命令模式](#常用命令)
 - [历史清理](epw_clear.md)
 

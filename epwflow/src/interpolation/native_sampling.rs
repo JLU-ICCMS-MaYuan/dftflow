@@ -37,7 +37,7 @@ fn points(lines: &[&str], count: usize, columns: usize) -> Result<Vec<[f64; 3]>>
         })
         .collect()
 }
-pub(super) fn epw(text: &str) -> Result<Vec<[f64; 3]>> {
+pub(crate) fn epw(text: &str) -> Result<Vec<[f64; 3]>> {
     let lines = rows(text);
     let header = lines
         .first()

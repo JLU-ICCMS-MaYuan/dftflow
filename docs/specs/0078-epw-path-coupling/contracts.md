@@ -1,6 +1,8 @@
 # 第 9 步接口与数据契约
 
-**Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。本契约细化已确认 [Spec](spec.md)，不是已安装能力的声明。
+**历史 Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。本契约细化已确认 [Spec](spec.md)，不是已安装能力的声明。
+
+**当前 Issue**：[Gitee 0078 / IKWRVF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)。2026-11-20 通过平台 API 核实标题、正文需求和开放状态；历史数字目录保持。
 
 ## 公开行为
 

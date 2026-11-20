@@ -401,7 +401,7 @@ impl<'a> EpwConfig<'a> {
     }
 
     /// 常规比较路径及 DOS 网格；显式选全 q，避免 Fermi 筛选遗漏频率。
-    pub(super) fn write_points(dir: &std::path::Path, k: &[[f64; 3]], q: &[[f64; 3]]) -> Result<()> {
+    pub(crate) fn write_points(dir: &std::path::Path, k: &[[f64; 3]], q: &[[f64; 3]]) -> Result<()> {
         for (name, points) in [
             ("kpoints.dat", k),
             ("qpoints.dat", q),

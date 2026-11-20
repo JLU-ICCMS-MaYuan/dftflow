@@ -730,6 +730,8 @@ epw_superconductivity --plot-only --config "input.toml"
 
 ## 第 9 步：路径矩阵元与嵌套
 
+当前解析口径、配置附加段、真实小规模数值及边界见[第 9 步专题](path-coupling.md)。原生完整简并组可用一个已平均代表曲线显示，不要求把简并成员重复绘制；程序也支持明确打印的完整带窗，不将窄窗一概当成不完整模型。
+
 ### 输入文件
 
 本步为可选诊断，源码入口是 `epw_wannier --stage path-coupling`。直接使用第 1 步 SCF 保存树和完成日志、第 6 步已完成模型与批次记录、`KPATH.in`。`fermi_source="f2"` 时另读取第 2 步 XML；`coarse` 从粗模型取值，`scf` 从 SCF 取值，`explicit` 要在两个 EPW 调用中分别给出原生 `fermi_energy`（eV）。不隐式补算第 1～8 步。

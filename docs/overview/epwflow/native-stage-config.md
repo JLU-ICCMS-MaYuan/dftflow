@@ -27,6 +27,7 @@ conv_thr = 1e-6 # Ry
 | `6.epw-coarse` | 主段生成粗模型；路径与 DOS 两分支由本阶段工作流生成，旧比较子段仅兼容历史调用 |
 | `7.epw-fine` | 主段为细网格 EPW；可选 `.spectra.名称` 为完整独立的额外展宽调用 |
 | `8.epw-superconductivity` | `.iso/.aniso` 两个独立求解调用，各自填写 temps、muc、nsiter 等 |
+| 可选 `9.epw-path-coupling` | `.epw_g/.qe_g/.nesting` 三个独立调用，固定单 k 矩阵元与独立密 k 嵌套；[完整说明](path-coupling.md) |
 
 例如 `[stages."5.epw-wannier".wannier90]` 的 `bands_plot=true` 与 `.postw90` 的 `bands_plot=false` 分别用于能带和 DOS。没有独立的 `5.wannier90` 主阶段。修改 `stages."3.qe-electronic".dos.degauss` 不会改变 `.projwfc` 或主段能带 PW 的展宽。必需一致的前缀、网格、模型维数仍做约束检查，冲突列出双方位置和值，不自动改值。
 

@@ -8,6 +8,27 @@
 
 绘图功能的图片清单、格式配置、数据含义和重绘命令见[epwflow 绘图使用指南](epwflow-plotting.md)。
 
+## 可选第 9 步：路径矩阵元与嵌套
+
+配置示例、真实验证及数值边界见[第 9 步专题](path-coupling.md)。
+
+源码入口为 `epw_wannier --stage path-coupling`，默认目标仍为 coarse。保留原八阶段配置，在需要时增加 `[stages."9.epw-path-coupling"]` 下的 `epw_g`、`qe_g`、`nesting` 三个平铺原生调用表，以及 `[workflow."9.epw-path-coupling"]`。前者至少分别填写 `fsthick`、`tr2_ph`、以及 `fsthick/degaussw/nkf`；`nkf` 可使用三个整数的数组或原生 `nkf1/2/3`。
+
+workflow 必填 `epw_points_per_edge`、`qe_points_per_edge`、`nesting_points_per_edge`、`fermi_source`、`band_pairs = [{qe=[n,m], epw=[n,m]}]` 和 `mode_pairs = [[qe_mode,epw_mode], ...]`。带号和模式号从 1 开始；这里的符号须替换为用户选择的物理对应对象，程序不按同号猜配对。`k` 为晶体坐标，省略时为 Γ。`fermi_source` 可取 `f2`（第 2 步 XML）、`coarse`（粗模型记录）、`scf`（SCF XML）或 `explicit`（两个 EPW 调用分别填写原生 `fermi_energy`，eV）。程序检查完整原生带／模式表及明确打印的带窗，图中可选完整原生平均组的一个代表，不要求重复绘制全部简并成员。双方实际共有点的平均子空间维数必须一致，打印精度不足以消除的歧义明确拒绝。
+
+```bash
+epw_wannier -c "input.toml" --stage path-coupling --check
+epw_wannier -c "input.toml" --stage path-coupling -s
+epw_wannier -c "input.toml" --stage path-coupling --resume -s
+epw_wannier -c "input.toml" --stage path-coupling --plot
+```
+
+一次提交生成 `epw-g`、`qe-g`、`epw-nesting` 和收尾任务，状态沿用阶段日志与 `.jobs`。第 6 步模型只读共享，QE 从 SCF 保存树取得独立副本，不补算上游或第 7／8 步。有效分支独立保留；矩阵元失败不妨碍嵌套图发布。第 6 步重算与第 9 步读取互相保护，活动或未知回执必须先核清。
+
+数值表、轻量 JSON 与两图位于 `results/9.epw-path-coupling/`；保存完整原生表、版本和实际输入。两侧保留独立原生采样与真实倒空间距离，QE 实线先绘、EPW 虚线后绘；虚频／近零模式保留状态并断线。嵌套保留原生数值和标签，不自行归一化或推断单位。格式使用 `[plot].formats`，失败格式不影响已成功格式或科学数据；失败图只由显式 `--plot` 重试，重绘不要求科学程序或模型在线。
+
+本节说明源码行为；隔离 I/O 回归不代表真实 QE／EPW 数值或网格收敛验收。
+
 仅支持按八阶段填写原生参数的 `schema_version=2`；名称、单位与实际输入对应关系见[参数说明](native-stage-config.md)。2026-10-26 的固定私有构建完成 PBE MgB₂ 八阶段及 iso／aniso 的 20／30／40 K 六点能隙验收；2026-10-27 原始声子导入版本已发布至正式入口，具体构建和 SiP₂ 验收见 [0010](../../specs/0010-epwflow-qe-data/acceptance.md)。Tc 与网格收敛不在这些结论中。
 
 编号工作区新原生脚本使用 `<功能>.sh`（如 `scf.sh`、`bands.sh`、`epw_wannier.sh`），Slurm 两路日志合并到 `slurm-<功能>.log` 并覆盖写入。公开命令在实际计算目录调用 sbatch；脚本仅用 `#SBATCH --chdir=绝对目标目录`，正文没有 cd，也不重复传命令行 --chdir。手工可从其他目录通过脚本绝对路径提交，科学输出和相对 Slurm 日志仍在目标目录；`squeue -o "%i %j %Z"` 可查看 WorkDir。SLURM_SUBMIT_DIR 仍表示调用 sbatch 的原目录。直接 bash 执行不会解释 #SBATCH，需由调用方指定工作目录。历史冻结脚本保持原字节，细节见 [0046 验收](../../specs/0046-epw-submit-simplification/acceptance.md)。

@@ -12,8 +12,9 @@ pub(crate) fn check_active(cfg: &Config, own: Option<&str>) -> Result<()> {
     crate::qe_data::phonon_parallel::check_active(cfg, own)?;
     super::electronic_parallel::check_active(cfg)?;
     super::coarse_parallel::check_active_except(cfg,own)?;
+    crate::path_coupling::scheduler::check_active(cfg, own)?;
     native_jobs::check_orphan_jobs(cfg)?;
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let doc = log::read(&cfg.work_dir, step)?;
         if doc.get("Stage allocation", "Submission ID") == own && own.is_some() {
             continue;
@@ -62,7 +63,7 @@ pub fn report(cfg: &Config) -> Result<serde_json::Value> {
     } else {None};
     let mut steps = serde_json::Map::new();
     let mut complete = true;
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let reusable = stages::reusable(cfg, step)?;
         complete &= reusable;
         steps.insert(step.name().into(),serde_json::json!({"Status":log::read(&cfg.work_dir,step)?.get("Stage","Status"),"reusable":reusable}));
@@ -73,7 +74,7 @@ pub fn report(cfg: &Config) -> Result<serde_json::Value> {
 }
 pub fn status(cfg: &Config) -> Result<()> {
     crate::qe_data::phonon_parallel::status(cfg)?;
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let doc = log::read(&cfg.work_dir, step)?;
         println!(
             "{}: {}; scientific results: {}",
@@ -98,6 +99,9 @@ pub fn start_phonon(config: &Path, resume: bool) -> Result<()> {
     start_stage(config, Step::Phonon, resume)
 }
 pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: bool) -> Result<()> {
+    if target == Step::PathCoupling {
+        return crate::path_coupling::scheduler::prepare(config, resume, submit);
+    }
     if target > Step::Coarse {
         return super::native_workspace::advance(config, target, submit, resume);
     }
@@ -315,6 +319,9 @@ pub fn start(config: &Path, target: Step, submit: bool) -> Result<()> {
 }
 pub fn start_allocated(config: &Path, target: Step, resume: bool) -> Result<()> {
     let cfg = super::readable_state::load_config(config)?;
+    if target == Step::PathCoupling {
+        return crate::path_coupling::scheduler::run_local(config, resume);
+    }
     if target == Step::Coarse && super::layout::enabled(&cfg.work_dir) {
         return super::coarse_parallel::run_local(config, resume);
     }
@@ -361,7 +368,7 @@ pub(super) fn archive_step_owned(cfg: &Config, step: Step, own: Option<&str>) ->
             fs::remove_file(&path)?;
         }
     }
-    for affected in Step::ALL {
+    for affected in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         if affected == step || affected.closure().contains(&step) {
             log::update(&cfg.work_dir, affected, |d| {
                 if affected == step {

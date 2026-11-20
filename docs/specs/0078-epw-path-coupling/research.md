@@ -1,10 +1,12 @@
 # 第 9 步路径电声分析：事实核对与方案挑刺
 
-**Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+**历史 Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)。
+
+**当前 Issue**：[Gitee 0078 / IKWRVF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)。2026-11-20 通过平台 API 核实标题、正文需求和开放状态；历史数字目录保持。
 
 **日期**：2026-11-20。
 
-本文记录制定[规格草案](spec.md)时已确认的源码事实和候选实现依据，不代表代码已实现、构建已安装或科学验收通过。当前流程仍只有八个阶段。
+本文记录制定[规格草案](spec.md)时已确认的源码事实和候选实现依据，不代表代码已实现、构建已安装或科学验收通过。规格调查时流程只有八个阶段；后续实现和验证分别在任务及验收中记录。
 
 ## 讲义与物理对象
 
@@ -73,7 +75,7 @@ bash "scripts/build-native.sh" build --release -p epwflow --bins --locked
 
 新增第 9 步的解析、错误配对、分支恢复、模型保护和无科学程序重绘测试在实现时确定文件；不在规格草案阶段写业务测试或运行科学作业。固定入口只在新构建成功后覆盖，活动科学任务不得为发布而中断。
 
-## 本轮未执行事项
+## 规格调查阶段未执行事项
 
 - 未修改生产代码、旧配置、已有科学结果或当前功能 Overview。
 - 未运行编译、软件回归、真实 QE／EPW、Slurm 作业或安装覆盖。

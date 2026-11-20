@@ -89,6 +89,7 @@ pub fn stage_name(step: Step, mode: &str) -> String {
         Step::Coarse => "6.epw-coarse".into(),
         Step::Fine => "7.epw-fine".into(),
         Step::Superconductivity => "8.epw-superconductivity".into(),
+        Step::PathCoupling => "9.epw-path-coupling".into(),
     }
 }
 /// 复用提示统一使用实际编号阶段名，子任务与目录层级一致。
@@ -156,6 +157,7 @@ fn title(step: Step) -> &'static str {
         Step::Coarse => "Step 6 · EPW coarse grid",
         Step::Fine => "Step 7 · EPW fine grid",
         Step::Superconductivity => "Step 8 · Superconductivity solver",
+        Step::PathCoupling => "Step 9 · Path electron-phonon coupling",
     }
 }
 fn split_field(line: &str) -> Option<(&str, &str)> {
@@ -334,7 +336,7 @@ pub fn initialize(cfg: &Config) -> Result<()> {
             fs::remove_file(old)?;
         }
     }
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         let file = state.join(format!("{}.log", stage_name(step, mode(cfg))));
         let mut doc = if file.exists() {
             Document::parse(&fs::read_to_string(&file)?, &file)?
@@ -434,7 +436,7 @@ pub fn register_config(cfg: &Config, input: &Path, version: &Path) -> Result<()>
     let conversion = super::legacy_state::prepare(cfg)?;
     initialize(cfg)?;
     let input = fs::canonicalize(input)?;
-    for step in Step::ALL {
+    for step in Step::ALL.into_iter().filter(|s| s.configured(cfg)) {
         update(&cfg.work_dir, step, |doc| {
             doc.set("Workspace", "Current input", relative(&cfg.work_dir, &input));
             doc.set("Workspace", "Current input version", relative(&cfg.work_dir, version));
@@ -510,7 +512,7 @@ pub fn checkpoint_config(cfg: &Config, step: Step, label: &str) -> Result<Option
 pub fn next_command(cfg: &Config, step: Step, resume: bool) -> Result<String> {
     let program = match step {
         Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon => "epw_phonon",
-        Step::Wannier | Step::Coarse => "epw_wannier",
+        Step::Wannier | Step::Coarse | Step::PathCoupling => "epw_wannier",
         _ => "epw_superconductivity",
     };
     let doc = read(&cfg.work_dir, step)?;
