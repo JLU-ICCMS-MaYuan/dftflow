@@ -1,5 +1,7 @@
 # epwflow
 
+绘图功能的图片清单、格式配置、数据含义和重绘命令见[epwflow 绘图使用指南](../docs/epwflow-plotting.md)。
+
 仅支持按八阶段填写原生参数的 `schema_version=2`；名称、单位与实际输入对应关系见[参数说明](../docs/overview/epwflow/native-stage-config.md)。2026-10-26 的固定私有构建完成 PBE MgB₂ 八阶段及 iso／aniso 的 20／30／40 K 六点能隙验收；2026-10-27 原始声子导入版本已发布至正式入口，具体构建和 SiP₂ 验收见 [0010](../docs/specs/0010-epwflow-qe-data/acceptance.md)。Tc 与网格收敛不在这些结论中。
 
 编号工作区新原生脚本使用 `<功能>.sh`（如 `scf.sh`、`bands.sh`、`epw_wannier.sh`），Slurm 两路日志合并到 `slurm-<功能>.log` 并覆盖写入。公开命令在实际计算目录调用 sbatch；脚本仅用 `#SBATCH --chdir=绝对目标目录`，正文没有 cd，也不重复传命令行 --chdir。手工可从其他目录通过脚本绝对路径提交，科学输出和相对 Slurm 日志仍在目标目录；`squeue -o "%i %j %Z"` 可查看 WorkDir。SLURM_SUBMIT_DIR 仍表示调用 sbatch 的原目录。直接 bash 执行不会解释 #SBATCH，需由调用方指定工作目录。历史冻结脚本保持原字节，细节见 [0046 验收](../docs/specs/0046-epw-submit-simplification/acceptance.md)。
