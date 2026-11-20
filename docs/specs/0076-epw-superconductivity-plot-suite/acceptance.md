@@ -282,3 +282,47 @@ bin/epwflow/epw_superconductivity -c "examples/MgB2/ubuntu/input.toml" --stage s
 核对 input.toml 与 167／168 冻结的 0011-config.toml 内容一致后，通过正常公开 -s 归集现有结果；返回 stage_complete=true／workflow_complete=true，绘图24文件、0警告。原方法仍为167／168，没有新科学提交、没有手工登记收尾，也未删除原结果。该恢复独立于170／171／172真实首次提交验收，不拿恢复替代自动链路验证。
 
 未核验电荷密度或原始波函数；没有调整科学参数，不据此宣称 Tc／网格收敛。证据位于本机忽略目录 fresh-chain-verification-complete，包括 preconditions.txt、submit.log、控制器快照、job-completions.txt、verification.json、regression-red.log／regression-green.log、slurm-green.log、review.md、build.log、contact.png 和 original-recovery.log。原 Issue 保持开放，远程 Spec 变更未推送／未验证。
+
+
+## 2026-11-20 仅方法目录、指定样式与真实重绘验收
+
+本轮对应 FR-020～024／SC-019～023、T064～T069。用户已逐项确认根目录停图、完成检查脱钩及回测后清理，并明确要求实现样式和补 k 图。
+
+### 源头修正及图种
+
+编号第8步的 batch::finish、workspace_science::refresh_post／validate／post_pending不再消费旧根目录图包。原生科学核验保留，科学完成不依赖15旧图片；非编号历史交付包仍按旧格式读取。编号归集不再发布native.plot.json，显式阶段及通用结果目录重绘均路由方法层，阶段根和参数父目录不能当作方法绘图。
+
+方法aniso_gap_vs_T改为用户指定参考的首正Matsubara能隙绝对值费米权重横向柱：0.05meV分箱、每温度归一化、蓝色、无温度插值。补gap_aniso_k，实际k编号、温度及带图例、1200×800单面板，保留能隙符号。iso仍为标量Δ₀(T)，统一蓝色、网格和字体。耦合三联、虚／实频双联及DOS单面板的三个方法绘图模块没有修改。停止根目录混合gap_temperature及summary。
+
+point解析只读当前方法既有证据，校验局部方法／温度／状态／权重／形状，不调用verify::record或科学前置链，不用行号假装k索引。缺数据分图报因，科学状态不变。
+
+### 红到绿及测试边界
+
+- 旧实现3项样式回归全部失败，根目录公开流程另1项失败，确认旧收尾实际生成a2f_coupling.svg。
+- 隔离源码绘图集成20项、旧交付4项、旧Mori契约3项通过；完成流程／多温度／阶段只读CLI21项通过；相关epwflow单元21项、qf-plot单元2项通过，共71项专项。绘图集成中2项依赖原example目录的可选数据检查返回不可用提示，不作为真实数据验收；真实回测单独见下节。
+- 主工作区绘图集成20项复测通过。实看k图发现右侧图例颜色标记被裁掉，改为完整面板留白内绘制色样，并补具体SVG色样位置断言；相同20项再次通过，独立只读小修审查PASS。
+- 扩大检查4项旧direct_submit场景在缺SCF XML／UKK或旧记录准备处失败；在未改本轮生产代码的cc7d9bd1主干上实际重跑，同样4项全部失败，失败名称一致。不删除／ignore用例，不把扩大回归称为全通过，也不扩改上游准备。
+- 新增纯结果测试暴露program有-c时会先加载无关科学结构。源头最小修正为saved_results_only排除两处Config读取，保留原冲突检查及分派；全results尾部使用等价Step::directory_in，避免再次加载Config。
+- 该回归继续在缺POSCAR／科学程序、sbatch禁用时验证检查／重绘及科学日志字节不变。--collect仍按原契约提供--work并先于删除结构执行，不扩展归集能力。
+- 真实清理后再次发现“只有第8步结果、没有其他阶段图参”的通用入口漏识别，已修正有界编号方法识别，并让同一公开测试删除其他结果报告后验证；最终定向1项通过，独立只读审查PASS。这1项属于上述21项中的增强，不重复累计。
+- Claude独立代码深审及入口／图例补充审查均PASS，最后有界入口由独立只读宿主审查PASS。审查报告中的示例命令／行号不作为已执行测试证据，通过数量来自本机日志。
+- release成功并覆盖固定四个EPW命令，保留一套公开入口。没有新增科学提交、配置参数、状态格式或清单架构。
+
+### 固定命令真实MgB₂验证
+
+本轮期间原examples/MgB2/ubuntu/run的第8科学及结果目录在外部被删除，未恢复或重新执行EPW。四张用户指定参考PNG在删除前已复制到本机证据references目录。实际回测使用此前170／171完整真实样本：
+docs/local/0076-superconductivity-plot/fresh-chain-verification-complete/run/。
+
+安装命令执行阶段--plot，aniso5图×3格式=15文件、iso4图×3格式=12文件，共27文件，plot_warnings=0。实际SVG分布柱233个加权分箱，与同源point记录独立计算的箱数一致；k散点410个，与首频率真实状态数一致。9个SVG均解析，9个PNG解码，9个PDF通过pdfinfo；另将新分布及k图PDF渲染后实看，图例色样可见。
+
+按保存的参考核对三联／双联／单联、颜色、坐标及物理量。coupling PNG与原参考字节一致；另外两张来自保留样本的PNG未与原参考字节相等，未宣称不同计算目录图像数值或位图完全一致。对应三个绘图模块保持未改，样式回归和实际画面均已核对。
+
+第一次新绘图后旧根16文件哈希均未变，证明新绘图不再消费／覆盖它们。随后仅按5个明确旧文件名×3格式及native.plot.json白名单删除样本根16文件；原example结果根当时不存在，没有自行重建。清理后通过固定命令重绘整个results，仍27方法文件／0警告，阶段结果根只剩参数目录、没有文件。--results-check报告scientific_status=completed、native_complete=true、method_plot_files=27。
+
+前后141份输入、原生表／日志、已解析point证据及第8阶段科学日志SHA-256完全一致。没有枚举或核验电荷密度和原始波函数。没有新增科学计算或以图表替代Tc／网格收敛验收。
+
+### 证据与发布边界
+
+本机忽略目录docs/local/0076-superconductivity-plot/method-only-20261120/保存references.json、参考PNG、红／绿回归、基线对照、代码审查、构建、real-plot-final.log、real-verification.json、233箱预期数据、science-before／after.json、cleanup.json、all-results-after-cleanup.log、results-check.json及PDF渲染图。
+
+本地代码、Spec／契约／任务、Overview与根及模块使用说明已同步。原Gitee Issue保持开放，未推送，远程Spec变更及双向链接仍待授权发布；不将本地完成冒充远程发布。

@@ -123,7 +123,8 @@ pub fn post_pending(cfg: &Config, target: Step) -> Result<bool> {
                 | Step::Wannier
                 | Step::Coarse
                 | Step::Superconductivity
-        ) && stages::reusable(cfg, step)?
+        ) && !(step == Step::Superconductivity && layout::enabled(&cfg.work_dir))
+            && stages::reusable(cfg, step)?
             && super::stage_results::pending(cfg, step)?
         {
             return Ok(true);
@@ -314,7 +315,9 @@ fn refresh_post_inner(cfg: &Config, target: Step) -> Result<()> {
         };
         save_post(cfg, step, &outputs)?;
     }
-    if target == Step::Superconductivity && cfg.superconductivity.task==super::config::SuperconductivityTask::Gap && stages::reusable(cfg, Step::Superconductivity)? {
+    if target == Step::Superconductivity && !layout::enabled(&cfg.work_dir)
+        && cfg.superconductivity.task==super::config::SuperconductivityTask::Gap
+        && stages::reusable(cfg, Step::Superconductivity)? {
         let result = super::stage_results::root(cfg).join("8.epw-superconductivity");
         crate::delivery::finalize_to(&cfg.work_dir, Some(&result))?;
         super::stage_results::tree(
@@ -477,7 +480,8 @@ pub fn run(cfg: &Config, step: Step) -> Result<()> {
                 Backend::Local,
                 true,
             )?;
-            if cfg.superconductivity.task==super::config::SuperconductivityTask::Tc {return Ok(());}
+            if cfg.superconductivity.task==super::config::SuperconductivityTask::Tc
+                || layout::enabled(root) {return Ok(());}
             let result=crate::delivery::finalize_to(root,Some(&super::stage_results::root(cfg).join("8.epw-superconductivity")))?;
             super::stage_results::tree(
                 cfg,
@@ -1044,7 +1048,9 @@ pub fn validate(cfg: &Config, step: Step) -> Result<()> {
                 return Ok(());
             }
             crate::superconductivity::verify::complete(&cfg.work_dir,cfg,"native")?;
-            crate::delivery::native::check(&super::stage_results::root(cfg).join("8.epw-superconductivity"))?;
+            if !layout::enabled(&cfg.work_dir) {
+                crate::delivery::native::check(&super::stage_results::root(cfg).join("8.epw-superconductivity"))?;
+            }
         }
     }
     Ok(())

@@ -223,10 +223,17 @@ fn stage_allocations_complete_upstream_once_then_both_native_solvers() {
     assert_eq!(c.calls().0.lines().filter(|s| *s == "pw").count(), 3);
     assert_eq!(c.calls().0.lines().filter(|s| *s == "ph").count(), 1);
     assert_eq!(c.post_calls(), "postw90\n");
-    assert!(c
+    assert!(!c
         .root
         .join("run/results/8.epw-superconductivity/native.plot.json")
-        .is_file());
+        .exists());
+    let plot_cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+    for mode in [config::Mode::Iso, config::Mode::Aniso] {
+        let method = c.root.join("run/results/8.epw-superconductivity")
+            .join(epwflow::superconductivity::batch::interpolation_params_directory(&plot_cfg))
+            .join(epwflow::superconductivity::batch::directory_name(&plot_cfg, mode));
+        assert!(method.join("coupling_strength.svg").is_file());
+    }
     let mut seen = std::collections::BTreeSet::new();
     let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
     for record in epwflow::foundation::native_jobs::tasks(&cfg).unwrap() {

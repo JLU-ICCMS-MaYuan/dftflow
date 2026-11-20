@@ -7,6 +7,7 @@ impl ScColors {
     pub const BLACK: RGBColor = RGBColor(0, 0, 0);
     pub const LAMBDA: RGBColor = RGBColor(220, 20, 60);
     pub const TEMPERATURE: RGBColor = RGBColor(30, 144, 255);
+    pub const DISTRIBUTION: RGBColor = RGBColor(0, 0, 255);
     pub const REAL: RGBAColor = RGBAColor(128, 128, 128, 0.3);
 }
 pub struct ScStyle;
@@ -55,6 +56,7 @@ pub enum Mark {
     PointsLine,
     Dashed,
     Bars,
+    HorizontalBars { baseline: f64, half_height: f64 },
 }
 pub struct Curve {
     pub points: Vec<(f64, f64)>,
@@ -85,6 +87,11 @@ pub struct Panel {
     pub y_label: String,
     pub curves: Vec<Curve>,
     pub secondary: Option<Curve>,
+    pub size: (u32, u32),
+    pub mesh: bool,
+    pub note: Option<String>,
+    pub bounds: Option<((f64, f64), (f64, f64))>,
+    pub legend_right: bool,
 }
 impl Panel {
     pub fn new(title: impl Into<String>, x: &str, y: &str) -> Self {
@@ -94,6 +101,11 @@ impl Panel {
             y_label: y.into(),
             curves: vec![],
             secondary: None,
+            size: ScStyle::PANEL,
+            mesh: false,
+            note: None,
+            bounds: None,
+            legend_right: false,
         }
     }
 }
@@ -182,9 +194,11 @@ fn bar_half_width(curve: &Curve) -> f64 {
 pub fn draw(svg: &mut String, panels: &[Panel]) -> Result<()> {
     ensure!(!panels.is_empty(), "empty superconductivity plot");
     svg.push_str(&format!(
-        "<svg width=\"{}\" height=\"600\" xmlns=\"http://www.w3.org/2000/svg\">\n",
-        ScStyle::PANEL.0 * panels.len() as u32
+        "<svg width=\"{}\" height=\"{}\" xmlns=\"http://www.w3.org/2000/svg\">\n",
+        panels.iter().map(|panel| panel.size.0).sum::<u32>(),
+        panels.iter().map(|panel| panel.size.1).max().unwrap_or(600)
     ));
+    let mut offset = 0;
     for (index, panel) in panels.iter().enumerate() {
         let mut part = String::new();
         draw_panels(&mut part, std::slice::from_ref(panel))?;
@@ -197,10 +211,11 @@ pub fn draw(svg: &mut String, panels: &[Panel]) -> Result<()> {
             .ok_or_else(|| anyhow::anyhow!("invalid SVG end"))?;
         svg.push_str(&format!(
             "<g id=\"panel-{index}\" transform=\"translate({},0)\">",
-            index as u32 * ScStyle::PANEL.0
+            offset
         ));
         svg.push_str(&part[start..end]);
         svg.push_str("</g>\n");
+        offset += panel.size.0;
     }
     svg.push_str("</svg>\n");
     Ok(())
@@ -209,7 +224,10 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
     ensure!(!panels.is_empty(), "empty superconductivity plot");
     let root = SVGBackend::with_string(
         svg,
-        (ScStyle::PANEL.0 * panels.len() as u32, ScStyle::PANEL.1),
+        (
+            panels.iter().map(|panel| panel.size.0).sum(),
+            panels.iter().map(|panel| panel.size.1).max().unwrap_or(600),
+        ),
     )
     .into_drawing_area();
     root.fill(&WHITE)?;
@@ -232,17 +250,29 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
                 } else {
                     0.
                 };
-                c.points.iter().flat_map(move |p| [p.0 - half, p.0 + half])
+                c.points.iter().flat_map(move |p| match c.mark {
+                    Mark::HorizontalBars { baseline, .. } => [baseline, p.0],
+                    _ => [p.0 - half, p.0 + half],
+                })
             }),
             false,
         );
         let yr = range(
-            panel
-                .curves
-                .iter()
-                .flat_map(|c| c.points.iter().map(|p| p.1)),
+            panel.curves.iter().flat_map(|c| {
+                c.points.iter().flat_map(move |p| match c.mark {
+                    Mark::HorizontalBars { half_height, .. } => {
+                        [p.1 - half_height, p.1 + half_height]
+                    }
+                    _ => [p.1, p.1],
+                })
+            }),
             true,
         );
+        let (xr, yr) = if let Some(((xmin, xmax), (ymin, ymax))) = panel.bounds {
+            (xmin..xmax, ymin..ymax)
+        } else {
+            (xr, yr)
+        };
         let secondary = range(
             panel
                 .secondary
@@ -255,13 +285,20 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
             .margin(16)
             .x_label_area_size(58)
             .y_label_area_size(65)
-            .right_y_label_area_size(if panel.secondary.is_some() { 55 } else { 8 })
+            .right_y_label_area_size(if panel.legend_right {
+                275
+            } else if panel.secondary.is_some() {
+                55
+            } else {
+                8
+            })
             .build_cartesian_2d(xr.clone(), yr)?
             .set_secondary_coord(xr, secondary);
-        chart
-            .configure_mesh()
-            .disable_mesh()
-            .x_desc(&panel.x_label)
+        let mut mesh = chart.configure_mesh();
+        if !panel.mesh {
+            mesh.disable_mesh();
+        }
+        mesh.x_desc(&panel.x_label)
             .y_desc(&panel.y_label)
             .axis_desc_style(("sans-serif", 20))
             .label_style(("sans-serif", 16))
@@ -284,6 +321,20 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
                     let half = bar_half_width(curve);
                     chart.draw_series(curve.points.iter().map(|&(x, y)| {
                         Rectangle::new([(x - half, 0.), (x + half, y)], curve.color.filled())
+                    }))?;
+                }
+                Mark::HorizontalBars {
+                    baseline,
+                    half_height,
+                } => {
+                    chart.draw_series(curve.points.iter().map(|&(end, delta)| {
+                        Rectangle::new(
+                            [
+                                (baseline, (delta - half_height).max(0.)),
+                                (end, delta + half_height),
+                            ],
+                            curve.color.filled(),
+                        )
                     }))?;
                 }
                 Mark::Scatter => {}
@@ -319,7 +370,15 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
                 .label(&c.label)
                 .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 18, y)], ScColors::LAMBDA));
         }
-        if panel.curves.iter().any(|c| !c.label.is_empty()) || panel.secondary.is_some() {
+        if panel.legend_right {
+            // 图例画在完整面板的留白内，避免曲线区域裁掉外侧颜色标记。
+            let x = panel.size.0 as i32 - 260;
+            for (index, curve) in panel.curves.iter().filter(|c| !c.label.is_empty()).enumerate() {
+                let y = 75 + index as i32 * 16;
+                area.draw(&PathElement::new(vec![(x, y), (x + 18, y)], curve.color.stroke_width(2)))?;
+                area.draw(&Text::new(curve.label.clone(), (x + 25, y), ("sans-serif", 12)))?;
+            }
+        } else if panel.curves.iter().any(|c| !c.label.is_empty()) || panel.secondary.is_some() {
             chart
                 .configure_series_labels()
                 .position(SeriesLabelPosition::UpperRight)
@@ -327,6 +386,9 @@ fn draw_panels(svg: &mut String, panels: &[Panel]) -> Result<()> {
                 .border_style(BLACK)
                 .label_font(("sans-serif", 14))
                 .draw()?;
+        }
+        if let Some(note) = &panel.note {
+            area.draw(&Text::new(note.clone(), (65, 58), ("sans-serif", 10)))?;
         }
     }
     root.present()?;

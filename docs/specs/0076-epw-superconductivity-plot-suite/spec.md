@@ -916,3 +916,57 @@ head -5 run/8.epw-superconductivity/.../MgB2.pade_aniso_020.00
 - FR-014 的依赖依据应为本批次已经确认并落盘的提交回执。对刚提交方法，不应再用瞬时运行查询推翻成功回执；未知回执及未提交方法仍拒绝，失败和完成结果仍严格核验。
 - FR-015 的排队状态识别覆盖合法节点请求范围；该范围不能当作真实已分配节点，科学启动仍要求 RUNNING 和实际正节点数。
 - SC-014／018 的本机故障验证增加真实空第 8 步目录的一次公开 `-s`：同时产生方法和收尾作业，自动归集及出图。手动补登记、第二次推进和显式重绘均不能替代这项验收。
+
+
+## 2026-11-20 已确认增补：仅方法子目录出图与统一样式
+
+本节修订历史 FR-005／009／012、FR-014／016 及相关图种／目录约定；旧证据不删除，当前行为以本节为准。关联原 [Gitee Issue IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)。
+
+### 原始需求记录
+
+用户逐项确认：
+
+> 第 8 步只保留方法子目录绘图，停用根目录旧绘图调用。
+>
+> 对。
+
+> 解除完成检查对根目录旧图的依赖——当前检查还要求这 15 个文件存在，不能只删绘图调用。
+>
+> 认可
+
+> 验证自动绘图和 --plot 都不会重新生成根目录文件，再定向清理这 15 张旧图及其专用数据文件。
+>
+> 认可。
+
+> 额外的要求是：
+>
+> aniso 的超导能隙绘图风格采用： run/results/8.epw-superconductivity/gap_aniso_distribution.png 的绘制风格和效果
+>
+> coupling_strength的绘制风格采用：/run/results/8.epw-superconductivity/01.k12x12x12-q6x6x6-fsthick0.4eV-degaussw0.1eV/aniso-mu0.05-Tc10-55-degaussq0.5meV/coupling_strength.png
+>
+> gap_imaginary_real的绘制风格采用：run/results/8.epw-superconductivity/01.k12x12x12-q6x6x6-fsthick0.4eV-degaussw0.1eV/aniso-mu0.05-Tc10-55-degaussq0.5meV/gap_imaginary_real.png
+>
+> superconducting_dos.png的绘制风格采用：run/results/8.epw-superconductivity/01.k12x12x12-q6x6x6-fsthick0.4eV-degaussw0.1eV/aniso-mu0.05-Tc10-55-degaussq0.5meV/superconducting_dos.png
+>
+> 子目录里面没有绘制gap_aniso_k.png，我建议你补充上。
+>
+> run/results/8.epw-superconductivity/gap_temperature.png 不需要绘制，放弃。
+>
+> 各项同性的子目录的绘制风格和各向异性的绘制风格保持一致。&#x20;
+>
+> 开始写 issue 和 spec，开始落地写代码，完成回测。
+
+### 已确认的需求与验收
+
+- **FR-020**：编号第 8 步仅在 `<work_dir>/results/8.epw-superconductivity/<细网格>/<方法参数>/` 出图。科学归集、自动收尾、普通复用、显式 `--plot`／兼容入口均不在阶段结果根目录生成旧图或 `native.plot.json`；非编号历史交付包读取／重绘不变。
+- **FR-021**：科学完成继续严格检查原生方法、温度和有效结果，解除对根目录旧图的依赖；`--skip-plot` 不影响科学完成。绘图失败保留科学结果并具体报因，重绘不改变科学状态或执行科学计算。
+- **FR-022**：保留方法图文件名 `aniso_gap_vs_T`，改用参考图的蓝色横向分布柱效果：最低正 Matsubara 能隙绝对值、0.05 meV 分箱、按每温度费米面权重归一化，无温度插值／平滑。已解析方法证据为状态权重来源，不读取根目录旧绘图数据。iso 仍为自身 Δ₀(T) 标量曲线，统一字体、颜色和坐标样式，不人为构造各向异性分布。
+- **FR-023**：aniso 方法目录补充 `gap_aniso_k`，按实际 k 编号展示最低正 Matsubara 能隙，按温度和带区分，不把行号当 k 编号、不冒充高对称路径；无可信映射具体报因，其他图继续。coupling_strength 三联、gap_imaginary_real 双联和 superconducting_dos 单面板保留用户指定子目录风格及物理量，iso 共用适用样式。停止混合统计图 gap_temperature 和总览 summary。
+- **FR-024**：确认新流程通过回归及真实重绘后，只清理当前工作区阶段结果根目录的旧5类×3格式及专用 `native.plot.json`，不删除科学数据、方法子目录或未知文件；先保存用户指定参考图。无需重新执行 EPW。
+- **SC-019**：公开进程回归先在旧实现失败，证明一次提交自动收尾／显式重绘／跳过后补图均只写方法子目录，根目录没有上述16个旧文件。
+- **SC-020**：根目录旧图全部不存在时科学核验仍完成，绘图写入失败保留科学成功；重绘由科学／调度调用即失败的替身证明无计算且不改科学状态。
+- **SC-021**：固定分布样本验证权重和分箱、首频率、温度归属、异常权重及重复状态拒绝；真实图与指定参考对照，颜色／柱宽／坐标含义明确。
+- **SC-022**：k图真实状态映射、温度／带图例及缺失映射报因均有验证；其他三类图样式回归保留，SVG／PNG／PDF 均输出。
+- **SC-023**：安装固定命令后只读重绘既有 MgB₂ 两方法，预期 aniso5图／iso4图、共27文件；科学数据及状态不变，旧根目录16文件定向清理后不再生成。真实／隔离调度验收与 Tc／网格收敛分别记录。
+
+参考图为现有本机文件，并非新增上传附件；四张原图及哈希先保存到本机忽略目录 `docs/local/0076-superconductivity-plot/method-only-20261120/references/`，索引为 references.json。用户已明确逐项认可并要求开始实施，无新增物理参数或未决范围选择。

@@ -360,3 +360,29 @@ Claude Code 对 9 个实际修改文件独立深审返回 PASS，无 Must Fix；
 `finalize::submit` 直接复用当前方法任务的已确认回执，submitted／running 的正整数 job ID 加入 afterany；awaiting_validation／validated／failed 沿用已结束结果处理。prepared／submission_pending／unknown 仍拒绝。不新增持久化协议或调度器，不在正常新提交链路额外查询控制器。
 
 `slurm::parse_controller_active` 接受合法非 RUNNING 的 `NumNodes=min-max` 请求范围，返回已分配节点数 0；拒绝反向／损坏范围及 RUNNING 范围。严格启动守卫保持。实现范围限于这两个模块与 0076 回归；复现旧实现两项失败后，同组 18 项回归及 3 项 Slurm 单元通过，独立只读审查 PASS。真实空目录验收结果见 acceptance.md。
+
+
+## 仅方法子目录出图：执行方案
+
+本轮用户已确认移除根目录图、完成检查脱钩及验证后定向清理，并明确新增样式／k图要求。复用 FR-020～024／SC-019～023，不另建重复 Issue。保留自动 afterany 收尾，不改变科学参数、μ*或 tc 搜索。
+
+1. 在编号第8步的 batch::finish、workspace_science::refresh_post 等生产完成入口移除旧 delivery::finalize_to 绘图依赖，沿用 Run／阶段既有科学核验；非编号交付包保持现状。通用结果重绘不能被残余 native.plot.json 引回根目录旧图。
+2. 方法层只读取已有 point-<温度>.json 的解析能隙及真实 k／带／权重，局部验证方法、温度、有效状态和数据维度；不调用全链 verify／科学执行，不新增清单或状态格式。缺映射只报告相关图缺失。
+3. 在 qf-plot 共用原语中增加横向分布柱绘制能力，原有三联／双联／DOS绘制保持；aniso_gap_vs_T 使用原根目录图的分箱／权重及柱宽语义。新增方法层 gap_aniso_k，按真实k编号散点，iso无状态映射不伪造k图。
+4. 所有改动在 /var/tmp/dftflow-0076-method-plots 独立源码及构建缓存验证；该快照包含0079并发改动作为基线，只回写本任务差异，共享文件逐块合并。禁止发布或提交0079为本次改动。
+5. 先新增失败回归，再统一执行 plot 集成、0076自动收尾／多温度／完成状态回归及相关旧交付回归。代码完成后独立只读审查，再统一构建覆盖固定入口，真实既有数据 --plot 对照四张参考，检查27方法图片及科学内容／状态不变。
+6. 保存参考后，按5个明确旧文件名和3格式及native.plot.json共16项清理本例根目录。图像可由原始科学数据恢复，不接触科学原始文件、未知文件和方法子目录；新代码可独立提交撤回。新输出通过后才清理，不通过则保留原图并报告。
+
+允许修改：superconductivity/batch.rs、plot模块与必要新小模块、foundation/workspace_science.rs、stage_results.rs、delivery/{mod,native}.rs、qf-plot超导原语、相应测试，以及本Spec、Overview、使用说明。代码禁止无关格式化。Claude只读方案挑刺及最终代码审查按用户此前指定执行，成立意见回写；不推送、不关闭Issue。
+
+
+### 回测定位的显式结果入口补充
+
+新增回归保留现有 `-c` 配置但删除结构／科学程序后，`--results-check --results` 在到达delivery前被program.rs完整Config::load拦截；同路径的显式重绘也受影响。这违反本轮结果只读和FR-016的无关科学依赖边界，不能通过重命名配置或弱化测试绕过。
+
+将 `foundation/program.rs` 纳入最小实现范围：显式结果目录的plot／results-check在完整科学配置读取／备份前分派到既有EpwCommand处理；沿用原格式、输出、JSON参数及禁止科学执行／恢复、独立结果不与stage混用的限制。内部allocated入口和其他科学路径不变。--collect保留既有显式--work及科学配置约定；测试先带正确--work执行归集，再删除无关科学文件验证检查与重绘。
+
+
+### 回测定位的公共入口修正
+
+公开--results-check及--plot --results在有-c配置时，旧program::dispatch会先Config::load／备份，从而读取与重绘无关的结构文件；已由缺POSCAR的公开用例实测拒绝。这是FR-016／020／021的既有只读要求未贯穿入口，修正范围增加foundation/program.rs：显式结果路径的检查／重绘先分派到已有结果命令，保留禁止计算／恢复混用和原参数约束，不进入科学配置加载或备份。--collect仍按原契约提供--work及必要配置，不借本次扩大能力。

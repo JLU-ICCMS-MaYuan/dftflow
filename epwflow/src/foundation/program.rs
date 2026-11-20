@@ -227,6 +227,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
         println!("superconductivity_plots: {}\nplot_warnings: {}", report.files.len(), report.warnings.len());
         return Ok(());
     }
+    let saved_results_only = (o.plot || o.results_check) && o.results.is_some();
     // 显式绘图直接读取已有结果，不进入配置备份、任务恢复或科学执行路径。
     if o.plot && o.results.is_none() && o.config.is_file() {
         let cfg = super::config::Config::load(&o.config)?;
@@ -240,7 +241,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             return redraw_stage(&cfg, stage);
         }
     }
-    if o.config.is_file()
+    if !saved_results_only && o.config.is_file()
         && o.workspace_attempt.is_none()
         && o.workspace_task.is_none()
         && o.batch_finish.is_none()
@@ -299,7 +300,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
         super::run_state::ready(work)?;
     }
     let numbered =
-        if o.config.is_file() && o.work.as_ref().is_none_or(|w| super::layout::enabled(w)) {
+        if !saved_results_only && o.config.is_file() && o.work.as_ref().is_none_or(|w| super::layout::enabled(w)) {
             super::config::Config::load(&o.config)?.layout.as_deref() == Some("numbered")
         } else {
             false

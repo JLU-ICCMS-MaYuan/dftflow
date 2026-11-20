@@ -64,6 +64,17 @@ else:
         .get("Stage", "Scientific status"), Some("completed"));
 }
 
+fn assert_no_root_superconductivity_figures(work: &std::path::Path) {
+    let root = work.join("results/8.epw-superconductivity");
+    for name in ["a2f_coupling", "gap_temperature", "gap_aniso_distribution", "gap_aniso_k", "summary"] {
+        for format in ["svg", "png", "pdf"] {
+            let path = root.join(format!("{name}.{format}"));
+            assert!(!path.exists(), "obsolete stage-root figure must not be generated: {}", path.display());
+        }
+    }
+    assert!(!root.join("native.plot.json").exists(), "obsolete plotting package must not be published at the stage root");
+}
+
 impl Case {
     pub(super) fn submitted_finalizer(&self) -> Option<(PathBuf, u64)> {
         use epwflow::foundation::{readable_state as logs, stages::Step};
@@ -153,6 +164,7 @@ fn submitted_methods_automatically_collect_and_plot_without_second_command() {
             .join(filename);
         assert!(figure.is_file(), "{}", figure.display());
     }
+    assert_no_root_superconductivity_figures(&work);
 }
 
 #[test]
@@ -194,6 +206,7 @@ fn submitted_single_method_skip_survives_process_and_public_plot_is_science_free
             config::Mode::Iso,
         ));
     assert!(!result.join("iso_gap_vs_T.svg").exists());
+    assert_no_root_superconductivity_figures(&work);
     let scientific = PathBuf::from(iso["directory"].as_str().unwrap()).join("epw.out");
     let hash = store::hash_file(&scientific).unwrap();
     let state = fs::read(logs::path(&work, Step::Superconductivity).unwrap()).unwrap();
@@ -209,6 +222,7 @@ fn submitted_single_method_skip_survives_process_and_public_plot_is_science_free
             "0076-explicit-plot",
         ));
         assert!(result.join("iso_gap_vs_T.svg").is_file());
+        assert_no_root_superconductivity_figures(&work);
         assert_eq!(hash, store::hash_file(&scientific).unwrap());
         assert_eq!(
             state,
@@ -531,4 +545,53 @@ fn invalid_gap_data_do_not_trigger_automatic_plotting() {
             .get("Stage", "Scientific status"),
         Some("completed")
     );
+}
+
+
+#[test]
+fn method_only_results_check_and_saved_redraw_ignore_obsolete_root_plot_data() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Iso, vec![20.], None);
+    success(c.direct_advance(2, &["--stage", "superconductivity", "--skip-plot", "-s"], "0076-method-only-submit"));
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    success(c.finish_submitted_superconductivity().unwrap());
+    let work = c.root.join("run");
+    let results = work.join("results/8.epw-superconductivity");
+    assert_no_root_superconductivity_figures(&work);
+    assert_eq!(epwflow::delivery::collect_results(&work, Some(&results)).unwrap(), results);
+    assert_no_root_superconductivity_figures(&work);
+    fs::create_dir_all(&results).unwrap();
+    // 旧绘图数据不能把编号结果路径重新导回根目录绘图器。
+    let legacy = results.join("native.plot.json");
+    fs::write(&legacy, "obsolete root plot data; not a scientific completion dependency\n").unwrap();
+    let state_path = logs::path(&work, Step::Superconductivity).unwrap();
+    let calls = c.calls();
+    c.script("sbatch", "#!/bin/sh\nexit 92\n");
+    let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+    // 归集沿用既有配置解析；只读重绘才要求不依赖结构或科学程序。
+    success(c.numbered_cli(2, &["--collect", "--work", work.to_str().unwrap(), "--output", results.to_str().unwrap()], None, "0076-method-only-collect"));
+    let state = fs::read(&state_path).unwrap();
+    fs::remove_file(c.root.join("epw.x")).unwrap();
+    fs::remove_file(c.root.join("POSCAR")).unwrap();
+    success(c.numbered_cli(2, &["--results-check", "--results", results.to_str().unwrap(), "--json"], None, "0076-method-only-check"));
+    success(c.numbered_cli(2, &["--plot", "--results", results.to_str().unwrap()], None, "0076-method-only-saved-plot"));
+    success(c.numbered_cli(2, &["--plot", "--results", work.join("results").to_str().unwrap()], None, "0076-method-only-all-results"));
+    assert_eq!(fs::read_to_string(&legacy).unwrap(), "obsolete root plot data; not a scientific completion dependency\n");
+    fs::remove_file(&legacy).unwrap();
+    assert_no_root_superconductivity_figures(&work);
+    // 仅保留第8步结果：不能依靠其他阶段的图参触发全目录重绘。
+    for entry in fs::read_dir(work.join("results")).unwrap() {
+        let path = entry.unwrap().path();
+        if path != results {
+            if path.is_dir() { fs::remove_dir_all(path).unwrap(); }
+            else { fs::remove_file(path).unwrap(); }
+        }
+    }
+    success(c.numbered_cli(2, &["--plot", "--results", work.join("results").to_str().unwrap()], None, "0076-method-only-all-results-without-legacy"));
+    assert_no_root_superconductivity_figures(&work);
+    let method = results.join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg))
+        .join(epwflow::superconductivity::batch::directory_name(&cfg, config::Mode::Iso));
+    assert!(method.join("iso_gap_vs_T.svg").is_file());
+    assert_eq!(state, fs::read(&state_path).unwrap());
+    assert_eq!(calls, c.calls());
 }

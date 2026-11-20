@@ -285,24 +285,10 @@ fn csv(value: &str) -> String {
 
 pub fn collect(work: &Path, output: Option<&Path>) -> Result<PathBuf> {
     if crate::foundation::layout::enabled(work) {
-        let cfg=crate::qe_data::direct::current(work)?;
-        let source=crate::superconductivity::source::selected(&cfg)?;
-        let modes=match cfg.superconductivity.mode {crate::foundation::config::Mode::Iso=>vec![crate::foundation::config::Mode::Iso],crate::foundation::config::Mode::Aniso=>vec![crate::foundation::config::Mode::Aniso],_=>vec![crate::foundation::config::Mode::Iso,crate::foundation::config::Mode::Aniso]};
-        let mut seen=std::collections::BTreeSet::new();let mut spectra=Vec::new();
-        for mode in modes {
-            let source=source.for_mode(&cfg,mode)?;
-            let path=if source.reuse_spectrum(mode) && source.a2f.path.is_file() {source.a2f.path.clone()}else{
-                crate::foundation::stages::Step::Superconductivity.directory(&cfg)
-                    .join(crate::superconductivity::batch::interpolation_params_directory(&cfg))
-                    .join(crate::superconductivity::batch::directory_name(&cfg,mode))
-                    .join(if source.reuse_spectrum(mode){"source.a2f".into()}else{format!("{}.a2f",cfg.qe.prefix)})
-            };
-            if !seen.insert(path.clone()) {continue;}
-            let raw=crate::interpolation::native::NativeSpectrum::read(&path,source.spectral_points)?;
-            for (i,values) in raw.a2f.iter().enumerate() {spectra.push(Spectrum{smearing_id:format!("{mode:?}-{i}"),energy_mev:raw.energy_mev.clone(),a2f:values.clone(),lambda_integral:raw.lambda_integral[i],lambda_sum:raw.lambda_sum,cutoff_ev:cfg.solver_for(mode)?.frequency_cutoff_ev});}
-        }
-        let f3=InterpolationManifest{schema_version:2,run_id:"native".into(),f2_digest:String::new(),wannier_digest:String::new(),coarse:None,fine:None,spectra,mode_readiness:BTreeMap::new(),validation:crate::interpolation::manifest::Validation{status:"valid".into(),checks:vec![],units:BTreeMap::new(),thresholds:BTreeMap::new(),evidence:vec![]}};
-        return collect_gap(work,output,&source.a2f.path,&crate::foundation::readable_state::path(work,crate::foundation::stages::Step::Superconductivity)?,f3);
+        // 编号结果由方法目录拥有；公开归集不再制作第二套根目录绘图包。
+        let result = work.join("results/8.epw-superconductivity");
+        fs::create_dir_all(&result)?;
+        return Ok(result);
     }
 
     let f3_path = crate::foundation::layout::path(&work, "interpolation/manifest.json");
@@ -411,12 +397,6 @@ fn publish(
     data: Data,
     mut sources: Vec<Identity>,
 ) -> Result<PathBuf> {
-    if crate::foundation::layout::enabled(work) {
-        let output=work.join("results/8.epw-superconductivity");fs::create_dir_all(&output)?;
-        // 这是绘制所请求原生图所需的投影数据，不复制原生大矩阵或完整Delta/Z。
-        store::write(&output.join("native.plot.json"),&data)?;
-        return Ok(output);
-    }
     sources.sort_by(|a, b| a.path.cmp(&b.path).then(a.sha256.cmp(&b.sha256)));
     sources.dedup_by(|a, b| a.path == b.path && a.sha256 == b.sha256);
     ensure!(

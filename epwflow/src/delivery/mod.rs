@@ -14,6 +14,56 @@ pub mod regression;
 pub mod report_store;
 pub mod scheduler;
 
+/// 只识别仍属于编号工作区的第 8 步根结果，不改变可移动旧交付包的读取。
+pub(crate) fn numbered_superconductivity_work(results: &std::path::Path) -> Option<&std::path::Path> {
+    if results.file_name()? != "8.epw-superconductivity" {
+        return None;
+    }
+    let parent = results.parent()?;
+    if parent.file_name()? != "results" {
+        return None;
+    }
+    let work = parent.parent()?;
+    crate::foundation::layout::enabled(work).then_some(work)
+}
+
+fn method_plot_count(results: &std::path::Path) -> anyhow::Result<usize> {
+    if !results.is_dir() {
+        return Ok(0);
+    }
+    let mut count = 0;
+    let is_method = |path: &std::path::Path| path.strip_prefix(results)
+        .is_ok_and(crate::superconductivity::plot::method_relative);
+    let mut methods = Vec::new();
+    for parameter in std::fs::read_dir(results)? {
+        let parameter = parameter?;
+        if !parameter.file_type()?.is_dir() {
+            continue;
+        }
+        if is_method(&parameter.path()) {
+            methods.push(parameter.path());
+            continue;
+        }
+        for method in std::fs::read_dir(parameter.path())? {
+            let method = method?;
+            if method.file_type()?.is_dir() && is_method(&method.path()) {
+                methods.push(method.path());
+            }
+        }
+    }
+    for method in methods {
+        for figure in std::fs::read_dir(method)? {
+            let figure = figure?;
+            if figure.file_type()?.is_file()
+                && figure.path().extension().is_some_and(|ext| matches!(ext.to_str(), Some("svg" | "png" | "pdf")))
+            {
+                count += 1;
+            }
+        }
+    }
+    Ok(count)
+}
+
 /// 统一收集入口；比较诊断和原生求解共享结果根目录，各自保留版本清单。
 pub fn collect_results(
     work: &std::path::Path,
@@ -50,9 +100,25 @@ pub fn plot_results(
     output: Option<&std::path::Path>,
     formats: &[String],
 ) -> anyhow::Result<std::path::PathBuf> {
+    if let Some(work) = numbered_superconductivity_work(results) {
+        anyhow::ensure!(output.is_none(), "input_conflict: numbered superconductivity redraw keeps its method directories; --output is unsupported");
+        anyhow::ensure!(!formats.is_empty(), "data_invalid: empty plot formats");
+        let formats = formats.iter().map(|format| match format.as_str() {
+            "png" => Ok(qf_config::PlotFormat::Png),
+            "svg" => Ok(qf_config::PlotFormat::Svg),
+            "pdf" => Ok(qf_config::PlotFormat::Pdf),
+            _ => anyhow::bail!("data_invalid: Format only for png,svg,pdf"),
+        }).collect::<anyhow::Result<Vec<_>>>()?;
+        let report = crate::superconductivity::plot::plot_existing(work, results.parent().unwrap(), &formats)?;
+        println!("superconductivity_plots: {}", report.files.len());
+        println!("plot_warnings: {}", report.warnings.len());
+        return Ok(results.into());
+    }
     if results.join("native.plot.json").is_file() { return native_plot::plot(results,output,formats); }
     // Issue #72 B04: 识别能带范围图结果包
-    if results.join("index.json").exists() || crate::qe_data::save::files(results)?.iter().any(|f| {
+    let has_method_results = numbered_superconductivity_work(&results.join("8.epw-superconductivity"))
+        .is_some_and(|work| work.join("8.epw-superconductivity").is_dir());
+    if has_method_results || results.join("index.json").exists() || crate::qe_data::save::files(results)?.iter().any(|f| {
         let path = f.relative_path.to_string_lossy();
         path.ends_with(".plot.json") || path.ends_with("-band-ranges.json")
     }) {
@@ -80,6 +146,20 @@ pub fn plot_results(
 }
 
 pub fn check_results(results: &std::path::Path) -> anyhow::Result<serde_json::Value> {
+    if let Some(work) = numbered_superconductivity_work(results) {
+        let doc = crate::foundation::readable_state::read(work, crate::foundation::stages::Step::Superconductivity)?;
+        let scientific = doc.get("Stage", "Scientific status").unwrap_or("not validated");
+        // 这里只报告已有科学状态；图片数量和绘图状态不替代科学核验。
+        return Ok(serde_json::json!({
+            "schema_version": 1,
+            "operation_status": "ok",
+            "scientific_status": scientific,
+            "native_complete": scientific == "completed",
+            "workflow_complete": scientific == "completed",
+            "plotting_status": doc.get("Automatic plotting", "Status").unwrap_or("not started"),
+            "method_plot_files": method_plot_count(results)?,
+        }));
+    }
     if results.join("native.plot.json").is_file() {
         let mut report=native::check(results)?;
         let figures=native_plot::check(results)?;

@@ -2,6 +2,8 @@
 pub mod coupling;
 pub mod dos;
 pub mod gap_frequency;
+pub mod gap_k;
+mod gap_states;
 pub mod gap_temperature;
 pub mod io;
 use crate::foundation::config::Config;
@@ -21,7 +23,9 @@ thread_local! { static SKIP: Cell<bool> = const { Cell::new(false) }; }
 pub fn set_skip(skip: bool) {
     SKIP.set(skip);
 }
-pub(crate) fn skipped() -> bool { SKIP.get() }
+pub(crate) fn skipped() -> bool {
+    SKIP.get()
+}
 
 #[derive(Debug, Default)]
 pub struct DataFiles {
@@ -34,6 +38,7 @@ pub struct DataFiles {
     pub aniso_gap0: Vec<PathBuf>,
     pub imag_iso: Vec<PathBuf>,
     pub qdos: Vec<PathBuf>,
+    pub point_records: Vec<PathBuf>,
     pub epw_output: Option<PathBuf>,
 }
 impl DataFiles {
@@ -49,7 +54,9 @@ impl DataFiles {
                 continue;
             }
             let name = path.file_name().unwrap().to_string_lossy();
-            if name.ends_with(".lambda_pairs") {
+            if name.starts_with("point-") && name.ends_with(".json") {
+                data.point_records.push(path);
+            } else if name.ends_with(".lambda_pairs") {
                 data.lambda_pairs = Some(path);
             } else if name.ends_with(".lambda_k_pairs") {
                 data.lambda_k_pairs = Some(path);
@@ -118,6 +125,7 @@ impl DataFiles {
             || !self.aniso_gap0.is_empty()
             || !self.imag_iso.is_empty()
             || !self.qdos.is_empty()
+            || !self.point_records.is_empty()
     }
 }
 #[derive(Debug, Default)]
@@ -154,6 +162,10 @@ impl PlotTask {
             })
             .context("plot input must be inside 8.epw-superconductivity")?;
         let relative = work_dir.strip_prefix(stage)?;
+        ensure!(
+            method_relative(relative),
+            "plot input must be a method directory inside 8.epw-superconductivity"
+        );
         Self::from_work_dir(
             work_dir,
             results.join("8.epw-superconductivity").join(relative),
@@ -186,28 +198,31 @@ impl PlotTask {
             }
         }
     }
-    /// 五类图独立并行；日志在全部线程结束后一次写入，缺失或损坏数据不传播至科学流程。
+    /// 各图独立并行；日志在全部线程结束后一次写入，缺失或损坏数据不传播至科学流程。
     pub fn execute(&self) -> Result<PlotReport> {
         self.execute_jobs(&[
             ("coupling_strength", coupling::plot_coupling_triple),
-            (
-                "gap_imaginary_real",
-                gap_frequency::plot_gap_imaginary_real,
-            ),
+            ("gap_imaginary_real", gap_frequency::plot_gap_imaginary_real),
             ("aniso_gap_vs_T", gap_temperature::plot_aniso_gap_vs_t),
             ("iso_gap_vs_T", gap_temperature::plot_iso_gap_vs_t),
             ("superconducting_dos", dos::plot_superconducting_dos),
+            ("gap_aniso_k", gap_k::plot_gap_aniso_k),
         ])
     }
     /// 第 7 步只画已有谱及耦合分布，不请求第 8 步的能隙或 DOS。
     pub fn execute_coupling(&self) -> Result<PlotReport> {
         self.execute_jobs(&[("coupling_strength", coupling::plot_coupling_triple)])
     }
-    fn execute_jobs(&self, jobs: &[(&str, fn(&PlotTask) -> Result<Option<Vec<Panel>>>)]) -> Result<PlotReport> {
+    fn execute_jobs(
+        &self,
+        jobs: &[(&str, fn(&PlotTask) -> Result<Option<Vec<Panel>>>)],
+    ) -> Result<PlotReport> {
         ensure!(!self.formats.is_empty(), "plot formats cannot be empty");
         fs::create_dir_all(&self.result_dir)?;
         // 独立线程池最多五路，防止宿主线程数放大 PDF 转换内存。
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(jobs.len()).build()?;
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(jobs.len().min(5))
+            .build()?;
         let files = pool.install(|| {
             jobs.par_iter()
                 .flat_map(|(name, draw)| {
@@ -256,6 +271,27 @@ impl PlotTask {
         Ok(PlotReport { files, warnings })
     }
 }
+/// 编号参数组内的方法目录；有界兼容旧的直接方法子目录，根目录不绘图。
+pub(crate) fn method_relative(path: &Path) -> bool {
+    let parts: Vec<_> = path.components().collect();
+    let method = |part: &std::path::Component<'_>| {
+        part.as_os_str()
+            .to_str()
+            .is_some_and(|name| name.starts_with("iso-") || name.starts_with("aniso-"))
+    };
+    match parts.as_slice() {
+        [leaf] => method(leaf),
+        [group, leaf] => {
+            method(leaf)
+                && group
+                    .as_os_str()
+                    .to_str()
+                    .and_then(|name| name.split_once('.'))
+                    .is_some_and(|(number, _)| !number.is_empty() && number.parse::<u64>().is_ok())
+        }
+        _ => false,
+    }
+}
 /// 用方法和 μc 标注参数组，避免完整目录名遮挡相邻子图。
 pub(super) fn parameter_title(dir: &Path) -> String {
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
@@ -263,26 +299,43 @@ pub(super) fn parameter_title(dir: &Path) -> String {
     label.replace("-mu", ", μc = ")
 }
 /// 第 7 步的显式请求覆盖所有已保存参数组，不由当前输入筛掉旧组。
-pub fn plot_fine_existing(work_root: &Path, results: &Path, formats: &[PlotFormat]) -> Result<PlotReport> {
-    let stage=work_root.join("7.epw-fine");
-    let mut dirs=vec![stage.clone()];
+pub fn plot_fine_existing(
+    work_root: &Path,
+    results: &Path,
+    formats: &[PlotFormat],
+) -> Result<PlotReport> {
+    let stage = work_root.join("7.epw-fine");
+    let mut dirs = vec![stage.clone()];
     for entry in fs::read_dir(&stage)? {
-        let entry=entry?;
-        if entry.file_type()?.is_dir() && entry.file_name().to_string_lossy()
-            .split_once('.').is_some_and(|(n,_)| n.parse::<u64>().is_ok()) {
+        let entry = entry?;
+        if entry.file_type()?.is_dir()
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .split_once('.')
+                .is_some_and(|(n, _)| n.parse::<u64>().is_ok())
+        {
             dirs.push(entry.path());
         }
     }
     dirs.sort();
-    let mut report=PlotReport::default();
+    let mut report = PlotReport::default();
     for dir in dirs {
-        let mut task=PlotTask::from_work_dir(&dir,results.join("7.epw-fine").join(dir.strip_prefix(&stage)?))?;
-        if dir==stage && task.data.a2f.is_none() {continue;}
-        task.formats=formats.into();
+        let mut task = PlotTask::from_work_dir(
+            &dir,
+            results.join("7.epw-fine").join(dir.strip_prefix(&stage)?),
+        )?;
+        if dir == stage && task.data.a2f.is_none() {
+            continue;
+        }
+        task.formats = formats.into();
         match task.execute_coupling() {
-            Ok(r)=>{report.files.extend(r.files);report.warnings.extend(r.warnings);}
-            Err(error)=>{
-                let message=format!("{}: {error:#}",dir.display());
+            Ok(r) => {
+                report.files.extend(r.files);
+                report.warnings.extend(r.warnings);
+            }
+            Err(error) => {
+                let message = format!("{}: {error:#}", dir.display());
                 eprintln!("Warning: fine-grid plot: {message}");
                 report.warnings.push(message);
             }
@@ -302,11 +355,11 @@ pub fn plot_existing(
         "missing plot data directory: {}",
         stage.display()
     );
-    let mut dirs = vec![stage];
+    let mut dirs = vec![stage.clone()];
     let mut report = PlotReport::default();
     while let Some(dir) = dirs.pop() {
         let data = DataFiles::scan(&dir)?;
-        if data.has_data() {
+        if method_relative(dir.strip_prefix(&stage)?) && data.has_data() {
             let mut task = PlotTask::mirror_to_results(&dir, results)?;
             task.formats = formats.into();
             match task.execute() {
@@ -323,9 +376,7 @@ pub fn plot_existing(
         }
         for entry in fs::read_dir(&dir)? {
             let entry = entry?;
-            if entry.file_type()?.is_dir()
-                && entry.path().strip_prefix(work_root)?.components().count() < 5
-            {
+            if entry.file_type()?.is_dir() && dir.strip_prefix(&stage)?.components().count() < 2 {
                 dirs.push(entry.path());
             }
         }
@@ -465,7 +516,11 @@ pub fn plot_config(path: &Path) -> Result<PlotReport> {
         .transpose()?
         .unwrap_or_default();
     let formats = section.validate_formats()?;
-    ensure!(work.is_dir(), "required: existing plot workspace missing: {}", work.display());
+    ensure!(
+        work.is_dir(),
+        "required: existing plot workspace missing: {}",
+        work.display()
+    );
     let _guard = crate::foundation::readable_state::DirectoryGuard::acquire(&work)?;
     plot_existing(&work, &work.join("results"), &formats)
 }

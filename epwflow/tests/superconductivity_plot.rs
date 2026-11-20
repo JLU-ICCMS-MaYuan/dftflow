@@ -1,4 +1,4 @@
-//! 五类图的生产入口测试；合成契约样本与本机真实数据分开验收。
+//! 方法图的生产入口测试；合成契约样本与本机真实数据分开验收。
 use epwflow::superconductivity::plot::{self, io, DataFiles, PlotFormat, PlotTask};
 use std::{
     fs,
@@ -36,6 +36,7 @@ impl Case {
             "# w a2f lambda\n0 0 0\n10 0.5 0.2\n20 1 0.9\n30 0 1\n",
         );
         for (t, g) in [(10., 0.012), (20., 0.008), (30., 0.001)] {
+            c.gap_record(t, [g * 1000., g * 500., g * 500., g * 250.]);
             let w = std::f64::consts::PI * 8.617333262e-5 * t;
             let text = format!(
                 "{w} -0.1 2 {g}\n{w} 0.1 2 {}\n{} -0.1 2 {}\n{} 0.1 2 {}\n",
@@ -66,6 +67,27 @@ impl Case {
         c.write("epw1.out", "DOS(states/spin/eV/Unit Cell) = 2.0\n");
         c
     }
+    fn gap_record(&self, temperature: f64, deltas: [f64; 4]) {
+        let w =
+            std::f64::consts::PI * epwflow::superconductivity::gap::KB_EV_K * temperature * 1000.;
+        let value = serde_json::json!({
+            "schema_version": 2,
+            "request": {"mode": "aniso", "temperature_centikelvin": (temperature * 100.) as i64,
+                "seed_mev": 10., "mu_star": 0.1},
+            "status": "valid", "exit_status": 0,
+            "gap_status": {"execution_complete": true, "converged": true, "data_status": "valid", "reason": null},
+            "gap": {"temperature_centikelvin": (temperature * 100.) as i64,
+                "frequencies_mev": [w, 3. * w],
+                "states": [
+                    {"kpoint": 7, "band": 3, "k_crystal": null, "weight": 1., "energy_ev": -0.1},
+                    {"kpoint": 42, "band": 4, "k_crystal": null, "weight": 3., "energy_ev": 0.1}
+                ], "delta_mev": deltas, "z": [2., 2., 2., 2.]}
+        });
+        self.write(
+            &format!("point-{temperature}.json"),
+            &serde_json::to_string(&value).unwrap(),
+        );
+    }
     fn task(&self) -> PlotTask {
         PlotTask::mirror_to_results(&self.work, &self.root.join("run/results")).unwrap()
     }
@@ -75,19 +97,20 @@ impl Drop for Case {
         let _ = fs::remove_dir_all(&self.root);
     }
 }
-const NAMES: [&str; 5] = [
+const NAMES: [&str; 6] = [
     "coupling_strength",
     "gap_imaginary_real",
     "aniso_gap_vs_T",
     "iso_gap_vs_T",
     "superconducting_dos",
+    "gap_aniso_k",
 ];
 #[test]
-fn five_figures_mirror_svg_styles_and_physics() {
+fn method_figures_mirror_svg_styles_and_physics() {
     let c = Case::fixture();
     let task = c.task();
     let r = task.execute().unwrap();
-    assert_eq!(r.files.len(), 5, "{:?}", r.warnings);
+    assert_eq!(r.files.len(), 6, "{:?}", r.warnings);
     assert!(task
         .result_dir
         .ends_with("run/results/8.epw-superconductivity/01.grid/aniso-mu0.1-Tc10-30"));
@@ -115,11 +138,20 @@ fn five_figures_mirror_svg_styles_and_physics() {
     let panels = plot::gap_temperature::plot_aniso_gap_vs_t(&task)
         .unwrap()
         .unwrap();
-    assert_eq!(panels[0].curves.len(), 3);
-    for curve in &panels[0].curves {
-        assert_eq!(curve.points.len(), 3);
-        assert_eq!(curve.points[1].0 - curve.points[0].0, 1.);
-        assert!(curve.points.windows(2).all(|p| p[1].1 > p[0].1));
+    let bars: Vec<_> = panels[0]
+        .curves
+        .iter()
+        .filter(|curve| {
+            matches!(
+                curve.mark,
+                qf_plot::superconductivity::Mark::HorizontalBars { .. }
+            )
+        })
+        .collect();
+    assert_eq!(bars.len(), 3);
+    for curve in bars {
+        assert_eq!(curve.points.len(), 2);
+        assert!(curve.points.windows(2).all(|pair| pair[1].1 > pair[0].1));
     }
     let panels = plot::gap_temperature::plot_iso_gap_vs_t(&task)
         .unwrap()
@@ -133,7 +165,7 @@ fn missing_files_skip_subpanel_and_fermi_dos_falls_back() {
     fs::remove_file(c.work.join("epw1.out")).unwrap();
     let task = c.task();
     let r = task.execute().unwrap();
-    assert_eq!(r.files.len(), 5);
+    assert_eq!(r.files.len(), 6);
     assert!(r.warnings.iter().any(|s| s.contains("missing lambda")));
     assert!(r.warnings.iter().any(|s| s.contains("N_F=1.0")));
     let panels = plot::dos::plot_superconducting_dos(&task).unwrap().unwrap();
@@ -148,7 +180,7 @@ fn malformed_file_does_not_stop_other_figures() {
     c.write("Test.a2f", "0 NaN 0\n");
     c.write("Test.imag_aniso_020.00", "broken\n");
     let r = c.task().execute().unwrap();
-    assert_eq!(r.files.len(), 4);
+    assert_eq!(r.files.len(), 5);
     assert!(r.warnings.iter().any(|s| s.contains("invalid a2f")));
     let c = Case::new();
     let r = c.task().execute().unwrap();
@@ -162,7 +194,7 @@ fn svg_png_pdf_use_shared_exporter() {
     let mut task = c.task();
     task.formats = vec![PlotFormat::Svg, PlotFormat::Png, PlotFormat::Pdf];
     let r = task.execute().unwrap();
-    assert_eq!(r.files.len(), 15, "{:?}", r.warnings);
+    assert_eq!(r.files.len(), 18, "{:?}", r.warnings);
     let png = fs::read(task.result_dir.join(format!("{}.png", NAMES[0]))).unwrap();
     assert!(png.starts_with(b"\x89PNG"));
     let reader = png::Decoder::new(std::io::Cursor::new(&png))
@@ -178,7 +210,11 @@ fn svg_png_pdf_use_shared_exporter() {
             .unwrap();
         assert_eq!(
             (image.info().width, image.info().height),
-            (600, 600),
+            if *name == "gap_aniso_k" {
+                (1200, 800)
+            } else {
+                (600, 600)
+            },
             "{name}"
         );
     }
@@ -203,7 +239,7 @@ fn plot_only_reads_no_scientific_configuration_and_changes_no_inputs() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(String::from_utf8_lossy(&output.stdout).contains("superconductivity_plots: 5"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("superconductivity_plots: 6"));
     assert!(!c.root.join("run/config").exists());
     assert!(!c.root.join("run/epw-state").exists());
     assert_eq!(
@@ -302,7 +338,7 @@ fn iso_method_uses_imag_iso_for_fig2() {
     );
 }
 #[test]
-fn temperature_mismatch_and_native_gap0_fallback() {
+fn temperature_mismatch_keeps_real_axis_blank_and_point_distribution_independent() {
     let c = Case::fixture();
     fs::rename(
         c.work.join("Test.pade_aniso_010.00"),
@@ -321,7 +357,10 @@ fn temperature_mismatch_and_native_gap0_fallback() {
     let panels = plot::gap_temperature::plot_aniso_gap_vs_t(&task)
         .unwrap()
         .unwrap();
-    assert_eq!(panels[0].curves[0].points[0], (11., 12.));
+    assert!(panels[0].curves.iter().any(|curve| curve
+        .points
+        .iter()
+        .any(|&(x, y)| (x - 10.75).abs() < 1e-10 && (y - 12.025).abs() < 1e-10)));
 }
 #[test]
 fn sibling_parameter_panels_and_separate_normalization() {
@@ -357,13 +396,14 @@ fn mori_gap0_distribution_preserves_native_offsets_and_rejects_bad_rows() {
         io::parse_gap0_distribution(&path).unwrap(),
         [(10., 2.), (11., 3.), (10., 4.)]
     );
+    // 原生 gap0 解析保持原样；新方法分布图依照已解析首频率状态及费米权重。
     let panels = plot::gap_temperature::plot_aniso_gap_vs_t(&c.task())
         .unwrap()
         .unwrap();
-    assert_eq!(
-        panels[0].curves[0].points,
-        [(10., 2.), (11., 3.), (10., 4.)]
-    );
+    assert!(panels[0].curves.iter().any(|curve| curve
+        .points
+        .iter()
+        .any(|&(_, y)| (y - 12.025).abs() < 1e-10)));
     for bad in [
         "10 2 10 0",
         "10 2 20 0 0",
@@ -482,4 +522,159 @@ fn plot_only_reports_output_directory_creation_failures() {
         "{stderr}"
     );
     assert!(!c.root.join("run/epw-state").exists());
+}
+
+#[test]
+fn method_distribution_uses_first_frequency_and_fermi_weights() {
+    let c = Case::fixture();
+    fs::remove_file(c.work.join("point-20.json")).unwrap();
+    fs::remove_file(c.work.join("point-30.json")).unwrap();
+    c.gap_record(10., [-1.01, 2.01, 100., 200.]);
+    let panels = plot::gap_temperature::plot_aniso_gap_vs_t(&c.task())
+        .unwrap()
+        .unwrap();
+    let points: Vec<_> = panels[0]
+        .curves
+        .iter()
+        .flat_map(|curve| curve.points.iter().copied())
+        .collect();
+    // 单温度条宽上限 2.25 K；质量 1:3，归一化后横向条宽仍为 1:3。
+    assert!(
+        points
+            .iter()
+            .any(|&(x, y)| (x - 10.75).abs() < 1e-10 && (y - 1.025).abs() < 1e-10),
+        "{points:?}"
+    );
+    assert!(
+        points
+            .iter()
+            .any(|&(x, y)| (x - 12.25).abs() < 1e-10 && (y - 2.025).abs() < 1e-10),
+        "{points:?}"
+    );
+    assert!(
+        points.iter().all(|&(_, y)| y < 3.),
+        "higher Matsubara values must be excluded"
+    );
+    let report = c.task().execute().unwrap();
+    assert!(report.files.iter().any(|p| p.ends_with("gap_aniso_k.svg")));
+    let svg = fs::read_to_string(c.task().result_dir.join("aniso_gap_vs_T.svg")).unwrap();
+    assert!(svg.contains("<rect") && svg.contains("#0000FF"));
+    assert!(svg.contains("normalized Fermi-surface weight") && svg.contains("0.05 meV"));
+    assert!(svg.contains("width=\"600\" height=\"600\""));
+    let k_svg = fs::read_to_string(c.task().result_dir.join("gap_aniso_k.svg")).unwrap();
+    assert!(k_svg.contains("Original k-point index") && k_svg.contains("not a symmetry path"));
+    assert!(k_svg.contains("10 K, band 3") && k_svg.contains("10 K, band 4"));
+    assert!(k_svg.contains("width=\"1200\" height=\"800\""));
+    assert!(k_svg.lines().any(|line| line.contains("stroke-width=\"2\"")
+        && line.contains("940,75") && line.contains("958,75")),
+        "the outside legend must retain its visible color swatch");
+    let k_panels = plot::gap_k::plot_gap_aniso_k(&c.task()).unwrap().unwrap();
+    assert_eq!(k_panels[0].curves[0].points, [(7., -1.01)]);
+    assert_eq!(k_panels[0].curves[1].points, [(42., 2.01)]);
+    assert!(!c
+        .root
+        .join("run/results/8.epw-superconductivity/native.plot.json")
+        .exists());
+    assert_eq!(
+        fs::read_dir(c.root.join("run/results/8.epw-superconductivity"))
+            .unwrap()
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn invalid_or_wrong_method_gap_records_do_not_become_distributions() {
+    let c = Case::fixture();
+    fs::remove_file(c.work.join("point-20.json")).unwrap();
+    fs::remove_file(c.work.join("point-30.json")).unwrap();
+    c.gap_record(10., [1., 2., 0.5, 1.]);
+    let path = c.work.join("point-10.json");
+    let original: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    for invalid in [
+        "zero weights",
+        "wrong mode",
+        "wrong temperature",
+        "failed",
+        "duplicate state",
+    ] {
+        let mut value = original.clone();
+        match invalid {
+            "zero weights" => {
+                value["gap"]["states"][0]["weight"] = 0.into();
+                value["gap"]["states"][1]["weight"] = 0.into();
+            }
+            "wrong mode" => value["request"]["mode"] = "iso".into(),
+            "wrong temperature" => value["gap"]["temperature_centikelvin"] = 2000.into(),
+            "failed" => value["status"] = "failed".into(),
+            _ => value["gap"]["states"][1] = value["gap"]["states"][0].clone(),
+        }
+        fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+        let task = c.task();
+        assert!(
+            plot::gap_temperature::plot_aniso_gap_vs_t(&task)
+                .unwrap()
+                .is_none(),
+            "{invalid}"
+        );
+        let report = task.execute().unwrap();
+        assert!(
+            !report.files.iter().any(|p| p.ends_with("gap_aniso_k.svg")),
+            "{invalid}"
+        );
+        assert!(
+            report.warnings.iter().any(|w| w.contains("point-10.json")),
+            "{invalid}: {:?}",
+            report.warnings
+        );
+        assert!(report
+            .files
+            .iter()
+            .any(|p| p.ends_with("coupling_strength.svg")));
+    }
+}
+
+#[test]
+fn missing_aniso_mapping_never_uses_sibling_records_or_row_numbers() {
+    let c = Case::fixture();
+    fs::remove_file(c.work.join("point-20.json")).unwrap();
+    fs::remove_file(c.work.join("point-30.json")).unwrap();
+    let sibling = c.work.parent().unwrap().join("aniso-mu0.2-Tc10-30");
+    fs::create_dir_all(&sibling).unwrap();
+    c.gap_record(10., [1., 2., 0.5, 1.]);
+    fs::rename(c.work.join("point-10.json"), sibling.join("point-10.json")).unwrap();
+    let task = c.task();
+    assert!(plot::gap_temperature::plot_aniso_gap_vs_t(&task)
+        .unwrap()
+        .is_none());
+    let report = task.execute().unwrap();
+    assert!(!report.files.iter().any(|p| p.ends_with("gap_aniso_k.svg")));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|w| w.contains("mapping") || w.contains("point-")));
+    assert!(report
+        .files
+        .iter()
+        .any(|p| p.ends_with("gap_imaginary_real.svg")));
+}
+
+#[test]
+fn method_mirror_rejects_stage_and_parameter_roots() {
+    let c = Case::fixture();
+    let stage = c.root.join("run/8.epw-superconductivity");
+    let results = c.root.join("run/results");
+    assert!(PlotTask::mirror_to_results(&stage, &results).is_err());
+    assert!(PlotTask::mirror_to_results(c.work.parent().unwrap(), &results).is_err());
+    fs::copy(c.work.join("Test.a2f"), stage.join("Test.a2f")).unwrap();
+    let report = plot::plot_existing(&c.root.join("run"), &results, &[PlotFormat::Svg]).unwrap();
+    assert!(!report.files.is_empty());
+    assert!(report
+        .files
+        .iter()
+        .all(|p| p.parent() == Some(c.task().result_dir.as_path())));
+    assert!(!results
+        .join("8.epw-superconductivity/coupling_strength.svg")
+        .exists());
 }

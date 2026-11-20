@@ -382,12 +382,18 @@ pub fn pending(cfg: &Config, step: Step) -> Result<bool> {
 
 /// 重绘只使用包内数值及参数；来源绝对路径只用于审计，不作运行依赖。
 pub fn redraw(results: &Path) -> Result<PathBuf> {
+    if crate::delivery::numbered_superconductivity_work(results).is_some() {
+        return crate::delivery::plot_results(results, None, &["png".into(), "svg".into(), "pdf".into()]);
+    }
     if !results.join("index.json").is_file() {
         let mut count=0;
+        let mut superconductivity_redrawn = false;
         for f in crate::qe_data::save::files(results)? {
             let path=results.join(f.relative_path);
             if path.file_name().is_some_and(|n| n=="native.plot.json") {
-                crate::delivery::native_plot::plot(path.parent().unwrap(),None,&["png".into(),"svg".into(),"pdf".into()])?; count+=1;
+                crate::delivery::plot_results(path.parent().unwrap(),None,&["png".into(),"svg".into(),"pdf".into()])?;
+                superconductivity_redrawn |= crate::delivery::numbered_superconductivity_work(path.parent().unwrap()).is_some();
+                count+=1;
             } else if path.to_string_lossy().ends_with(".plot.json") {
                 let data:Value=store::read(&path)?;
                 if data["kind"]=="Decay" {crate::delivery::decay::redraw(path.parent().unwrap())?;}
@@ -404,11 +410,19 @@ pub fn redraw(results: &Path) -> Result<PathBuf> {
                 super::band_ranges::redraw(&path)?; count+=1;
             }
         }
+        // 方法绘图直接消费原生数据，清除旧根图包后仍纳入全结果重绘。
+        let superconductivity = results.join("8.epw-superconductivity");
+        if !superconductivity_redrawn && crate::delivery::numbered_superconductivity_work(&superconductivity)
+            .is_some_and(|work| work.join("8.epw-superconductivity").is_dir()) {
+            crate::delivery::plot_results(&superconductivity,None,&["png".into(),"svg".into(),"pdf".into()])?;
+            count+=1;
+        }
         ensure!(count>0,"data_invalid: no saved plot data; automatic scientific generation is disabled");
         if let Some(root)=crate::qe_data::direct::workspace(results) {
-            let cfg=crate::qe_data::direct::current(&root)?;
             for step in Step::ALL {
-                let dir=root.join("results").join(step.directory(&cfg).file_name().unwrap());
+                // 第 8 步方法重绘只更新图片及 plot.log，不改写其科学状态日志。
+                if step == Step::Superconductivity { continue; }
+                let dir=root.join("results").join(step.directory_in(&root).file_name().unwrap());
                 if dir.starts_with(results) || results.starts_with(&dir) {
                     super::readable_state::update(&root,step,|doc| {
                         doc.remove("Plot failure");

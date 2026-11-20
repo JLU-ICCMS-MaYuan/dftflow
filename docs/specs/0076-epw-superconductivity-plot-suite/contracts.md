@@ -549,3 +549,10 @@ FR-014／015 的活动任务包含控制器明确返回的 PENDING、RUNNING 等
 新方法成功提交后，收尾直接消费本批次落盘的确认回执并建立 afterany 依赖，不能再以执行状态查询失败否定已有作业号。submitted／running 要求正整数作业号；未提交、未知回执和不匹配批次仍拒绝。已结束结果仍通过原生科学核验，回执本身不代表成功。
 
 控制器非 RUNNING 的合法 `NumNodes=min-max` 仅代表节点请求范围，活动查询返回 nodes=0；真正科学启动仍要求 RUNNING 且实际分配节点数大于零。未知状态、错误身份、重复字段及损坏范围继续拒绝。
+
+
+## 仅方法目录的图表契约
+
+本节修订历史根目录native.plot图交付和aniso温度折线说明。编号第8步科学完成不依赖图片。当前方法输出：aniso为coupling_strength、gap_imaginary_real、aniso_gap_vs_T、gap_aniso_k、superconducting_dos；iso为coupling_strength、gap_imaginary_real、iso_gap_vs_T、superconducting_dos，按配置导出SVG／PNG／PDF。根目录不输出旧5类图及专用native.plot.json。
+
+aniso分布图按现有可信point记录最低正Matsubara状态、绝对能隙0.05meV分箱、非负有效费米权重按温度归一化绘制蓝色横向柱；权重和不能为0或非有限，状态不得重复。k图来自同一可信映射，使用实际k编号和带标签，保留能隙符号；无映射不使用行号替代。重绘只读既有方法证据，不能发起科学核验链、提交或修改科学状态。旧非编号交付包仍按自身格式读取。

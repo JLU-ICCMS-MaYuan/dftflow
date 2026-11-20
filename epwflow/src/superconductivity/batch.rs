@@ -705,6 +705,10 @@ pub(crate) fn run_mode(
 fn finish(cfg: &Config, run: &Run) -> Result<()> {
     let root = Step::Superconductivity.directory(cfg);
     ensure!(run.execution_complete, "partial: specified temperatures are not all complete");
+    // 编号工作区由阶段科学核验与方法绘图分别收尾，不再生成旧根目录图包。
+    if crate::foundation::layout::enabled(&cfg.work_dir) {
+        return Ok(());
+    }
     let plotted=crate::delivery::finalize_to(&cfg.work_dir, Some(&root.join("results")))?;
     crate::foundation::stage_results::tree(
         cfg,
