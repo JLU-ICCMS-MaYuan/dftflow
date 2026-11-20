@@ -102,3 +102,38 @@ bash "scripts/build-native.sh" build --release -p epwflow --bins --locked -j 2
 显式运行 `--stage fine --plot` 失败：当前独立绘图解析器拒绝 MgB2.a2f 第 508 行 `DOS (eV)`，报 `unexpected a2f footer`。原生谱／矩阵归集器已正常读取同一数据；科学阶段仍为 completed。本轮记录这项已有绘图兼容缺口，不重试绘图、不重算科学、不放宽科学核验，也不宣称图片交付完成。该待处理项写回 GitHub #52，原有 T109 历史回归迁移及 Spec 远程链接门仍保留。
 
 当前行为已同步 Overview 和八步文件说明；根 README 的安装和命令使用方式没有变化，无需修改。不推送、不切换分支、不运行真实第 8 步。原始日志、两次作业证据和校验记录位于本地忽略目录 `docs/local/2026-11-20-0052-wigner/`。
+
+## 2026-11-20：第 7 步多版本主谱绘图回测
+
+### 来源与修改
+
+用户明确要求“这是不是因为不同的 epw 版本导致的问题，我希望在第 7 步绘图这里，可以兼容多个 epw 版本的情况。”，本次授权覆盖 T116 的修复与绘图重试。
+
+本地 external/q-e 的 qe-7.4.1 在 epw.f90 声明 EPW 5.9，qe-7.5 声明 6.0；两者 supercond.f90::evaluate_a2f_lambda 尾注无 DOS。当前 6.1 在相同主谱尾部写 DOS (eV)。三者列序都为 ω、N 组 α²F、N 组累计 λ。版本因素已证实，但实现按文件实际内容适配，不探测或运行外部 EPW 版本。
+
+- parse_a2f 支持有／无 DOS 的已知尾注，DOS 值须是单个有限非负数。未知尾注和损坏数据仍拒绝，没有泛化成跳过所有文字。
+- 含原生展宽计数时校验正 N、列数溢出、表头位置／重复和 1+2N 列数；取第一展宽 α²F 对应的累计 λ。旧无计数表头和无表头数据保留第 12／不足时末列契约。
+- 源数据和科学程序不变；不积分、重采样或伪造 λ。不把 spectral.f90 缺逐点累计 λ 的带后缀文件扩展为本次支持格式。共享第 8 步绘图读取器同时获得此兼容修复，不新增求解功能。
+
+### 修复前后回归
+
+新增三项解析回归在修复前全部失败：当前 DOS 尾注拒绝、双展宽 λ 错列、损坏计数表头未拒绝。修复后 release 库测试 114 通过、4 既有忽略；superconductivity_plot 集成测试 16 通过；公开 CLI `stage_plot_cli::plot_cli_fine_and_superconductivity_use_only_existing_stage_data` 1 项通过，共 131 项通过。
+
+覆盖 EPW 5.9／6.0 无 DOS、6.1 可选 DOS、Fortran D 指数、单／双展宽、旧契约，以及计数错误／零／溢出、重复／中途表头、列数不匹配、NaN／Inf／负 DOS／缺值／多值、未知尾注、坏数值、频率乱序和累计 λ 下降。公开入口同时重绘旧／新参数组，科学程序、后处理与 sbatch 调用均为零。独立只读方案审查和实现复核通过。
+
+```bash
+bash "scripts/build-native.sh" test --release -p epwflow --lib --test superconductivity_plot --locked -j 2
+bash "scripts/build-native.sh" test --release -p epwflow --test three_stage_execution stage_plot_cli::plot_cli_fine_and_superconductivity_use_only_existing_stage_data --locked -j 2 -- --exact
+bash "scripts/build-native.sh" build --release -p epwflow --bins --locked -j 2
+bin/epwflow/epw_superconductivity -c "examples/MgB2/ubuntu/input.toml" --stage fine --plot
+```
+
+### 构建与真实图像
+
+- 四个固定 EPW 命令 release 覆盖成功，安装制品与 Cargo 输出逐字一致、--help 均退出 0。不建立版本目录或旧命令备份；构建包含当时共享工作树其他任务的既有第 6 步改动，该部分不纳入本次提交或第 7 步验收结论。
+- 使用现有作业 148 的 EPW 6.1 原生文件重绘，命令退出 0，输出 fine_grid_plots: 3、plot_warnings: 0。没有运行科学程序或提交作业。
+- 图片位于 `examples/MgB2/ubuntu/run/results/7.epw-fine/01.k12x12x12-q6x6x6-fsthick0.4eV-degaussw0.1eV/coupling_strength.{png,svg,pdf}`。PNG 实看为完整三联图，1800×600；SVG XML 解析通过、1800×600；PDF 为 1 页、1800×600 pts。两个 λ 分布和 α²F／累计 λ 曲线都有实际数据，plot.log 记录三份真实来源及三种格式输出。
+- 重绘前后 43 份科学文件及阶段日志校验值一致。原有第 7 步 completed 状态和 λ 结果保持不变，不核验电荷密度或原始波函数。
+- 旧版本只核对对应源码及格式回归，未执行 EPW 5.9／6.0 科学程序。本次确认 6.1 真实重绘通过，不宣称任意未知分支或未来版本格式都受支持。
+
+原始日志与科学文件校验记录位于忽略目录 `docs/local/2026-11-20-0052-a2f-compat/`。T116 的上轮失败记录保留，本节为用户明确授权后的新结果；T116／T117／T118 已完成，T109 历史回归收敛和 Spec 远程发布／链接门仍未完成。Overview 及 0076 主谱契约已回写，根 README 使用方式不变。GitHub #52 保持开放；不推送、不重开 #76。

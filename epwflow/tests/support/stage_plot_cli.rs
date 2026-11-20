@@ -140,6 +140,9 @@ fn plot_cli_fine_and_superconductivity_use_only_existing_stage_data() {
         fs::create_dir_all(dir).unwrap();
         fs::write(dir.join("Test.a2f"), "0 0 0\n10 0.5 0.2\n20 1 0.9\n30 0 1\n").unwrap();
     }
+    // 同一公开绘图请求覆盖当前含 DOS 尾注和旧版无 DOS 尾注的原生主谱。
+    fs::write(fine.join("Test.a2f"), "w[meV] a2f and integrated 2*a2f/w for 2 smearing values\n1 0.2 0.8 0.3 0.9\n2 0.4 0.6 0.7 1.2\nIntegrated el-ph coupling\n# 0.7 1.2\nDOS (eV) 0.2\nSummed el-ph coupling 0.7\n").unwrap();
+    fs::write(other_fine.join("Test.a2f"), "w[meV] a2f and integrated 2*a2f/w for 1 smearing values\n1 0.2 0.3\n2 0.4 0.7\nIntegrated el-ph coupling\n# 0.7\nSummed el-ph coupling 0.7\n").unwrap();
     let omega = std::f64::consts::PI * 8.617333262e-5 * 10.;
     fs::write(gap.join("Test.imag_iso_010.00"), format!("{omega} 2 0.01\n{} 2 0.005\n", 3. * omega)).unwrap();
     fs::copy(gap.join("Test.imag_iso_010.00"),other_gap.join("Test.imag_iso_010.00")).unwrap();

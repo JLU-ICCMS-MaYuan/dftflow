@@ -155,7 +155,7 @@ pub fn parse_distribution(path: &Path, indexed: bool) -> Result<Distribution> {
     }
     Ok(Distribution::Samples { values, weights })
 }
-/// 契约 1.3：第 1/2 列为 ω/α²F，第 12 列为累计 λ（不足时取最后一列）。
+/// 原生 N 展宽主谱按 1+2N 列读取同一展宽；无计数的旧契约保留第 12／末列 λ。
 /// 只识别 EPW 的原生首行及固定尾注，不吞掉损坏的数值行。
 pub fn parse_a2f(path: &Path) -> Result<A2fData> {
     let mut result = A2fData {
@@ -165,6 +165,11 @@ pub fn parse_a2f(path: &Path) -> Result<A2fData> {
     };
     let mut width = None;
     let mut footer = false;
+    let mut header_seen = false;
+    let mut native_layout = None;
+    let header = regex::Regex::new(
+        r"^w\[meV\] a2f and integrated 2\*a2f/w(?:\s+for\s+(\d+)\s+smearing values)?$",
+    )?;
     for (index, line) in BufReader::new(File::open(path)?).lines().enumerate() {
         let line = line?;
         let text = line.trim();
@@ -172,6 +177,16 @@ pub fn parse_a2f(path: &Path) -> Result<A2fData> {
             continue;
         }
         if text.starts_with("w[meV]") {
+            ensure!(!header_seen && width.is_none() && !footer, "misplaced or duplicate a2f header");
+            header_seen = true;
+            let captures = header.captures(text).context("invalid native a2f header")?;
+            if let Some(count) = captures.get(1) {
+                let count = count.as_str().parse::<usize>()?;
+                ensure!(count > 0, "invalid a2f smearing count");
+                let columns = count.checked_mul(2).and_then(|n| n.checked_add(1))
+                    .context("a2f smearing count overflow")?;
+                native_layout = Some((columns, count + 1));
+            }
             continue;
         }
         if text.starts_with("Integrated el-ph coupling") {
@@ -179,6 +194,11 @@ pub fn parse_a2f(path: &Path) -> Result<A2fData> {
             continue;
         }
         if footer {
+            if let Some(value) = text.strip_prefix("DOS (eV)") {
+                let dos: f64 = value.trim().replace(['D', 'd'], "E").parse()?;
+                ensure!(dos.is_finite() && dos >= 0., "invalid a2f DOS footer");
+                continue;
+            }
             if [
                 "Phonon smearing",
                 "Electron smearing",
@@ -203,7 +223,13 @@ pub fn parse_a2f(path: &Path) -> Result<A2fData> {
         );
         ensure!(width.is_none_or(|w| w == r.len()), "a2f column mismatch");
         width = Some(r.len());
-        let lambda = r[(r.len() - 1).min(11)];
+        let lambda_index = if let Some((columns, lambda_index)) = native_layout {
+            ensure!(r.len() == columns, "a2f columns differ from native smearing count");
+            lambda_index
+        } else {
+            (r.len() - 1).min(11)
+        };
+        let lambda = r[lambda_index];
         // 原生输出会四舍五入，允许最后一位数值噪声。
         ensure!(
             result
@@ -476,6 +502,43 @@ mod tests {
         let d = parse_a2f(&f.0).unwrap();
         assert_eq!(d.a2f, [0.2, 0.4]);
         assert_eq!(d.lambda_cumulative, [0.3, 0.7]);
+    }
+    #[test]
+    fn a2f_accepts_epw_version_footer_variants() {
+        for (version, dos) in [("5.9", ""), ("6.0", ""), ("6.1", "DOS (eV) 2.003092D-1\n")] {
+            let text=format!(" w[meV] a2f and integrated 2*a2f/w for    1 smearing values\n1 0.2 0.3\n2 0.4 0.7\n Integrated el-ph coupling\n # 0.7\n Phonon smearing (meV)\n # 0.5\nElectron smearing (eV) 0.1\nFermi window (eV) 0.4\n{dos}Summed el-ph coupling 0.7\n");
+            let f=Fixture::new("a2f",&text);
+            let data=parse_a2f(&f.0).unwrap_or_else(|e|panic!("EPW {version}: {e:#}"));
+            assert_eq!(data.a2f,[0.2,0.4]);
+            assert_eq!(data.lambda_cumulative,[0.3,0.7]);
+        }
+    }
+    #[test]
+    fn a2f_native_header_pairs_the_same_smearing_columns() {
+        let f=Fixture::new("a2f","w[meV] a2f and integrated 2*a2f/w for 2 smearing values\n1 0.2 0.8 0.3 0.9\n2 0.4 0.6 0.7 1.2\n");
+        let data=parse_a2f(&f.0).unwrap();
+        assert_eq!(data.a2f,[0.2,0.4]);
+        assert_eq!(data.lambda_cumulative,[0.3,0.7]);
+    }
+    #[test]
+    fn a2f_native_header_and_optional_dos_remain_strict() {
+        for text in [
+            "w[meV] a2f and integrated 2*a2f/w for 2 smearing values\n1 0.2 0.3\n",
+            "w[meV] a2f and integrated 2*a2f/w for 0 smearing values\n1 0.2 0.3\n",
+            "w[meV] a2f and integrated 2*a2f/w for invalid smearing values\n1 0.2 0.3\n",
+            "w[meV] a2f and integrated 2*a2f/w for 18446744073709551615 smearing values\n1 0.2 0.3\n",
+            "w[meV] a2f and integrated 2*a2f/w for 1 smearing values\nw[meV] a2f and integrated 2*a2f/w for 1 smearing values\n1 0.2 0.3\n",
+            "1 0.2 0.3\nw[meV] a2f and integrated 2*a2f/w for 1 smearing values\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nDOS (eV) NaN\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nDOS (eV) Inf\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nDOS (eV) -1\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nDOS (eV)\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nDOS (eV) 0.2 trailing\n",
+            "1 0.2 0.3\nIntegrated el-ph coupling\nUnknown metadata 0.2\n",
+        ] {
+            let f=Fixture::new("a2f",text);
+            assert!(parse_a2f(&f.0).is_err(),"{text}");
+        }
     }
     #[test]
     fn a2f_rejects_bad_columns_values_order_and_footer() {
