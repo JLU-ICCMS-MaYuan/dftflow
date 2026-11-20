@@ -344,9 +344,9 @@ fbw = false
 positive_matsu = true
 gridsamp = 0
 nswi = 0
-nstemp = 10
+nstemp = 3
 # PDF 的 nstemp=10、temps=10 55 展开为等距列表，适配当前配置接口。
-temps = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0]
+temps = [10.0, 15.0, 20.0]
 muc = 0.05
 wscut = 0.5
 nsiter = 500
