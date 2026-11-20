@@ -43,7 +43,7 @@ QE 路径为 Γ、M 两端点，EPW 路径及嵌套增加中点 `(0.25,0,0)`。�
 
 明确选定的 SCF／NSCF XML、模型晶格、粗模型科学日志、Wannier 窗口元数据核对未改写，EPC 模型时间戳未变化；密度和原始波函数没有进行存在性、大小、内容、哈希或集合核验。科学调用与来源证据保存在 `docs/local/0078-stage9-validation/`。这里不声称对免核验载荷做过完整性证明。
 
-两张 PNG 已实际查看，第一版发现纵轴标题与科学计数刻度遮挡，随后只调整 SVG 左边距；固定入口安装后的重绘复核单独记录，科学数值不重算。
+两张 PNG 已实际查看，第一版发现纵轴标题与科学计数刻度遮挡，随后只调整 SVG 左边距；固定入口安装后的重绘已复核通过，科学数值不重算。
 
 ## 软件回归与基线边界
 
@@ -65,4 +65,10 @@ Codex 执行器和 Claude 只读审查均经用户指定的 Delegater 调用。�
 
 ## 固定入口与发布
 
-待本次代码提交、release 构建覆盖固定模块入口和已安装入口的检查／复用／重绘验证后补充。本地 Gitee 关联已核实；未推送源代码，Issue 指向远程 Spec 的实际访问核验仍未完成，不关闭平台 Issue。
+实现提交为 `65787846`。`bash "scripts/build-native.sh" build --release -p epwflow --bins --locked` 成功，覆盖 `bin/epwflow/` 的 `epw_phonon`、`epw_wannier`、`epw_superconductivity` 和 `epw_clear`；没有创建版本目录、编译版本记录或旧命令备份。
+
+已安装 `epw_wannier` 对本次真实验证配置的 `--check`、重复 `-s` 复用和 `--plot` 均返回 0；科学日志内容与 `.jobs` 回执完全不变，没有新增科学执行。重绘后两张 PNG 已实际查看，纵轴标题与数值刻度不再遮挡；SVG／PNG／PDF 均保留。
+
+完整高对称路径配置已另行准备在忽略目录 `docs/local/0078-stage9-validation/input-full-path.toml`，沿用原八阶段科学设置，已通过固定入口 `--check`，没有提交完整路径计算。可复制新增段在 `examples/MgB2/ubuntu/stage9.example.toml`，它本身不是可单独运行的完整输入。
+
+Gitee 已关联 IKWRVF；未推送源代码，Issue 指向远程 Spec 的实际访问核验仍未完成，不关闭平台 Issue。原软件历史失败及依赖本地资料的失败不算通过，不能把本次局部和真实验证表述为整仓库全绿。
