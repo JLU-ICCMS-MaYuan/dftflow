@@ -1,7 +1,7 @@
 # Ubuntu MgB₂：按 Mori Tutorial Wed.9 第 16–19 页设置网格与求解参数。
 # 按用户要求保留本机 PBE 赝势、现有结构及八阶段流程；不是完整 LDA 复现或收敛验收。
 # PDF 正文写 SCF 12³，但展示的 scf.in 为 8³；此处采用展示输入，与 chem 一致。
-# 版本 2：八个主阶段、独立用途子段；公共参数按 0061 回填。
+# 版本 2：八个主阶段及可选第 9 步、独立用途子段；公共参数按 0061 回填。
 # 科学参数保留原生名称和单位；workflow 独立记录执行设置；自动绑定由程序内部确认。
 layout = "numbered"
 work_dir = "run"
@@ -13,7 +13,7 @@ outdir = "scratch"
 # 电子组合图的纵轴范围，相对费米能级；第 3、5 步共用。
 # 修改后只重绘：epw_phonon --stage electronic --plot；epw_wannier --plot。
 [plot]
-# 第 8 步超导分析图使用以下格式；第 3、5 步电子组合图目前仍固定输出 PNG。
+# 第 8、9 步分析图使用以下格式；第 3、5 步电子组合图目前仍固定输出 PNG。
 formats = ["svg", "png", "pdf"]
 # 线宽、虚线长度和间隔目前由共享绘图主题设置，尚不支持 plot.electronic 配置。
 electronic_energy_min_ev = -3.0 # 下限：E_F - 3 eV
@@ -406,3 +406,29 @@ nkf = [12, 12, 12]
 nqf = [6, 6, 6]
 nk = [6, 6, 6]
 nq = [3, 3, 3]
+
+# 第 9 步：固定电子 k 的路径矩阵元对比与独立密 k 费米面嵌套。
+# 复用第 1 步 SCF 与第 6 步粗模型，不要求先执行第 7、8 步。
+# 下列配对针对当前 MgB₂ 的 5-Wannier 模型：实际排除了 QE 第 1～4 带。
+# Γ 点 QE 第 7／8 带对应 EPW 第 3／4 带；mode=8 为 Γ 点 E2g 简并组的代表。
+# 更换结构、赝势、Wannier 子空间或窗口后，需要重新明确可比对象。
+
+[workflow."9.epw-path-coupling"]
+k = [0.0, 0.0, 0.0] # 晶体倒格坐标，默认 Γ；QE 实际电子采样必须包含该点。
+epw_points_per_edge = 20
+qe_points_per_edge = 4
+nesting_points_per_edge = 20
+fermi_source = "f2"
+band_pairs = [{ qe = [7, 7], epw = [3, 3] }]
+mode_pairs = [[8, 8]]
+
+[stages."9.epw-path-coupling".epw_g]
+fsthick = 100.0 # eV，覆盖所选电子态及完整简并组；不是 Wannier 拟合窗。
+
+[stages."9.epw-path-coupling".qe_g]
+tr2_ph = 1e-16
+
+[stages."9.epw-path-coupling".nesting]
+nkf = [12, 12, 12] # 电子积分网格，与矩阵元的单 k 设置独立；不是收敛结论。
+fsthick = 100.0 # 宽筛选窗保证原生执行全部请求 q 点；不改变下行 Gaussian 展宽。
+degaussw = 0.1 # eV，原生双 δ 函数的 Gaussian 展宽；单次一个展宽，不自动扫描。

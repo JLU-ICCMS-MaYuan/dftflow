@@ -18,7 +18,7 @@
 
 ## 配置与执行
 
-完整输入仍需现有八阶段参数。新增段的可复制示例见 [MgB₂ 第 9 步附加配置](../../../examples/MgB2/ubuntu/stage9.example.toml)；它不是可单独作为 `-c` 输入的完整文件。
+完整输入仍需现有八阶段参数。[MgB₂ Ubuntu 完整配置](../../../examples/MgB2/ubuntu/input.toml) 已包含可选第 9 步设置，可直接作为 `-c` 输入；无需另行合并附加配置文件。
 
 workflow 必须明确三种路径采样、费米来源、`band_pairs` 和 `mode_pairs`。k 使用晶体倒格坐标；原生 PH 打印笛卡尔坐标，EPW 矩阵元及嵌套打印晶体坐标，程序分别核验并恢复同一物理路径。
 

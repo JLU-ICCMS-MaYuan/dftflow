@@ -79,19 +79,19 @@ epw_superconductivity -c "input.toml" --stage superconductivity -s
 
 本步属于 `epw_wannier`，复用已有 SCF 数据和第 6 步粗模型，不要求先完成第 7、8 步。固定一个初始电子 k，默认 Γ，让声子 q 沿高对称路径变化；QE 直接计算与 EPW 插值矩阵元叠图，EPW 嵌套函数另用独立密 k 网格计算并单独绘图。
 
-当前 `input.toml` 未包含第 9 步设置。以下命令使用已经准备并检查过的[本机完整路径配置](../../../docs/local/0078-stage9-validation/input-full-path.toml)，沿用本示例工作目录和原八阶段科学设置。它是本机忽略目录中的配置；其他机器或需要沿用更新后参数时，可参考[第 9 步附加段](stage9.example.toml)准备完整输入，并替换下方 `-c` 路径。附加段本身不能单独作为 `-c` 输入。
+[input.toml](input.toml) 已包含第 9 步完整配置，以下命令在本目录执行。EPW 矩阵元和嵌套路径每段各取 20 个间隔，QE 路径每段取 4 个间隔；固定 k=Γ，嵌套电子积分网格为 12³。带／模式配对针对本示例当前 Wannier 模型，更换模型后需重新确认。
 
 ```bash
 # 检查完整路径配置，不执行科学计算。
-epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --check
+epw_wannier -c "input.toml" --stage path-coupling --check
 # 准备本阶段脚本，不提交。
-epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling
+epw_wannier -c "input.toml" --stage path-coupling
 # 提交：三个科学子任务与收尾自动核验、导出并绘制两张图。
-epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling -s
+epw_wannier -c "input.toml" --stage path-coupling -s
 # 修复失败原因后恢复，只重做失效部分，保留有效分支。
-epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --resume -s
+epw_wannier -c "input.toml" --stage path-coupling --resume -s
 # 重绘已有数值，不执行科学程序，也不自动补算路径点。
-epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --plot
+epw_wannier -c "input.toml" --stage path-coupling --plot
 ```
 
 三个子任务分别为 `epw-g`、`qe-g`、`epw-nesting`。矩阵元比较所选完整简并子空间的原生平均模长 `|g_sym|`，单位 meV；QE 实线先绘，EPW 虚线后绘。双方保留独立原生采样和真实路径距离，不重采样。嵌套图保留 EPW 原生数值，不自行归一化。
@@ -116,7 +116,7 @@ epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/inpu
 | `run/epw-state/` | 阶段状态与日志 |
 | `run/results/` | 按阶段发布的数据和图表 |
 
-超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。第 9 步两图位于 `run/results/9.epw-path-coupling/`，文件主名为 `matrix-elements`、`nesting`，另保存三份子任务 CSV／JSON 及重绘数据；阶段日志为 `run/epw-state/9.epw-path-coupling.log`。Slurm 成功退出不能代替科学收敛检查。原生计算数据和本机临时验证配置不纳入 Git，第 9 步附加段示例 `stage9.example.toml` 随文档跟踪。
+超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。第 9 步两图位于 `run/results/9.epw-path-coupling/`，文件主名为 `matrix-elements`、`nesting`，另保存三份子任务 CSV／JSON 及重绘数据；阶段日志为 `run/epw-state/9.epw-path-coupling.log`。Slurm 成功退出不能代替科学收敛检查。原生计算数据和本机临时验证配置不纳入 Git，第 9 步设置统一保存在 `input.toml`。
 
 ## 参考文献
 

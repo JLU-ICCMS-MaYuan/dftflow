@@ -69,6 +69,6 @@ Codex 执行器和 Claude 只读审查均经用户指定的 Delegater 调用。�
 
 已安装 `epw_wannier` 对本次真实验证配置的 `--check`、重复 `-s` 复用和 `--plot` 均返回 0；科学日志内容与 `.jobs` 回执完全不变，没有新增科学执行。重绘后两张 PNG 已实际查看，纵轴标题与数值刻度不再遮挡；SVG／PNG／PDF 均保留。
 
-完整高对称路径配置已另行准备在忽略目录 `docs/local/0078-stage9-validation/input-full-path.toml`，沿用原八阶段科学设置，已通过固定入口 `--check`，没有提交完整路径计算。可复制新增段在 `examples/MgB2/ubuntu/stage9.example.toml`，它本身不是可单独运行的完整输入。
+完整高对称路径配置最初准备在忽略目录 `docs/local/0078-stage9-validation/input-full-path.toml`，沿用原八阶段科学设置，通过固定入口 `--check`，没有提交完整路径计算。随后按用户要求将第 9 步设置合并到 `examples/MgB2/ubuntu/input.toml`，删除独立附加段文件，使用统一完整输入；原有第 1～8 步科学参数保持不变。合并后的完整输入也通过已安装入口的 `--check`；TOML 参数对比、README 命令语法和相关本地链接检查通过，未新增科学作业。
 
 Gitee 已关联 IKWRVF；未推送源代码，Issue 指向远程 Spec 的实际访问核验仍未完成，不关闭平台 Issue。原软件历史失败及依赖本地资料的失败不算通过，不能把本次局部和真实验证表述为整仓库全绿。
