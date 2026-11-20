@@ -8,7 +8,7 @@
 
 - `foundation/coarse_parallel.rs`：新增本功能协调及隐藏任务入口，复用 `electronic_parallel` 的提交回执、任务身份、目录锁和 `readable_state` 短暂状态更新机制。
 - `foundation/workspace.rs`、`program.rs`：接入准备、状态保护及隐藏任务；不将分支送入持整个工作区锁的阶段循环。
-- `interpolation/epw_config.rs`、`coarse.rs`：粗模型输入与重读输入分开，当前 EPW 6.1 跳过密网格，重读分支保留原生 `prtgkk`。
+- `interpolation/epw_config.rs`、`coarse.rs`：粗模型输入与重读输入分开，当前 EPW 6.1 跳过密网格；重读分支继续计算 EPC，但默认关闭原生 `prtgkk` 逐点打印。
 - `interpolation/phonon_comparison.rs`：两个独立 q 点请求、链接及原生执行、各自结果核验、独立数据导出；保留现有 QE 参考、单位换算、Gaussian DOS 与组合绘图。
 - `foundation/stages.rs`：粗模型参数剥离分支采样及绘图参数；模型完成与分支完成分开记录。
 - `delivery/decay.rs`：复用现有内置字体 PDF 转换器，修复视觉核验发现的衰减 PDF 文字缺失，不改科学数据或图形布局。

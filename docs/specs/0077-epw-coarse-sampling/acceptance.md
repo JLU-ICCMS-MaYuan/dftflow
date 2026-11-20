@@ -46,6 +46,10 @@ GitHub Issue：[#77](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/77)，�
 - 扩大的 coarse 检查：11 通过、7 失败。7 个同名同因失败与已保存的 667b5da7 基线原始日志逐项一致，主要是旧夹具缺失前置 SCF／NSCF，另有旧驱动失败断言；本轮没有修复或跳过这些测试，也没有声称全套测试通过。
 - 本次没有执行独立网格收敛、完整 λ／α²F、Tc 或科学误差门验收。
 
+## 2026-11-20 日志输出要求变更
+
+用户补充要求粗网格插值继续计算电声耦合矩阵元，但不关心逐点矩阵元表格，因此两个重读分支应使用 `prtgkk = .false.`。当前工作树已在 `epwflow/src/interpolation/phonon_comparison.rs` 将该控制项改为 `.false.`；本节记录的是需求与待验证状态，尚未将旧的 `prtgkk = .true.` 真实验收日志改写为新证据。完成该项仍需重新构建固定入口，生成两个分支输入，并确认声子频率／DOS 正常而日志不再包含逐点 `Electron-phonon vertex |g|` 表格。
+
 ## 本地证据
 
 docs/local/0077-coarse-parallel/ 保存进程与库日志、原始提交记录、共享矩阵和上游不变性证明、重复调用证明，以及 7 项基线错误的逐项比对。运行实体和正式数据位于 examples/MgB2/ubuntu/run/。不把计算数据、赝势、编译制品或临时验收记录加入 Git。
