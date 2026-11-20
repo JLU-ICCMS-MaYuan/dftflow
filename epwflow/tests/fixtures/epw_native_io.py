@@ -95,6 +95,10 @@ if coarse or reread:
         kpoints=[cart(list(map(float,l.split()[:3]))) for l in Path('kpoints.dat').read_text().splitlines()[1:]]
         qcr=[list(map(float,l.split()[:3])) for l in Path('qpoints.dat').read_text().splitlines()[1:]]
         qpoints=list(map(cart,qcr))
+        # 模拟 EPW qwindow：filqf 已提供实际 q 点，selecqread=false 时由原生程序写出选择表。
+        assert value('selecqread') == '.false.', '第 6 步必须让 EPW 生成 selecq.fmt'
+        selected=len(qpoints)
+        Path('selecq.fmt').write_text(f'{selected}\n{selected}\n'+' '.join(map(str,range(1,selected+1)))+'\n')
     modes=6
     if coarse:
         Path('epwdata.fmt').write_text('0.2\n'+f'{n} 1 {modes} 1 1\n'+'0\n'*27+'(0,0)\n'*(n*n+modes*modes))

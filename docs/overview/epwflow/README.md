@@ -121,7 +121,7 @@ epw_superconductivity --results-check --results "run/results" --json
 
 ### 第 6 步粗模型与独立声子插值（0077）
 
-一次 `--stage coarse -s` 协调粗模型生成、两个独立重读分支和收尾。EPW 6.1 使用 `interpolate=false` 保存粗模型；模型成功后独立提交 `phonon-band`、`phonon-dos`，没有分支间先后依赖，实际并发由 Slurm 资源决定。两任务以 `epwread=true` 读取同一模型，电子仅取 Γ，分别使用路径 q 点和均匀 q 网格，保留原生 EPC 打印。模型只保留一份，工作与临时目录独立，活动期间禁止覆盖共享模型。
+一次 `--stage coarse -s` 协调粗模型生成、两个独立重读分支和收尾。EPW 6.1 使用 `interpolate=false` 保存粗模型；模型成功后独立提交 `phonon-band`、`phonon-dos`，没有分支间先后依赖，实际并发由 Slurm 资源决定。两任务以 `epwread=true` 读取同一模型，电子仅取 Γ，分别使用路径 q 点和均匀 q 网格，保留 EPC 计算但关闭逐点 `|g|` 打印。分支由 epwflow 生成 `qpoints.dat`，使用 `selecqread=false` 让 EPW 原生生成 `selecq.fmt`；模型只保留一份，工作与临时目录独立，活动期间禁止覆盖共享模型。
 
 路径由 `[workflow."6.epw-coarse"].points_per_edge` 控制，DOS 网格使用同段 `dos_qmesh=[12,12,12]`；未指定时为粗 q 网格各方向的四倍。第 6 步不执行第 7 步的密电子网格。两分支使用 100 eV 打印窗口，避免窄费米窗筛掉拟合子空间中的目标条目；输出是 g(Γ,q)，不代表完整电子布里渊区 EPC 积分。
 

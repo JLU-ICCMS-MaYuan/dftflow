@@ -357,7 +357,7 @@ impl<'a> EpwConfig<'a> {
                 s.push_str(" epwread = .false.\n epwwrite = .true.\n wannierize = .false.\n ephwrite = .false.\n eliashberg = .false.\n band_plot = .false.\n");
             }
             NativeStage::Comparison => {
-                s.push_str(" epwread = .true.\n epwwrite = .false.\n epbread = .false.\n wannierize = .false.\n ephwrite = .false.\n eliashberg = .false.\n band_plot = .true.\n selecqread = .true.\n filkf = 'kpoints.dat'\n filqf = 'qpoints.dat'\n");
+                s.push_str(" epwread = .true.\n epwwrite = .false.\n epbread = .false.\n wannierize = .false.\n ephwrite = .false.\n eliashberg = .false.\n band_plot = .true.\n selecqread = .false.\n filkf = 'kpoints.dat'\n filqf = 'qpoints.dat'\n");
             }
             NativeStage::FineMatrices => {
                 s.push_str(" epwread = .true.\n epwwrite = .false.\n wannierize = .false.\n ephwrite = .true.\n eliashberg = .true.\n liso = .false.\n laniso = .false.\n mp_mesh_k = .true.\n");
@@ -419,17 +419,6 @@ impl<'a> EpwConfig<'a> {
             }
             std::fs::write(dir.join(name), text)?;
         }
-        let count = q.len();
-        std::fs::write(
-            dir.join("selecq.fmt"),
-            format!(
-                "{count}\n{count}\n{}\n",
-                (1..=count)
-                    .map(|n| n.to_string())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ),
-        )?;
         Ok(())
     }
 }

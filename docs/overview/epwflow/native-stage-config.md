@@ -138,4 +138,4 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 
 主段使用 `interpolate=false` 保存粗模型；新分支从主段获取物理参数，不要求配置旧 `comparison` 子段。程序为两个分支分别生成重读控制、单个电子 Γ 点及完整 q 选择；均匀 q 点只放在 DOS 分支，高对称 q 点只放在路径分支。
 
-`[workflow."6.epw-coarse"].points_per_edge` 控制路径，`dos_qmesh=[12,12,12]` 控制 DOS 网格。主段不再填写本步不用的密 `nkf/nqf`；第 7 步自行声明其细网格。`interpolate`、`prtgkk` 按原生布尔类型读取，字符串形式拒绝。分支采用 `prtgkk=true` 与 100 eV 打印窗口，原生矩阵元日志的含义仍是 g(Γ,q)。
+`[workflow."6.epw-coarse"].points_per_edge` 控制路径，`dos_qmesh=[12,12,12]` 控制 DOS 网格。主段不再填写本步不用的密 `nkf/nqf`；第 7 步自行声明其细网格。`interpolate`、`prtgkk` 和 `selecqread` 按原生布尔类型读取，字符串形式拒绝。分支采用 `prtgkk=false`、`selecqread=false` 与 100 eV 费米窗口；epwflow 只写 `qpoints.dat`，EPW 依据 q 点和窗口生成 `selecq.fmt`，原生矩阵元计算的物理对象仍是 g(Γ,q)。

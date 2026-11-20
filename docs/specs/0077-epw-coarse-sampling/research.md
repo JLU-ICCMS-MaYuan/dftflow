@@ -8,6 +8,8 @@
 - 原生 `write_phdos` 的上层入口与 Eliashberg／谱函数相关；本功能不为触发它开启额外物理计算，继续使用 DFTFlow 已有频率统计。
 - 采用用户最后确认的三次原生调用：一次模型生成、两个独立重读，而非先前单次调用或纯声子自定义分支。
 - 复用电子独立分支的 Slurm 与状态机制。第 6 步模型就绪后提交子任务，再以 afterany 唤醒收尾，避免模型失败导致永久 afterok 等待及本机 12 CPU 的资源死锁。
+- EPW 6.1 源码审计：`readin.f90` 将 `selecqread` 默认设为 `.FALSE.`；`bzgrid.f90:qwindow_wrap` 在文件存在且为 `.TRUE.` 时只读取，在文件缺失且为 `.TRUE.` 时调用 `errore`，没有自动回退；仅 `qwindow(.FALSE., ...)` 分支扫描已由 `filqf` 加载的 q 点与 `fsthick`，并在 `qwindow` 末尾写出 `selecq.fmt`。
+- EPW 的 `loadqmesh_serial/para` 会直接读取 `filqf` 文件中的 q 坐标和权重，因此第 6 步仍可由 epwflow 生成路径或 DOS 的 `qpoints.dat`，同时把 `selecq.fmt` 的生产责任交给 EPW。当前分支的 `fsthick=100.0` 只作为宽窗口配置，完整覆盖仍由运行后的原生文件和日志验证。
 
 
 ## 真实精简输入暴露的旧假设

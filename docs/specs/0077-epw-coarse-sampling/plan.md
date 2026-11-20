@@ -9,7 +9,7 @@
 - `foundation/coarse_parallel.rs`：新增本功能协调及隐藏任务入口，复用 `electronic_parallel` 的提交回执、任务身份、目录锁和 `readable_state` 短暂状态更新机制。
 - `foundation/workspace.rs`、`program.rs`：接入准备、状态保护及隐藏任务；不将分支送入持整个工作区锁的阶段循环。
 - `interpolation/epw_config.rs`、`coarse.rs`：粗模型输入与重读输入分开，当前 EPW 6.1 跳过密网格；重读分支继续计算 EPC，但默认关闭原生 `prtgkk` 逐点打印。
-- `interpolation/phonon_comparison.rs`：两个独立 q 点请求、链接及原生执行、各自结果核验、独立数据导出；保留现有 QE 参考、单位换算、Gaussian DOS 与组合绘图。
+- `interpolation/phonon_comparison.rs`：两个独立 q 点请求、链接及原生执行、各自结果核验、独立数据导出；只生成 `qpoints.dat`，由 EPW 依据 `filqf` 和 `fsthick` 生成 `selecq.fmt`；保留现有 QE 参考、单位换算、Gaussian DOS 与组合绘图。
 - `foundation/stages.rs`：粗模型参数剥离分支采样及绘图参数；模型完成与分支完成分开记录。
 - `delivery/decay.rs`：复用现有内置字体 PDF 转换器，修复视觉核验发现的衰减 PDF 文字缺失，不改科学数据或图形布局。
 - `tests/support/coarse_parallel_0077.rs`、现有绘图及输入测试：验证调度、隔离、恢复和数据内容，不以静态源码匹配替代进程测试。
@@ -23,6 +23,7 @@
 - 使用现有 `restart::stage` 建立正式模型相对链接与独立 `out/`；不复制 EPC 大矩阵。
 - 两分支期间所有写入口拒绝覆盖共享模型及相关上游；分支只锁自己的目录。
 - 分支 `fsthick` 使用讲义宽能窗默认 100 eV，避免 Γ 点目标条目被旧 0.4 eV 筛掉；第 7／8 步不变。
+- 分支必须使用 `selecqread = .false.`；EPW 运行前不得由 epwflow 预生成 `selecq.fmt`，运行后只核验 EPW 原生文件。`selecqread = .true.` 缺文件时的原生失败不得被包装层绕过。
 - 不为 DOS 开启 Eliashberg／α²F；用原生逐点频率统计 DOS，保留虚频。
 - 旧密网格模型经实际输出检查后可继续读取，不为输入组织变更强制重算。旧混合频率只按其保存请求有界读取，不作为新运行格式。
 - EPW 6.1 为原生验收基线；较旧原生版本不支持 `interpolate` 时使用既有粗网格兼容路径并报告，不将其声称为 6.1 开关行为。

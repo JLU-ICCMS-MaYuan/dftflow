@@ -145,8 +145,9 @@ pub fn branch_input(cfg: &Config) -> Result<String> {
         ("band_plot", ".true.".into()),
         ("filkf", "'kpoints.dat'".into()),
         ("filqf", "'qpoints.dat'".into()),
-        ("selecqread", ".true.".into()),
-        ("prtgkk", ".true.".into()),
+        // 由 EPW 根据 filqf 与 fsthick 选择并写出原生 q 窗口文件。
+        ("selecqread", ".false.".into()),
+        ("prtgkk", ".false.".into()),
         ("efermi_read", ".true.".into()),
         (
             "fermi_energy",

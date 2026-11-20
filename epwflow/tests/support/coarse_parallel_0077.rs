@@ -47,6 +47,9 @@ fn coarse_0077_model_then_independent_restarts_and_separate_exports() {
     assert!(fs::read_to_string(final_script).unwrap().contains(&format!(
         "--dependency=afterany:{}:{}",jobs["Coarse task · phonon-band"],jobs["Coarse task · phonon-dos"])));
     assert!(!c.stage_submit("coarse",false).status.success(),"Active branches must protect the model");
+    for branch in ["phonon-band","phonon-dos"] {
+        assert!(!dir.join(branch).join("selecq.fmt").exists(),"selecq.fmt must not be prepared by epwflow");
+    }
     success(c.coarse_execute_task("phonon-dos"));
     success(c.coarse_execute_task("phonon-band"));
     for branch in ["phonon-band","phonon-dos"] {
@@ -54,7 +57,9 @@ fn coarse_0077_model_then_independent_restarts_and_separate_exports() {
         assert_eq!(fs::read_to_string(path.join("kpoints.dat")).unwrap().lines().next(),Some("1 crystal"));
         let input=fs::read_to_string(path.join("epw.in")).unwrap();
         assert!(input.contains("epwread = .true.") && input.contains("epwwrite = .false."));
-        assert!(input.contains("prtgkk = .true.") && input.contains("fsthick = 100.0"));
+        assert!(input.contains("selecqread = .false."));
+        assert!(input.contains("prtgkk = .false.") && input.contains("fsthick = 100.0"));
+        assert!(path.join("selecq.fmt").is_file(),"EPW must create its native q selection");
         assert_eq!(fs::canonicalize(path.join("out/scf.epmatwp")).unwrap(),fs::canonicalize(dir.join("out/scf.epmatwp")).unwrap());
         assert!(!path.join("out/scf.save").exists());
     }

@@ -48,7 +48,24 @@ GitHub Issue：[#77](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/77)，�
 
 ## 2026-11-20 日志输出要求变更
 
-用户补充要求粗网格插值继续计算电声耦合矩阵元，但不关心逐点矩阵元表格，因此两个重读分支应使用 `prtgkk = .false.`。当前工作树已在 `epwflow/src/interpolation/phonon_comparison.rs` 将该控制项改为 `.false.`；本节记录的是需求与待验证状态，尚未将旧的 `prtgkk = .true.` 真实验收日志改写为新证据。完成该项仍需重新构建固定入口，生成两个分支输入，并确认声子频率／DOS 正常而日志不再包含逐点 `Electron-phonon vertex |g|` 表格。
+用户补充要求粗网格插值继续计算电声耦合矩阵元，但不关心逐点矩阵元表格，因此两个重读分支使用 `prtgkk = .false.`。固定入口已重建，#77 的 12 项进程回归确认两个分支输入均为 `.false.`，并继续生成独立声子结果；EPW 电声耦合计算未关闭。
+
+## 2026-11-20 `selecq.fmt` 原生生产职责变更
+
+用户要求 `selecq.fmt` 由 EPW 原生程序产生，不再由 epwflow 预先写入。EPW 6.1 源码审计确认：`selecqread = .true.` 且文件缺失时直接报错；`selecqread = .false.` 时，EPW 从 `filqf` 加载实际 q 点，根据 `fsthick` 选择并写出 `selecq.fmt`。
+
+当前实现已将两个分支输入改为 `selecqread = .false.`，`write_points()` 只生成 `kpoints.dat` 和 `qpoints.dat`，不再生成 `selecq.fmt`。收尾阶段仍核对 EPW 生成的文件数量、完整网格数和编号，以拒绝 q 点缺失或点序错误。
+
+对应回归要求：分支启动前不存在 `selecq.fmt`；原生替身执行后生成该文件；实际输入同时保留 `filqf = 'qpoints.dat'`、`fsthick = 100.0` 和 `prtgkk = .false.`。该行为由 `coarse_0077_model_then_independent_restarts_and_separate_exports` 进程回归覆盖。
+
+固定入口 `/home/mayuan/code/dftflow/bin/epwflow/epw_wannier` 已重新发布；`epw_wannier -c examples/MgB2/ubuntu/input.toml --stage coarse --check` 返回 `operation_status: ok` 与 `workflow_status: configured`。验证命令如下：
+
+- `cargo test --release -p epwflow --test three_stage_execution coarse_0077_ --locked -j 2`：12 通过；
+- `cargo test --release -p epwflow --lib --locked -j 2`：111 通过、4 项既有 ignored；
+- `cargo test --release -p epwflow --test interpolation --test qe_data --locked -j 2`：28 通过、1 项既有 ignored；
+- 固定入口配置检查通过；`git diff --check` 通过。
+
+为补足原生证据，在 `/var/tmp/dftflow-epw-native-selecq-uvqWX5` 隔离复制 `phonon-band` 模型，删除旧 `selecq.fmt`，保留 `qpoints.dat`，将输入改为 `selecqread = .false.`，使用 EPW 6.1、12 MPI、`-nk 12` 实际运行。EPW 日志报告 `Using q-mesh file: qpoints.dat`、`We only need to compute 183 q-points`，并在无预置文件的情况下写出新的 `selecq.fmt`（第一、二行为 183，编号从 1 到 183），生成 `phband.freq`，退出码为 0，原生墙钟约 1.46 s。共享 `MgB2.epmatwp` 与原目录旧 `selecq.fmt` 未被修改。
 
 ## 本地证据
 
