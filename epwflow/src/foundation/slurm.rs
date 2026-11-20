@@ -147,6 +147,14 @@ pub fn running_allocation(job_id: u64) -> Result<Accounting> {
 }
 
 fn controller_allocation(job_id: u64) -> Result<Accounting> {
+    parse_controller(job_id, &controller_record(job_id)?)
+}
+
+fn controller_active(job_id: u64) -> Result<Accounting> {
+    parse_controller_active(job_id, &controller_record(job_id)?)
+}
+
+fn controller_record(job_id: u64) -> Result<String> {
     ensure!(job_id > 0, "allocation: Invalid Job Number");
     let out = Command::new("scontrol")
         .args(["show", "job", "-o", &job_id.to_string()])
@@ -157,11 +165,19 @@ fn controller_allocation(job_id: u64) -> Result<Accounting> {
         "scheduler_unknown: scontrol Failed:{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    parse_controller(job_id, &String::from_utf8(out.stdout)?)
+    Ok(String::from_utf8(out.stdout)?)
 }
 
 /// 仅供启动门使用，不提供运行时长，不从环境变量猜测资源。
 fn parse_controller(job_id: u64, text: &str) -> Result<Accounting> {
+    let record = parse_controller_active(job_id, text)?;
+    ensure!(record.state == "RUNNING",
+        "allocation: The controller 's current distribution is not running or terminated");
+    Ok(record)
+}
+
+/// 无记账数据库时识别已知活动状态；排队不等于已启动，终态仍由完成日志确认。
+fn parse_controller_active(job_id: u64, text: &str) -> Result<Accounting> {
     let rows: Vec<_> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     ensure!(rows.len() == 1, "scheduler_unknown: Control record missing or not unique");
     let mut fields = std::collections::BTreeMap::new();
@@ -179,17 +195,18 @@ fn parse_controller(job_id: u64, text: &str) -> Result<Accounting> {
         fields.get("JobId").copied() == Some(job_id.to_string().as_str()),
         "input_conflict: Controlr operational identity conflict"
     );
-    ensure!(
-        fields.get("JobState") == Some(&"RUNNING"),
-        "allocation: The controller 's current distribution is not running or terminated"
-    );
+    let state = fields.get("JobState").copied()
+        .context("scheduler_unknown: controller missing job state")?;
+    ensure!(matches!(state, "PENDING" | "RUNNING" | "COMPLETING" | "CONFIGURING"
+        | "SUSPENDED" | "REQUEUED" | "REQUEUE_FED" | "RESIZING"),
+        "scheduler_unknown: controller returned an unknown or terminal state {state}");
     let nodes = fields
         .get("NumNodes")
         .context("scheduler_unknown: controller missing nodes")?
         .parse()
         .context("scheduler_unknown: Control Node Non-integer")?;
     Ok(Accounting {
-        state: "RUNNING".into(),
+        state: state.into(),
         terminal: false,
         nodes,
         node_seconds: 0,
@@ -232,7 +249,7 @@ pub fn accounting(job_id: u64) -> Result<Accounting> {
     if !out.status.success()
         && String::from_utf8_lossy(&out.stderr).contains("Slurm accounting storage is disabled")
     {
-        if let Ok(active) = controller_allocation(job_id) {
+        if let Ok(active) = controller_active(job_id) {
             return Ok(active);
         }
         return completion_accounting(job_id);
@@ -371,6 +388,29 @@ pub fn parse_accounting(job_id: u64, text: &str) -> Result<Accounting> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn controller_activity_accepts_queued_jobs_without_relaxing_startup() {
+        for state in ["PENDING", "CONFIGURING", "COMPLETING", "SUSPENDED", "REQUEUED", "REQUEUE_FED", "RESIZING"] {
+            let row = format!("JobId=12 JobState={state} NumNodes=0");
+            let result = parse_controller_active(12, &row).unwrap();
+            assert_eq!(result.state, state);
+            assert!(!result.terminal);
+            assert_eq!(result.node_seconds, 0);
+            assert!(parse_controller(12, &row).is_err(), "queued jobs must not start scientific programs");
+        }
+        for row in [
+            "JobId=13 JobState=PENDING NumNodes=0",
+            "JobId=12 JobState=MYSTERY NumNodes=0",
+            "JobId=12 JobState=COMPLETED NumNodes=1",
+            "JobId=12 JobState=FAILED NumNodes=1",
+            "JobId=12 JobState=PENDING NumNodes=bad",
+            "JobId=12 JobState=PENDING NumNodes=0 JobState=RUNNING",
+            "JobId=12 JobState=PENDING NumNodes=0\nJobId=12 JobState=PENDING NumNodes=0",
+        ] {
+            assert!(parse_controller_active(12, row).is_err(), "{row}");
+        }
+    }
 
     #[test]
     fn startup_waits_only_for_running_node_accounting() {

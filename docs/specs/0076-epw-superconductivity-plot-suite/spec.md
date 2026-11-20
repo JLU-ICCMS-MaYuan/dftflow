@@ -888,3 +888,17 @@ head -5 run/8.epw-superconductivity/.../MgB2.pade_aniso_020.00
 > 确认，开始
 
 用户已明确确认此前完整展示的 Issue 增补、Spec／执行方案并授权实现；本版 FR-014～019／SC-014～018 据此进入实施，历史原文与范围保持。原 Gitee Issue 已追加确认版需求并重新打开，唯一 type-feature 保留；远程 Spec 变更发布未授权，不标为已验证。
+
+## 2026-11-20 补充缺陷：无 accounting 数据库时的排队任务
+
+### 原始需求记录
+
+> 为什么我刚刚执行了删除了$ rm -fr run/8.epw-superconductivity/ run/results/8.epw-superconductivity/ run/epw-state/8.epw-superconductivity.log 之后，执行：$ epw_superconductivity -c "input.toml" --stage superconductivity -s，算完第 8 步之后没有继续绘图呢？
+
+### 当前事实与原需求解释
+
+- 本机作业 162／163 均原生退出 0，但没有收尾脚本或收尾作业记录。163 提交于 14:36:41，开始于 14:36:50，提交收尾时处于排队状态。
+- 本机 Slurm 未启用 AccountingStorageType，仅有 jobcomp/filetxt。旧控制器回退只接受 RUNNING，使合法 PENDING 被误判为 unknown，FR-014 的收尾提交被阻断。
+- 已在旧实现公开进程回归复现相同错误：selected method has no confirmed submission; finalization not submitted。此前有数据库状态替身的专项测试没有覆盖这个组合。
+- FR-014／015 的“已确认提交与活动任务”包含合法排队状态；修正在状态读取源头识别已知非终态，不能把未知状态猜作排队。终态仍从原记账／完成日志读取；科学启动仍要求真实 RUNNING 且节点已分配。
+- 本次不改变用户删除目录的操作要求，不新增 CLI／配置字段，不重算已完成 EPW；修复与本机恢复证据追加到验收记录。

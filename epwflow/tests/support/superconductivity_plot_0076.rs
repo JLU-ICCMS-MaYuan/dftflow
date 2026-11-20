@@ -1,6 +1,55 @@
 //! 0076：经公开 CLI 验证自动出图、跳过选项和绘图失败的科学结果隔离。
 use super::*;
 
+#[test]
+fn queued_methods_without_accounting_database_still_schedule_finalizer() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Both, vec![20.], None);
+    c.put("jobcomp.log", "");
+    c.script("sacct", &format!(r#"#!/usr/bin/python3
+from pathlib import Path
+import sys
+root=Path({root})
+if '--completion' not in sys.argv:
+    sys.stderr.write('Slurm accounting storage is disabled\n')
+    sys.exit(1)
+job=sys.argv[sys.argv.index('-j')+1]
+path=root/('job-'+job+'.state')
+state=path.read_text().strip() if path.exists() else 'PENDING'
+if state in ('COMPLETED','FAILED'):
+    if '--format=JobIDRaw,ExitCode' in sys.argv:
+        print(job+'|'+('0:0' if state=='COMPLETED' else '17:0')+'|')
+    else:
+        print(job+'|'+state+'|1|1|')
+"#, root=serde_json::to_string(c.root.to_str().unwrap()).unwrap()));
+    c.script("scontrol", &format!(r#"#!/usr/bin/python3
+from pathlib import Path
+import sys
+root=Path({root})
+if sys.argv[1:3]==['show','config']:
+    print('JobCompType = jobcomp/filetxt\nJobCompLoc = '+str(root/'jobcomp.log'))
+else:
+    assert sys.argv[1:4]==['show','job','-o']
+    job=sys.argv[4]
+    path=root/('job-'+job+'.state')
+    state=path.read_text().strip() if path.exists() else ('RUNNING' if job=='202' else 'PENDING')
+    print('JobId='+job+' JobState='+state+' NumNodes='+('0' if state=='PENDING' else '1'))
+"#, root=serde_json::to_string(c.root.to_str().unwrap()).unwrap()));
+    success(c.direct_advance(2, &["--stage", "superconductivity", "-s"], "0076-no-accounting-pending"));
+    let (_, final_job) = c.submitted_finalizer().expect("a known queued method must not block finalizer submission");
+    let submissions = fs::read(c.root.join("submissions")).unwrap();
+    success(c.direct_advance(2, &["--stage", "superconductivity", "-s"], "0076-no-accounting-repeat"));
+    assert_eq!(submissions, fs::read(c.root.join("submissions")).unwrap());
+    assert_eq!(final_job, c.submitted_finalizer().unwrap().1);
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    assert_eq!(c.execute_record(c.method_task("aniso")), 0);
+    let calls = c.calls();
+    success(c.finish_submitted_superconductivity().unwrap());
+    assert_eq!(calls, c.calls());
+    assert_eq!(logs::read(&c.root.join("run"), Step::Superconductivity).unwrap()
+        .get("Stage", "Scientific status"), Some("completed"));
+}
+
 impl Case {
     pub(super) fn submitted_finalizer(&self) -> Option<(PathBuf, u64)> {
         use epwflow::foundation::{readable_state as logs, stages::Step};
