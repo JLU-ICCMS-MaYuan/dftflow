@@ -1,6 +1,6 @@
 # Ubuntu 上的 MgB₂ 超导性质计算
 
-本示例参考 **EPW School 2024 Tutorial Wed.9（Mori）**，使用本机 PBE 赝势和现有结构，按八阶段流程计算电声耦合与超导能隙。配置文件为 `input.toml`，不是教程的完整 LDA 复现。
+本示例参考 **EPW School 2024 Tutorial Wed.9（Mori）**，使用本机 PBE 赝势和现有结构，按八个基础阶段计算电声耦合与超导能隙，并可选执行第 9 步路径矩阵元与费米面嵌套分析。基础配置文件为 `input.toml`，不是教程的完整 LDA 复现。
 
 ## 环境准备
 
@@ -75,6 +75,29 @@ epw_superconductivity -c "input.toml" --stage superconductivity -s
 
 `-s` 提交 Slurm 作业；第 7／8 步原生任务结束后，重复相同命令核验并推进。第 6 步生成粗模型后，独立提交 `phonon-band` 和 `phonon-dos` 重读分支，完成后自动核验与绘图；本机每作业申请 12 CPU，分支通常排队运行。已处于 Slurm 分配内时，可将 `-s` 替换为 `-r` 同步运行。
 
+## 第 9 步：路径矩阵元对比与费米面嵌套
+
+本步属于 `epw_wannier`，复用已有 SCF 数据和第 6 步粗模型，不要求先完成第 7、8 步。固定一个初始电子 k，默认 Γ，让声子 q 沿高对称路径变化；QE 直接计算与 EPW 插值矩阵元叠图，EPW 嵌套函数另用独立密 k 网格计算并单独绘图。
+
+当前 `input.toml` 未包含第 9 步设置。以下命令使用已经准备并检查过的[本机完整路径配置](../../../docs/local/0078-stage9-validation/input-full-path.toml)，沿用本示例工作目录和原八阶段科学设置。它是本机忽略目录中的配置；其他机器或需要沿用更新后参数时，可参考[第 9 步附加段](stage9.example.toml)准备完整输入，并替换下方 `-c` 路径。附加段本身不能单独作为 `-c` 输入。
+
+```bash
+# 检查完整路径配置，不执行科学计算。
+epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --check
+# 准备本阶段脚本，不提交。
+epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling
+# 提交：三个科学子任务与收尾自动核验、导出并绘制两张图。
+epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling -s
+# 修复失败原因后恢复，只重做失效部分，保留有效分支。
+epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --resume -s
+# 重绘已有数值，不执行科学程序，也不自动补算路径点。
+epw_wannier -c "/home/mayuan/code/dftflow/docs/local/0078-stage9-validation/input-full-path.toml" --stage path-coupling --plot
+```
+
+三个子任务分别为 `epw-g`、`qe-g`、`epw-nesting`。矩阵元比较所选完整简并子空间的原生平均模长 `|g_sym|`，单位 meV；QE 实线先绘，EPW 虚线后绘。双方保留独立原生采样和真实路径距离，不重采样。嵌套图保留 EPW 原生数值，不自行归一化。
+
+目前已有图片来自 Γ–M 小规模真实验证，完整高对称路径配置仅做过检查。重绘只显示已经保存的数据，执行完整路径科学计算后才会取得完整路径结果；小规模验证不代表网格收敛。配置、对象配对和结果边界详见[第 9 步说明](../../../docs/overview/epwflow/path-coupling.md)。
+
 ## 结果文件
 
 计算数据保存在本目录的 `run/`：
@@ -89,10 +112,11 @@ epw_superconductivity -c "input.toml" --stage superconductivity -s
 | `run/6.epw-coarse/` | 粗模型与声子插值分支 |
 | `run/7.epw-fine/` | 细网格电声耦合 |
 | `run/8.epw-superconductivity/` | 超导原生求解 |
+| `run/9.epw-path-coupling/` | 路径矩阵元、QE 直接参考与独立密 k 嵌套 |
 | `run/epw-state/` | 阶段状态与日志 |
 | `run/results/` | 按阶段发布的数据和图表 |
 
-超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。Slurm 成功退出不能代替科学收敛检查。Git 仅跟踪本目录的 `input.toml` 和本文档。
+超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。第 9 步两图位于 `run/results/9.epw-path-coupling/`，文件主名为 `matrix-elements`、`nesting`，另保存三份子任务 CSV／JSON 及重绘数据；阶段日志为 `run/epw-state/9.epw-path-coupling.log`。Slurm 成功退出不能代替科学收敛检查。原生计算数据和本机临时验证配置不纳入 Git，第 9 步附加段示例 `stage9.example.toml` 随文档跟踪。
 
 ## 参考文献
 
