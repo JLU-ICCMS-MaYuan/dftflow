@@ -1707,6 +1707,64 @@ fn reuse_0052_fine_reads_only_coarse_and_keeps_numbered_parameter_groups() {
 }
 
 #[test]
+fn reuse_0052_fine_preserves_wigner_for_native_restart_checks() {
+    let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
+    fs::write(c.root.join("epw-failure"),"fine-require-wigner").unwrap();
+    let source=c.root.join("run/6.epw-coarse/wigner.fmt");
+    let original=fs::read(&source).unwrap();
+    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-wigner");
+    let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
+    assert!(stdout.contains("       6.epw-coarse/wigner.fmt\n"),"{stdout}");
+    let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
+    let target=epwflow::interpolation::fine::directory(&cfg).unwrap().join("wigner.fmt");
+    assert!(fs::symlink_metadata(&target).unwrap().file_type().is_symlink());
+    assert_eq!(fs::canonicalize(&target).unwrap(),fs::canonicalize(&source).unwrap());
+    assert_eq!(original,fs::read(&source).unwrap());
+    assert!(c.calls().0.is_empty(),"must not recalculate QE upstream");
+}
+
+#[test]
+fn reuse_0052_fine_without_wigner_supports_older_native_reader() {
+    let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
+    fs::remove_file(c.root.join("run/6.epw-coarse/wigner.fmt")).unwrap();
+    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-legacy-wigner");
+    let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
+    assert!(!stdout.contains("6.epw-coarse/wigner.fmt"),"{stdout}");
+    assert!(c.calls().0.is_empty(),"must not recalculate QE upstream");
+}
+
+#[test]
+fn reuse_0052_fine_accepts_epw_61_restart_and_rejects_invalid_layouts() {
+    for (mode, valid) in [("fine-61",true),("fine-61-truncated",false),("fine-61-pools",false),("fine-61-images",false)] {
+        let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
+        c.numbered_change(|cfg| {cfg.superconductivity.task=config::SuperconductivityTask::Gap;cfg.superconductivity.mode=config::Mode::Aniso;cfg.superconductivity.iso=None;cfg.superconductivity.aniso=None;});
+        fs::write(c.root.join("epw-failure"),mode).unwrap();
+        let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),mode);
+        if valid {
+            success(out);
+            let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
+            let source=epwflow::superconductivity::source::selected(&cfg).unwrap();
+            assert_eq!(source.matrix_files.len(),4);
+            assert!(source.matrix_files.iter().all(|f| f.path.file_name().unwrap()!="npool"));
+            let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
+            assert!(!fine.join("scf.dos").exists() && !fine.join("out/scf.dos").exists());
+            let before=c.calls().1;
+            success(c.numbered_cli(2,&["--stage","superconductivity","-r"],Some(201),"fine-61-solver"));
+            assert_eq!(before,c.calls().1,"solver must reuse fine matrices");
+            let dir=cfg.work_dir.join("8.epw-superconductivity")
+                .join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg))
+                .join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Aniso));
+            assert!(!dir.join("out/scf.ephmat/npool").exists());
+            assert!(!dir.join("wigner.fmt").exists());
+        } else {
+            assert!(!out.status.success(),"{mode} must reject incomplete or incompatible matrices");
+            assert!(String::from_utf8_lossy(&out.stderr).contains("data_invalid:"),"{mode}");
+        }
+        assert!(c.calls().0.is_empty(),"must not recalculate QE upstream");
+    }
+}
+
+#[test]
 fn reuse_0052_fine_rejects_missing_direct_matrix_without_upstream_calculation() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     fs::remove_file(c.root.join("run/6.epw-coarse/out/scf.epmatwp")).unwrap();
@@ -1754,7 +1812,10 @@ fn reuse_0052_aniso_uses_per_file_links_to_selected_fine_group() {
     let out=c.numbered_cli(2,&["--stage","superconductivity","-r"],Some(201),"reuse-0052-links");
     let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
     assert!(stdout.contains("reuse: 7.epw-fine"),"{stdout}");
-    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Aniso));
+    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg)).join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Aniso));
+    let input=fs::read_to_string(dir.join("epw.in")).unwrap();
+    assert!(input.contains("ep_coupling = .false.") && input.contains("elph = .false."));
+    assert!(!dir.join("wigner.fmt").exists(),"solver does not read the coarse WS data");
     for name in ["egnv","freq","ikmap","npool","ephmat1"] {
         let target=dir.join("out/scf.ephmat").join(name);
         assert!(fs::symlink_metadata(&target).unwrap().file_type().is_symlink());
@@ -1836,17 +1897,23 @@ fn reuse_0052_iso_matrix_route_regenerates_spectrum_with_stage_eight_width() {
     success(c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-width-fine"));
     let file=c.root.join("input.toml");let mut cfg=config::Config::load(&file).unwrap();
     let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
-    fs::write(fine.join("out/scf.dos"),"fixture native DOS\n").unwrap();
+    fs::write(fine.join("scf.dos"),"fixture native DOS\n").unwrap();
     let original=fs::read(fine.join("scf.a2f")).unwrap();
     cfg.set_native(&["8.epw-superconductivity","iso","epw","INPUTEPW","fila2f"],json!("")).unwrap();
     cfg.set_native(&["8.epw-superconductivity","iso","epw","INPUTEPW","degaussq"],json!(1.25)).unwrap();
     cfg.set_native(&["8.epw-superconductivity","iso","epw","INPUTEPW","nqstep"],json!(6)).unwrap();
+    cfg.set_native(&["8.epw-superconductivity","iso","epw","INPUTEPW","fbw"],json!(true)).unwrap();
     fs::write(&file,toml::to_string_pretty(&cfg).unwrap()).unwrap();
     let before=c.calls().1;
     success(c.numbered_cli(2,&["--stage","superconductivity","-r"],Some(201),"reuse-0052-width-solve"));
     assert_eq!(before,c.calls().1,"changing spectral width must not run fine interpolation");
-    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Iso));
+    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg)).join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Iso));
+    let input=fs::read_to_string(dir.join("epw.in")).unwrap();
+    assert!(input.contains("ep_coupling = .false.") && input.contains("elph = .false."));
+    assert!(!dir.join("wigner.fmt").exists(),"solver does not read the coarse WS data");
     assert!(fs::symlink_metadata(dir.join("out/scf.ephmat/egnv")).unwrap().file_type().is_symlink());
+    assert_eq!(fs::canonicalize(dir.join("scf.dos")).unwrap(),fs::canonicalize(fine.join("scf.dos")).unwrap());
+    assert!(!dir.join("out/scf.dos").exists());
     assert!(!dir.join("source.a2f").exists());
     let raw=epwflow::interpolation::native::NativeSpectrum::read(&dir.join("scf.a2f"),6).unwrap();
     assert_eq!(raw.lambda_sum,15.0,"synthetic width tag must reflect stage-eight degaussq");
@@ -1867,7 +1934,7 @@ fn reuse_0052_linearized_matrix_route_links_qmap_metadata_without_fine_rerun() {
     let before=c.calls().1;
     success(c.numbered_cli(2,&["--stage","superconductivity","-r"],Some(201),"reuse-0052-linear-solve"));
     assert_eq!(before,c.calls().1);
-    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Iso));
+    let dir=cfg.work_dir.join("8.epw-superconductivity").join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg)).join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Iso));
     assert!(fs::symlink_metadata(dir.join("selecq.fmt")).unwrap().file_type().is_symlink());
     assert!(dir.join("scf.a2f").is_file());
     assert!(!dir.join("source.a2f").exists());

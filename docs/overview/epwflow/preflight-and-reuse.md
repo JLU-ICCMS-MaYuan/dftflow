@@ -29,7 +29,7 @@
 
 阶段名带编号；每个实际文件独占一行，缩进 7 个 ASCII 空格，同次调用内同一路径不重复列出。文件族必须展开成实际名称。
 
-本仓库 EPW 6.0 重读模型的例子：
+当前 EPW 6.1 重读模型的例子：
 
 ```text
 reuse: 6.epw-coarse
@@ -39,9 +39,10 @@ reuse: 6.epw-coarse
        6.epw-coarse/epwdata.fmt
        6.epw-coarse/out/MgB2.epmatwp
        6.epw-coarse/vmedata.fmt
+       6.epw-coarse/wigner.fmt
 ```
 
-程序按来源阶段和路径稳定排序，次序不代表科学操作顺序。EPW 6.0 同时读取两种矩阵 fmt，不再为已停止读取的 wigner.fmt 加检查。后续插值不重查 Wannier 拟合窗口或强制加载上游费米能；有显式 fermi_energy 时使用用户值，否则由原生 EPW 处理。
+程序按来源阶段和路径稳定排序，次序不代表科学操作顺序。EPW 6.1 重启时还会读取 `wigner.fmt`，由原生程序核验 WS 向量、长度及简并权重与粗模型一致。编号交接会链接已有的配套文件并报告来源，不重复解析或新增指纹。旧 EPW 6.0 路径不读取此文件；无文件时保留旧版兼容，当前原生程序的实际读取错误正常传播，不自动补算上游。后续插值不重查 Wannier 拟合窗口或强制加载上游费米能；有显式 fermi_energy 时使用用户值，否则由原生 EPW 处理。
 
 ## 细网格参数组与超导软链接
 
@@ -53,7 +54,11 @@ reuse: 6.epw-coarse
 
 编号只扫描参数目录，日志／任务号文件不参与。新增不同参数组保留旧组数据；同组重复查找返回同一目录，不新增自动参数扫描。
 
-第 8 步矩阵路线逐文件链接选定组的 ephmat 分片、egnv、freq、ikmap、npool，并链接所需 DOS、crystal.fmt、selecq.fmt；求解输出在第 8 步，不修改第 7 步源矩阵。iso 谱输入路线无需矩阵或第 1～6 步结果。显式指定谱文件时，仍需原生可读的 α²F 列格式。
+细矩阵归集兼容旧顶层 `restart.fmt`／`npool` 和 EPW 6.1 单 image 的 `<prefix>.ephmat/restart_0.fmt`。新格式从原生重启记录读取池数，无需伪造旧文件；两者都保留选择 q 点、分片覆盖、写入计数、字节数和非有限数检查。
+
+当前第 8 步以 `ep_coupling=false`、`elph=false` 直接执行 Eliashberg 求解，不进入粗模型的 WS 重启检查，因此无需 `wigner.fmt`。
+
+第 8 步矩阵路线逐文件链接选定组的 ephmat 分片、egnv、freq、ikmap，以及旧格式实际存在的 npool，并链接 crystal.fmt、selecq.fmt；iso 全带宽矩阵路线（fbw=true）另将所需 DOS 链接到求解目录根，FSR／aniso 不要求未读取的 DOS；求解输出在第 8 步，不修改第 7 步源矩阵。iso 谱输入路线无需矩阵或第 1～6 步结果。显式指定谱文件时，仍需原生可读的 α²F 列格式。
 
 逐项文件作用见 [八步数据说明](../../specs/0052-electronic-reuse-once/reuse-files-stage-data.md)，实现与验证边界见 [0052 验收](../../specs/0052-electronic-reuse-once/reuse-files-acceptance.md)。进程替身验证不代表真实科学收敛验收。
 

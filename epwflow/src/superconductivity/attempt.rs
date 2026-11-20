@@ -219,10 +219,18 @@ impl NativeInputs {
             selecq.verify()?;
             crate::foundation::reuse_files::link(&selecq.path,&dir.join("selecq.fmt"))?;
         }else {anyhow::bail!("data_invalid: matrix solve requires selecq.fmt");}
-        let dos=self.matrix_outdir.join(format!("{}.dos",self.prefix));
-        crate::qe_data::save::nonempty(&dos)?;
-        crate::foundation::reuse_files::link(&dos,&dir.join("out").join(format!("{}.dos",self.prefix)))?;
-        paths.push(dos);
+        // read_dos 仅由 iso 的 fbw 路径调用，且读取当前目录中的 prefix.dos。
+        let full_bandwidth=mode==Mode::Iso && self.configured_stages.as_ref()
+            .and_then(|v|v[crate::foundation::native_config::SUPER]["iso"]["epw"]["INPUTEPW"]["fbw"].as_bool())
+            .unwrap_or(false);
+        if full_bandwidth {
+            let name=format!("{}.dos",self.prefix);
+            let current=self.crystal.path.with_file_name(&name);
+            let dos=if current.is_file() {current}else{self.matrix_outdir.join(&name)};
+            crate::qe_data::save::nonempty(&dos)?;
+            crate::foundation::reuse_files::link(&dos,&dir.join(&name))?;
+            paths.push(dos);
+        }
         if let Some(root)=self.matrix_outdir.ancestors().find(|p|crate::foundation::layout::enabled(p)) {
             paths.push(self.crystal.path.clone());
             if let Some(selecq)=&self.selecq {paths.push(selecq.path.clone());}

@@ -1033,7 +1033,9 @@ pub fn validate(cfg: &Config, step: Step) -> Result<()> {
         }
         Step::Superconductivity => {
             if cfg.superconductivity.task==super::config::SuperconductivityTask::Tc {
-                let dir=step.directory(cfg).join(crate::superconductivity::batch::directory_name(cfg,super::config::Mode::Iso));
+                let dir=step.directory(cfg)
+                    .join(crate::superconductivity::batch::interpolation_params_directory(cfg))
+                    .join(crate::superconductivity::batch::directory_name(cfg,super::config::Mode::Iso));
                 crate::superconductivity::linear::validate(cfg,&fs::read_to_string(dir.join("epw.out"))?)?;
                 return Ok(());
             }

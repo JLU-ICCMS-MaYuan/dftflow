@@ -278,6 +278,7 @@ reuse: 6.epw-coarse
        6.epw-coarse/MgB2.ukk
        6.epw-coarse/epwdata.fmt
        6.epw-coarse/crystal.fmt
+       6.epw-coarse/wigner.fmt
        6.epw-coarse/vmedata.fmt
        6.epw-coarse/dmedata.fmt
 ```
@@ -389,7 +390,7 @@ reuse: 5.epw-wannier
 
 ### 第 7 步：细网格 EPC
 
-下面列出本仓库 EPW 6.0 实际读取的两种矩阵 fmt：
+下面列出当前 EPW 6.1 的粗模型接续文件；旧 6.0 的读取差异见后文：
 
 ```text
 reuse: 6.epw-coarse
@@ -397,11 +398,12 @@ reuse: 6.epw-coarse
        6.epw-coarse/MgB2.ukk
        6.epw-coarse/epwdata.fmt
        6.epw-coarse/crystal.fmt
+       6.epw-coarse/wigner.fmt
        6.epw-coarse/vmedata.fmt
        6.epw-coarse/dmedata.fmt
 ```
 
-EPW 6.0 的原生读取代码要求上述两种矩阵 fmt。wigner.fmt 不参与当前编号路线，不显示该文件；其他版本需按其真实读取接口核对。
+EPW 6.0 的旧读取路径不读取 `wigner.fmt`；当前 EPW 6.1 在 `wannier.f90::build_wannier` 中调用 `epw_check_restart`，必须读取它来核验与矩阵配套的 WS 向量、长度和简并权重。第 6 步已有该文件时，第 7 步必须交付并显示实际来源；不能按编号布局排除。旧版没有该文件时不伪造、不自动补算，由实际原生读取需求决定是否报错。
 
 ### 第 8 步：超导求解
 
@@ -478,7 +480,7 @@ flowchart TD
 
 用户已授权按本文及需求修订实施。SCF 接续使用当前 `1.qe-scf/out/`；第 7 步始终使用编号加参数目录，第 8 步所需细矩阵、DOS、晶体与 q 点数据均通过文件软链接读取，源文件留在第 7 步。
 
-此前依据讲义写出的 vmedata／dmedata 条件说明须按原生版本理解：本仓库 EPW 6.0 的 `io/io.f90::epw_read` 同时打开并读取 `vmedata.fmt` 和 `dmedata.fmt`，两者均需交接；`wannier.f90` 的 `epw_read_ws_data` 调用已注释，正常编号路线不为 `wigner.fmt` 增加检查或复用提示。讲义示例不替代所用版本的真实读取契约。
+此前依据讲义写出的 vmedata／dmedata 条件说明须按原生版本理解：本仓库 EPW 6.0 的 `io/io.f90::epw_read` 同时打开并读取 `vmedata.fmt` 和 `dmedata.fmt`，两者均需交接；`wannier.f90` 的 `epw_read_ws_data` 调用已注释，这只描述当时的 6.0 路径；2026-11-20 修订明确：当前 6.1 新增 `epw_check_restart`，编号路线必须交付已有的 `wigner.fmt` 并显示复用提示。讲义示例不替代所用版本的真实读取契约。
 
 因此，当前编号路线第 7 步的来源示例修正为：
 
@@ -488,6 +490,7 @@ reuse: 6.epw-coarse
        6.epw-coarse/MgB2.ukk
        6.epw-coarse/epwdata.fmt
        6.epw-coarse/crystal.fmt
+       6.epw-coarse/wigner.fmt
        6.epw-coarse/vmedata.fmt
        6.epw-coarse/dmedata.fmt
 ```
@@ -514,3 +517,9 @@ nqstep = 500
 ```
 
 其中 degaussq 为 meV；示例数值不是材料收敛推荐值。
+
+## 2026-11-20：细矩阵原生格式更新
+
+旧格式把池数写在 `<prefix>.ephmat/npool`，写入计数在当前目录的 `restart.fmt`；当前 EPW 6.1 单 image 格式把池数、image 数及各池写入计数放在 `<prefix>.ephmat/restart_0.fmt`，不生成旧 `npool`。第 7 步按真实格式读取并保持严格完整性检查；第 8 步仅链接真实存在的矩阵及元数据，不伪造旧 npool。上述旧表中的 npool 条目应按此版本条件理解。
+
+第 8 步当前 `ep_coupling=false`、`elph=false`，直接进入 Eliashberg 方程，不执行 `build_wannier` 的 WS 重启检查，因此不交付没有读取用途的 `wigner.fmt`。

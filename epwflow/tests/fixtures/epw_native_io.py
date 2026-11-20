@@ -127,6 +127,8 @@ else:
     expected_temperature=float(re.search(r'(?m)^temps\s*=\s*\[\s*([-+0-9.eE]+)',stage.group(1)).group(1)) if stage else 5.
     assert value('nstemp')=='1' and float(value('temps(1)'))==expected_temperature, '未显式采用第 7 步自身温度，EPW 会默认 300 K'
     assert Path(prefix+'.ukk').is_file(), 'epwread 仍须 loadbm 读取原 ukk'
+    if mode=='fine-require-wigner':
+        assert Path('wigner.fmt').read_text().splitlines()[0]=='1 1 1 1 1', 'EPW 6.1 重启必须读取配套 WS 数据'
     assert Path('epwdata.fmt').exists() and (out/(prefix+'.epmatwp')).stat().st_size==16*n*n*6
     assert not Path('save').exists(), '细网格应重读粗网格，无需复制响应势'
     assert not Path('selecq.fmt').exists(), '不能复用粗网格验证点选择'
@@ -143,6 +145,13 @@ else:
     selected=nq-1
     Path('restart.fmt').write_text(str(selected)+'\n0\n0\n1\n1\n0\n')
     Path('selecq.fmt').write_text(f'{selected}\n{nq}\n'+ ' '.join(map(str,range(1,selected+1)))+'\n')
+    if mode.startswith('fine-61'):
+        (matrix/'npool').unlink();Path('restart.fmt').unlink()
+        pools=2 if mode=='fine-61-pools' else 1
+        images=2 if mode=='fine-61-images' else 1
+        (matrix/'ephmat1').write_bytes(integer([1,2])+real([.001,.002]))
+        (matrix/'restart_0.fmt').write_text(f'{selected}\n0\n0\n{pools}\n{images}\n2\n0\n')
+        if mode=='fine-61-truncated':(matrix/'ephmat1').write_bytes(integer([1,2]))
     if mode=='fine-selection':Path('selecq.fmt').write_text(f'{selected}\n{nq+1}\n'+ ' '.join(map(str,range(1,selected+1)))+'\n')
     scale=float(value('degaussq'))
     samples=int(value('nqstep'))

@@ -142,10 +142,28 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
             "data_invalid: Native ikmap Index Crosses"
         );
     }
-    let npool = fs::read(matrix.join("npool"))?;
-    ensure!(npool.len() == 4, "data_invalid: Native npool Format Unmatched");
-    let npool = i32::from_le_bytes(npool.try_into().unwrap());
-    ensure!(npool > 0 && npool <= 64, "data_invalid: Numerical matrix fraction invalid");
+    // EPW 6.1 将单 image 的池数与写入计数放在矩阵目录，不再写旧 npool 文件。
+    let image_restart = matrix.join("restart_0.fmt");
+    let per_image = image_restart.exists();
+    let restart_path = if per_image { image_restart } else { dir.join("restart.fmt") };
+    let restart = fs::read_to_string(&restart_path)
+        .with_context(|| format!("data_invalid: Unable to read {}", restart_path.display()))?
+        .split_whitespace()
+        .map(str::parse::<u64>)
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let header_len = if per_image { 5 } else { 4 };
+    ensure!(restart.len() >= header_len, "data_invalid: Incomplete fine restart header");
+    let npool = restart[3] as usize;
+    ensure!((1..=64).contains(&npool), "data_invalid: Numerical matrix fraction invalid");
+    ensure!(!per_image || restart[4] == 1,
+        "data_invalid: Fine restart requires a single image");
+    let pool_file = matrix.join("npool");
+    if !per_image || pool_file.exists() {
+        let bytes = fs::read(&pool_file)?;
+        ensure!(bytes.len() == 4, "data_invalid: Native npool Format Unmatched");
+        ensure!(i32::from_le_bytes(bytes.try_into().unwrap()) == npool as i32,
+            "data_invalid: Native npool differs from restart pool count");
+    }
     let mut shards = BTreeMap::new();
     for file in fs::read_dir(&matrix)? {
         let path = file?.path();
@@ -165,11 +183,6 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         "data_invalid: Missing raw matrix fractions"
     );
     // io_supercond.f90 的最终写入计数可检出完整头部后截断的矩阵。
-    let restart_path = dir.join("restart.fmt");
-    let restart = fs::read_to_string(&restart_path)?
-        .split_whitespace()
-        .map(str::parse::<u64>)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
     let selection = fs::read_to_string(dir.join("selecq.fmt"))?
         .split_whitespace()
         .map(str::parse::<u64>)
@@ -183,7 +196,7 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         && selection[2..].iter().collect::<BTreeSet<_>>().len() as u64 == selected,
         "data_invalid: Line Grid Selection Number, Complete q The number or index does not match");
     ensure!(
-        restart.len() == 4 + 2 * npool as usize
+        restart.len() == header_len + 2 * npool
             && restart[0] == selected
             && selected > 0
             && restart[1] == 0
@@ -197,7 +210,6 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         ("fine_egnv".to_string(), matrix.join("egnv")),
         ("fine_freq".into(), matrix.join("freq")),
         ("fine_ikmap".into(), matrix.join("ikmap")),
-        ("fine_npool".into(), matrix.join("npool")),
         ("fine_crystal".into(), dir.join("crystal.fmt")),
         ("fine_selecq".into(), dir.join("selecq.fmt")),
         (
@@ -206,6 +218,7 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         ),
         ("fine_log".into(), crate::foundation::scientific_logs::output(dir, "epw_fine")),
     ];
+    if pool_file.is_file() { roles.push(("fine_npool".into(), pool_file)); }
     for (id, path) in shards {
         use std::io::Read;
         let mut header = [0u8; 8];
@@ -217,7 +230,7 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
                 && fs::metadata(&path)?.len() % 8 == 0,
             "data_invalid: Matrix Header/ Layout Error"
         );
-        let expected_bytes = restart[3 + id]
+        let expected_bytes = restart[header_len + id - 1]
             .checked_mul(8)
             .and_then(|x| x.checked_add(8))
             .context("data_invalid: Fine Matrix Size Spill")?;

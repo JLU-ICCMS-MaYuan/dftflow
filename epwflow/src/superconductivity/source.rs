@@ -158,14 +158,15 @@ pub fn bind_native_roles(
             .is_some_and(|n| n == format!("{}.ephmat", cfg.qe.prefix).as_str()),
         "data_invalid: native matrix directory name mismatch"
     );
-    let mut files = vec![ep.clone(), fp, get("fine_ikmap")?, get("fine_npool")?];
+    let mut files = vec![ep.clone(), fp, get("fine_ikmap")?];
+    if fine.artifacts.iter().any(|a| a.role == "fine_npool") { files.push(get("fine_npool")?); }
     for a in &fine.artifacts {
         if a.role.starts_with("fine_ephmat_") {
             files.push(artifact_path(work, a)?);
         }
     }
     ensure!(
-        files.len() >= 5 && files.iter().all(|p| p.parent() == Some(matrix_dir)),
+        files.len() >= 4 && files.iter().all(|p| p.parent() == Some(matrix_dir)),
         "data_invalid: native matrix shards missing or directories mixed"
     );
     let ids = files
@@ -227,9 +228,11 @@ fn native_selected(cfg:&Config)->Result<NativeInputs> {
     let offset=crate::interpolation::native_matrices::band_offset(&log,data.bands)?;
     ensure!(offset+data.bands<=cfg.wannier.num_wann as usize,"data_invalid: fine band range exceeds Wannier subspace");
     for state in &mut data.states {state.band+=offset;}
-    let mut paths=["egnv","freq","ikmap","npool"].iter().map(|n|matrix.join(n)).collect::<Vec<_>>();
+    let mut paths=["egnv","freq","ikmap"].iter().map(|n|matrix.join(n)).collect::<Vec<_>>();
+    if matrix.join("npool").is_file() { paths.push(matrix.join("npool")); }
+    let metadata_count=paths.len();
     let mut shards=fs::read_dir(&matrix)?.filter_map(|e|e.ok()).map(|e|e.path()).filter(|p|p.file_name().is_some_and(|n|n.to_string_lossy().starts_with("ephmat"))).collect::<Vec<_>>();shards.sort();paths.extend(shards);
-    ensure!(paths.len()==result.ephmat_shards+4,"data_invalid: inconsistent matrix shard count");
+    ensure!(paths.len()==result.ephmat_shards+metadata_count,"data_invalid: inconsistent matrix shard count");
     let a2f=dir.join(format!("{}.a2f",cfg.qe.prefix));
 
     Ok(NativeInputs{configured_stages:Some(configured_stages(cfg)?),

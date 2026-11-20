@@ -220,7 +220,7 @@ pub fn files(
         "vmedata.fmt",
         "dmedata.fmt",
     ] {
-        if name=="wigner.fmt" && dir.ancestors().any(crate::foundation::layout::enabled) {continue;}
+        // EPW 6.1 重启会读取 WS 数据；已有文件须与模型一起交付，旧版缺省仍保留。
         if dir.join(name).is_file() || matches!(name,"epwdata.fmt"|"crystal.fmt") {
             result.push((format!("coarse_{}", name.trim_end_matches(".fmt")),dir.join(name)));
         }

@@ -361,3 +361,15 @@ fn same_named_log_errors_never_fall_back_to_legacy_success() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+#[test]
+#[ignore = "Read-only EPW 6.1 fine data; requires EPWFLOW_REAL_FINE_CONFIG"]
+fn epw_61_existing_fine_readback() {
+    let path = std::env::var_os("EPWFLOW_REAL_FINE_CONFIG").expect("Specify the existing fine configuration");
+    let cfg = epwflow::foundation::config::Config::load(std::path::Path::new(&path)).unwrap();
+    let manifest = epwflow::interpolation::direct::fine(&cfg).unwrap();
+    let fine = manifest.fine.unwrap();
+    let source = epwflow::superconductivity::source::selected(&cfg).unwrap();
+    assert!(source.matrix_files.iter().all(|f| f.path.is_file()));
+    println!("Native fine readback: {} k points, {} q points, {} shards, lambda = {}",
+        fine.kpoints, fine.qpoints, fine.ephmat_shards, manifest.spectra[0].lambda_sum);
+}

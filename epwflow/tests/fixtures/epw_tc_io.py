@@ -18,7 +18,7 @@ if spectrum:
 else:
     # 仅模拟原生矩阵路线的 I/O；此数值标签不是科学参考。
     matrix=pathlib.Path(value('outdir').strip("'"))/(prefix+'.ephmat')
-    for name in ['egnv','freq','ikmap','npool','ephmat1']: assert (matrix/name).is_file()
+    for name in ['egnv','freq','ikmap','ephmat1']: assert (matrix/name).is_file()
     for name in ['crystal.fmt','selecq.fmt']: assert pathlib.Path(name).is_file()
     width=re.search(r'(?m)^\s*degaussq\s*=\s*([^\n]+)',text)
     scale=float(width.group(1)) if width else .5
@@ -28,6 +28,8 @@ else:
     content+=f'Integrated el-ph coupling\n # {2*count*scale}\nSummed el-ph coupling {2*count*scale}\n'
     pathlib.Path(prefix+'.a2f').write_text(content)
 iso=value('liso')=='.true.'
+if iso and value('fbw')=='.true.':
+    assert pathlib.Path(prefix+'.dos').is_file(), 'iso fbw 必须在当前目录读取 DOS'
 linear=value('tc_linear')=='.true.'
 kb=1.380649e-23/1.602176634e-19
 print('Program EPW v.5.9 starts')

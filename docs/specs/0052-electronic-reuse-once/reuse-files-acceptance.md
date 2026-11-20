@@ -60,3 +60,45 @@ bash "scripts/build-native.sh" build --release -p epwflow --locked -j 2
 构建基于当前工作树，包含已经提交的 0070 布局与预算移除改动，以及本机原有未提交的 qf-plot 线条样式改动。本轮不把后者、qf-io 既有测试、示例配置或其他任务的新 Overview 文档纳入提交，不将制品状态与 Git 提交范围混为一谈。
 
 未新增真实 QE／EPW 计算、MPI 科学作业或真实 Slurm 提交，未改历史计算数据，未推送或切换分支，未创建编译版本目录／旧命令备份。原生科学正确性、材料网格收敛及历史数据兼容仍按各自证据判断，不能以替身回归替代。
+
+## 2026-11-20：EPW 6.1 第 6→7 步重启与第 8 步文件边界
+
+### 缺陷与实现
+
+- 本次按用户授权更新 GitHub #52、Spec、代码、固定安装入口并真实回测，不改变历史验收结论，不关闭整体 Issue。
+- 删除编号交接对已有 `wigner.fmt` 的排除，沿用软链接和实际来源提示；WS 内容由 EPW 6.1 原生核验。旧版无 WS 文件的读取器保留兼容，不合成数据或补算上游。
+- EPW 6.1 原生成功后又发现旧归集器要求不存在的 `npool`／顶层 `restart.fmt`：现直接读取单 image 的 `<prefix>.ephmat/restart_0.fmt`，保留池数、选择点、完整分片、最终写入字节数、有限值与 k 覆盖检查；旧格式仍验证原 npool。
+- 当前第 8 步 `ep_coupling=false`、`elph=false`，不读取粗模型 WS 数据，不新增 wigner 链接。矩阵路线只在 iso 且 fbw=true 时交付实际读取的根目录 DOS；新格式不伪造旧 npool。修正线性化完成核验少一级参数目录的旧遗漏，及两个旧测试中的扁平目录断言。
+- 遵循最小修改：复用原生格式记录和既有路径／链接函数，不新增版本探测、指纹、清单、并行资源设置或上游自动计算。
+
+### 修复前后验证
+
+1. 新公开入口 `reuse_0052_fine_preserves_wigner_for_native_restart_checks` 在修复前失败；独立进程 traceback 明确为缺少 wigner.fmt。修复后通过且验证链接来源、reuse 提示及源文件不变。
+2. 更新前已安装命令在隔离线性化夹具中复现 `No such file or directory`；实际原生输出已经写入两级目录，旧完成核验漏了一层。修正后该公开用例通过。
+3. 最终库测试 111 通过、4 既有忽略；native_interpolation 13 通过、1 既有忽略；native_outputs 12 通过、1 显式真实数据用例默认忽略；0052 公开进程专项 17 通过、无忽略。普通回归合计 153 通过。
+4. 新格式有效样本的 image 数为 1、首分片写入计数为 2，避免计数偏移错误被相同数字掩盖；截断分片、池数不符和多 image 记录均拒绝。新格式 aniso 在无 npool／DOS／WS 链接时完成协议求解；iso 全带宽矩阵协议进程从求解目录根实际读取 DOS。上述协议数值不作为科学参考。
+5. 显式执行只读真实回归 `epw_61_existing_fine_readback`，1 项通过：作业 147 原生数据的 133 个不可约 k 点、216 个 q 点、12 个分片和谱读取均通过；没有改写科学数据或运行科学程序。
+6. 独立只读源码审查及补充 DOS 路径复核通过，确认新旧头偏移、完整性检查、单 image 边界及第 8 步读取条件。
+
+可复查命令：
+
+```bash
+bash "scripts/build-native.sh" test --release -p epwflow --lib --test native_interpolation --test native_outputs --locked -j 2
+bash "scripts/build-native.sh" test --release -p epwflow --test three_stage_execution reuse_0052_ --locked -j 2
+EPWFLOW_REAL_FINE_CONFIG="/home/mayuan/code/dftflow/examples/MgB2/ubuntu/input.toml" bash "scripts/build-native.sh" test --release -p epwflow --test native_outputs epw_61_existing_fine_readback --locked -j 2 -- --ignored --exact --nocapture
+bash "scripts/build-native.sh" build --release -p epwflow --bins --locked -j 2
+```
+
+### 真实第 7 步回测与复用
+
+- 原失败作业 146；第一次修复回测作业 147 原生正常结束，耗时 4.73 秒，归集暴露上述格式差异。147 的原始输出与细矩阵已在本地保留，新归集器只读回测通过。
+- 最终通过公开命令 `bin/epwflow/epw_superconductivity -c examples/MgB2/ubuntu/input.toml --stage fine --resume -s` 恢复；作业 148 正常结束，原生 WALL 3.63 秒，退出码 0。作业结束后再次同样调用完成归集，输出 `Stage complete; scientific result validation passed`。
+- `run/epw-state/7.epw-fine.log` 的 Scientific status／Status 均为 completed；仅第 7 步重算，第 1～6 步科学程序没有重算。固定 12 MPI、-nk 12、OMP／MKL 单线程；原生输入与失败作业逐字一致，细网格保持 12³/6³。
+- 保存的 28 份上游科学日志和粗模型文件校验值全部不变；未对电荷密度和原始波函数做任何核验。原生谱 500 点，积分耦合为 0.5162605，谱文件的 Summed el-ph coupling 为 0.5162397；不是材料网格收敛或真实第 8 步／Tc 验收。
+- 四个固定 EPW 入口已 release 覆盖，分别与本次 Cargo 制品逐字比较一致，--help 均退出 0；不保留旧命令或编译版本目录。构建包含当时工作树原有 phonon_comparison 的 prtgkk=false 修改，该修改不纳入本次提交。构建后其他任务又修改了 epw_config、phonon_comparison、coarse_parallel 测试及共享 fixture 的 q 选择段；这些后续改动不属于本次制品的验证范围，也不纳入本次提交。共享 fixture 仅暂存本任务第 7 步相关块。
+
+### 额外绘图检查与未完成项
+
+显式运行 `--stage fine --plot` 失败：当前独立绘图解析器拒绝 MgB2.a2f 第 508 行 `DOS (eV)`，报 `unexpected a2f footer`。原生谱／矩阵归集器已正常读取同一数据；科学阶段仍为 completed。本轮记录这项已有绘图兼容缺口，不重试绘图、不重算科学、不放宽科学核验，也不宣称图片交付完成。该待处理项写回 GitHub #52，原有 T109 历史回归迁移及 Spec 远程链接门仍保留。
+
+当前行为已同步 Overview 和八步文件说明；根 README 的安装和命令使用方式没有变化，无需修改。不推送、不切换分支、不运行真实第 8 步。原始日志、两次作业证据和校验记录位于本地忽略目录 `docs/local/2026-11-20-0052-wigner/`。
