@@ -162,7 +162,7 @@ q_in_band_form = true
 asr = "simple"
 dos = true
 ndos = 200
-nk = [8, 8, 4]
+nk = [8, 8, 8]
 
 [stages."4.qe-phonon-index".q]
 tr2_ph = 1e-16
@@ -222,9 +222,9 @@ exclude_bands = [1, 2, 3, 4]
 # 冻结上界按 PDF 第 19 页直接取 8.8 eV，不再按旧 PBE 费米能平移。
 # 排除带和其余三界保留 chem／PBE 设置；这些不是 PDF 给出的参数，须用新能谱核对。
 dis_win_min = -3.40915530
-dis_win_max = 26.41812126
+dis_win_max = 28.61
 dis_froz_min = -3.40915530
-dis_froz_max = 8.8
+dis_froz_max = 10.4
 num_iter = 500
 conv_tol = 1e-10
 conv_window = 5
