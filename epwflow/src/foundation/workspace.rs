@@ -349,7 +349,10 @@ pub(super) fn archive_step_owned(cfg: &Config, step: Step, own: Option<&str>) ->
         }
         // 第八步参数扫描保留各方法的既有结果，只重置当前阶段调度事实。
         if step == Step::Superconductivity && entry.file_type()?.is_dir()
-            && (name.starts_with("iso-mu") || name.starts_with("aniso-mu")) {
+            && (name.starts_with("iso-mu") || name.starts_with("aniso-mu")
+                || name.split_once(".k").is_some_and(|(number, grid)|
+                    !number.is_empty() && number.bytes().all(|c| c.is_ascii_digit())
+                    && grid.contains("-q") && grid.contains("-fsthick") && grid.contains("-degaussw"))) {
             continue;
         }
         if entry.file_type()?.is_dir() {

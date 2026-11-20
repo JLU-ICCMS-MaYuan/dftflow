@@ -215,9 +215,9 @@ epw_superconductivity --results-check --results "run/results" --json
 
 第 1／2 步核验后生成范围图；第 3 步能带／DOS 分支就绪后收尾绘图；第 4 步在声子归集、q2r／matdyn 后绘图；第 5／6 步在阶段科学核验及后处理就绪后生成比较图。第 6 步存在独立模型、色散、DOS 和收尾任务，不把一次阶段请求等同于只有一个 Slurm 作业。
 
-第 8 步自动绘图调用位于 DFTFlow 的科学完成核验边界。当前 `-s` 提交 iso／aniso 原生任务后返回等待，原生作业结束并不保证自动触发 DFTFlow 核验和绘图；仍须再次调用公开阶段命令归集、核验和推进。2026-11-20 的自动收尾缺口及拟修复范围见 [0076 验收记录](../../specs/0076-epw-superconductivity-plot-suite/acceptance.md#2026-11-20-提交后自动绘图缺口与增补边界)，不能把该待办写成已实现。
+第 8 步 gap 一次 `-s` 提交所选 iso／aniso 原生任务，并自动安排 `afterany` 收尾。收尾在方法退出后收集原生证据、科学核验和交付，全部方法有效后首次绘制当前请求，不需要再次手动推进。`afterany` 仅唤醒核验，不把失败或取消解释为成功；成功方法保留，恢复仅补未完成计算。旧工作区已结束方法也可只归集，不重算。tc 搜索保持原推进方式。验证边界见 [0076 验收记录](../../specs/0076-epw-superconductivity-plot-suite/acceptance.md)。
 
-在某次计算／核验调用中关闭第 8 步自动分析图，可加 `--skip-plot`，只对本次调用生效：
+关闭本次第 8 步自动分析图可加 `--skip-plot`，选项会传给本轮收尾进程；科学收集与核验仍执行，之后可通过 `--plot` 补图：
 
 ```bash
 epw_superconductivity -c "input.toml" --stage superconductivity -s --skip-plot

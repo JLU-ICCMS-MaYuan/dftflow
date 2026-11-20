@@ -115,9 +115,9 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 
 ## 第 8 步超导分析图
 
-`epw_superconductivity --plot-only -c "input.toml"` 只读取已有科学数据与根级路径／绘图配置，不运行科学程序、不提交作业、不备份或迁移科学配置。根级 `[plot].formats` 控制 SVG／PNG／PDF，默认 `["svg"]`，也接受共享导出器的 JPG。原有电子显示能窗字段继续有效。
+`epw_superconductivity -c "input.toml" --stage superconductivity --plot` 与兼容的 `--plot-only` 只读取已有科学数据与根级路径／绘图配置，不运行科学程序、不提交作业、不备份或迁移科学配置。根级 `[plot].formats` 控制 SVG／PNG／PDF，默认 `["svg"]`，也接受共享导出器的 JPG。原有电子显示能窗字段继续有效。
 
-普通第 8 步完成核验后自动调用同一绘图模块；第 7／8 步原生作业的“结束后重复公开命令核验”约定保留。`--skip-plot` 只禁用本次调用的超导分析图，不写入配置，不影响其他阶段。绘图失败只记警告，不改变科学完成状态。
+第 8 步 gap 的一次 `-s` 自动提交方法作业和收尾；所选方法退出后自动核验，科学有效时绘制当前请求的分析图。第 7 步和 tc 搜索保留原推进方式。`--skip-plot` 会传递给本次收尾进程，不写入配置；之后可显式 `--plot` 补图。首次自动绘图结果单独记录在第 8 步日志的 `Automatic plotting`，失败报因且保留科学完成，普通推进不自动重试。
 
 输入 `<work_dir>/8.epw-superconductivity/<细网格参数>/<方法参数>/` 镜像输出至 `<work_dir>/results/8.epw-superconductivity/<细网格参数>/<方法参数>/`；例如 `work_dir="run"` 对应配置目录下的 `run/results/`。该目录保存 `coupling_strength`、`gap_imaginary_real`、`aniso_gap_vs_T`、`iso_gap_vs_T`、`superconducting_dos` 及 `plot.log`，与既有阶段交付位于同一结果根目录下。
 

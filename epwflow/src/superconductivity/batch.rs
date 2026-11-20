@@ -513,6 +513,92 @@ fn publish_science(cfg: &Config, run: &Run) -> Result<()> {
     )
 }
 
+/// 仅处理已登记的方法；收尾以 submit=false、allocated=false 调用，绝不启动科学程序。
+fn collect_existing(
+    cfg: &Config,
+    run: &mut Run,
+    source: &NativeInputs,
+    mode: Mode,
+    submit: bool,
+    allocated: bool,
+) -> Result<bool> {
+    use crate::foundation::readable_state as log;
+    let label = format!("Method · {}", method(mode));
+    if let Some(mut task) = native_jobs::group_task(cfg, method(mode))? {
+        let doc = log::read(&cfg.work_dir, Step::Superconductivity)?;
+        let already = doc.get(&label, "Committed submissions collected") == Some(task.id.as_str());
+        if !already {
+            let temperatures = doc
+                .get(&label, "Current temperatures")
+                .context("data_invalid: method log has no current temperature set")?;
+            let temperatures = temperatures
+                .split(',')
+                .map(|s| {
+                    crate::foundation::config::temperature(
+                        s.trim().trim_end_matches('K').trim().parse()?,
+                        "batch temperature",
+                    )
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let requests = temperatures
+                .iter()
+                .map(|t| {
+                    run.plan
+                        .iter()
+                        .find(|q| q.mode == mode && q.temperature_centikelvin == *t)
+                        .cloned()
+                        .context("input_conflict: batch temperature is outside the current plan")
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let state = native_jobs::task_status(&task)?;
+            ensure!(
+                !matches!(
+                    state["state"].as_str(),
+                    Some("unknown" | "submission_pending")
+                ),
+                "scheduler_unknown: method {} submission status unknown",
+                method(mode)
+            );
+            if state["state"] == "running" {
+                return Ok(true);
+            }
+            if task.state == "prepared" && allocated {
+                native_jobs::execute_group(cfg, &mut task)?;
+            } else if task.state == "prepared" {
+                if submit {
+                    native_jobs::submit_task(cfg, &mut task)?;
+                }
+                return Ok(true);
+            }
+            if !allocated {
+                native_jobs::reconcile_task(cfg, true, &mut task)?;
+            }
+            run.batches.push(Batch {
+                mode,
+                requests,
+                executable: Identity::capture(&cfg.programs.epw.path)?,
+                task,
+                collected: false,
+            });
+            let index = run.batches.len() - 1;
+            if run.batches[index].task.directory.join("epw.out").is_file() {
+                collect(cfg, run, index, &source)?;
+            }
+            let complete = run.batches[index].requests.iter().all(|q| {
+                run.latest(q)
+                    .is_some_and(|a| matches!(a.status.as_str(), "valid" | "completed"))
+            });
+            native_jobs::finish_group(cfg, &mut run.batches[index].task, complete)?;
+            let id = run.batches[index].task.id.clone();
+            log::update(&cfg.work_dir, Step::Superconductivity, |d| {
+                d.set(&label, "Committed submissions collected", id);
+                Ok(())
+            })?;
+        }
+    }
+    Ok(false)
+}
+
 pub fn run(cfg: &Config, generation: &str, submit: bool, resume: bool) -> Result<()> {
     run_mode(cfg, generation, submit, resume, false)
 }
@@ -538,79 +624,9 @@ pub(crate) fn run_mode(
         let source=source.for_mode(cfg,mode)?;
         let result = (|| -> Result<()> {
             let label = format!("Method · {}", method(mode));
-            if let Some(mut task) = native_jobs::group_task(cfg, method(mode))? {
-                let doc = log::read(&cfg.work_dir, Step::Superconductivity)?;
-                let already = doc.get(&label, "Committed submissions collected") == Some(task.id.as_str());
-                if !already {
-                    let temperatures = doc
-                        .get(&label, "Current temperatures")
-                        .context("data_invalid: method log has no current temperature set")?;
-                    let temperatures = temperatures
-                        .split(',')
-                        .map(|s| {
-                            crate::foundation::config::temperature(
-                                s.trim().trim_end_matches('K').trim().parse()?,
-                                "batch temperature",
-                            )
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    let requests = temperatures
-                        .iter()
-                        .map(|t| {
-                            run.plan
-                                .iter()
-                                .find(|q| q.mode == mode && q.temperature_centikelvin == *t)
-                                .cloned()
-                                .context("input_conflict: batch temperature is outside the current plan")
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    let state = native_jobs::task_status(&task)?;
-                    ensure!(
-                        !matches!(
-                            state["state"].as_str(),
-                            Some("unknown" | "submission_pending")
-                        ),
-                        "scheduler_unknown: method {} submission status unknown",
-                        method(mode)
-                    );
-                    if state["state"] == "running" {
-                        pending = true;
-                        return Ok(());
-                    }
-                    if task.state == "prepared" && allocated {
-                        native_jobs::execute_group(cfg, &mut task)?;
-                    } else if task.state == "prepared" {
-                        if submit {
-                            native_jobs::submit_task(cfg, &mut task)?;
-                        }
-                        pending = true;
-                        return Ok(());
-                    }
-                    if !allocated {
-                        native_jobs::reconcile_task(cfg, true, &mut task)?;
-                    }
-                    run.batches.push(Batch {
-                        mode,
-                        requests,
-                        executable: Identity::capture(&cfg.programs.epw.path)?,
-                        task,
-                        collected: false,
-                    });
-                    let index = run.batches.len() - 1;
-                    if run.batches[index].task.directory.join("epw.out").is_file() {
-                        collect(cfg, &mut run, index, &source)?;
-                    }
-                    let complete = run.batches[index].requests.iter().all(|q| {
-                        run.latest(q)
-                            .is_some_and(|a| matches!(a.status.as_str(), "valid" | "completed"))
-                    });
-                    native_jobs::finish_group(cfg, &mut run.batches[index].task, complete)?;
-                    let id = run.batches[index].task.id.clone();
-                    log::update(&cfg.work_dir, Step::Superconductivity, |d| {
-                        d.set(&label, "Committed submissions collected", id);
-                        Ok(())
-                    })?;
-                }
+            if collect_existing(cfg, &mut run, &source, mode, submit, allocated)? {
+                pending = true;
+                return Ok(());
             }
             let requests = run
                 .plan
@@ -680,8 +696,14 @@ pub(crate) fn run_mode(
         anyhow::bail!("execution_failed: {}", errors.join("；"));
     }
     if pending {
+        if submit { super::finalize::submit(cfg, generation)?; }
         return Err(native_jobs::Paused.into());
     }
+    finish(cfg, &run)
+}
+
+fn finish(cfg: &Config, run: &Run) -> Result<()> {
+    let root = Step::Superconductivity.directory(cfg);
     ensure!(run.execution_complete, "partial: specified temperatures are not all complete");
     let plotted=crate::delivery::finalize_to(&cfg.work_dir, Some(&root.join("results")))?;
     crate::foundation::stage_results::tree(
@@ -692,6 +714,50 @@ pub(crate) fn run_mode(
         serde_json::json!({"kind":"native_superconductivity"}),
     )?;
     Ok(())
+}
+
+/// 收尾仅收集已经退出的方法，不能进入 prepare 或方法提交分支。
+pub(crate) fn collect_finished(cfg: &Config, generation: &str) -> Result<()> {
+    let _guard = crate::foundation::readable_state::DirectoryGuard::acquire(
+        &Step::Superconductivity.directory(cfg),
+    )?;
+    let source = super::source::selected(cfg)?;
+    let mut run = current(cfg, &source, "native")?;
+    let mut errors = Vec::new();
+    for mode in [Mode::Iso, Mode::Aniso] {
+        if !run.plan.iter().any(|q| q.mode == mode) {
+            continue;
+        }
+        let result = (|| -> Result<()> {
+            let task = native_jobs::group_task(cfg, method(mode))?
+                .context("data_invalid: selected method has no submission record")?;
+            ensure!(
+                task.generation
+                    .strip_prefix(&format!("{generation}-"))
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())),
+                "input_conflict: method belongs to a different superconductivity batch"
+            );
+            ensure!(
+                !collect_existing(
+                    cfg,
+                    &mut run,
+                    &source.for_mode(cfg, mode)?,
+                    mode,
+                    false,
+                    false
+                )?,
+                "scheduler_unknown: selected method has not reached a confirmed terminal state"
+            );
+            Ok(())
+        })();
+        if let Err(error) = result {
+            errors.push(format!("{}: {error:#}", method(mode)));
+        }
+    }
+    run.refresh();
+    publish_science(cfg, &run)?;
+    ensure!(errors.is_empty(), "execution_failed: {}", errors.join("; "));
+    finish(cfg, &run)
 }
 
 pub fn allocated_finish(_config: &std::path::Path, _group: &str, _exit: i32) -> Result<()> {

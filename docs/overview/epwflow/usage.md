@@ -44,7 +44,7 @@ header 原文保留；默认作业名和日志指令位于它之前，用户同�
 
 ## 编号工作区：原生任务与阶段交付
 
-第 3 步和第 4 步 nosplit 模式沿用阶段分配。第 4 步 index／coords 的 `-s` 使用独立 init、逐 q 和 collect 分配，详见下节。第 1／2 步及第 5～8 步的 `-s` 直接提交就绪的原生任务；作业结束后重复同一公开命令，核验并推进下一子任务或交付。指定温度 `task="gap"` 为每个方法独立提交原生多温度作业，后续公开调用归集结果。`-r` 在已有 Slurm 分配内同步推进所选阶段。各步交付可从工作区根 `results/` 查看。
+第 3 步和第 4 步 nosplit 模式沿用阶段分配。第 4 步 index／coords 的 `-s` 使用独立 init、逐 q 和 collect 分配，详见下节。各阶段按其独立提交机制推进。第 7 步原生作业结束后重复公开命令核验；第 8 步指定温度 `task="gap"` 一次提交所选方法和自动收尾，方法退出后自动归集、核验及首次出图，不要求第二次人工推进。tc 搜索保留既有推进方式。`-r` 在已有 Slurm 分配内同步推进所选阶段。各步交付可从工作区根 `results/` 查看。
 
 第 3 步路径完成即保留逐带范围诊断，能带与 DOS 就绪后发布两张组合图；第 5 步发布同样两种范围的电子对比组合图，不等待声子；第 6 步发布一张声子谱＋总 DOS 对比组合图。流程与恢复见 [0050](../../specs/0050-epw-stage-results/quickstart.md)及 [Overview 流程图](workflow.md)。
 
@@ -213,7 +213,7 @@ gap_edge = 0.01           # eV
 broyden_beta = -0.3
 ```
 
-执行 `epw_superconductivity -c "input.toml" --stage superconductivity -s`，在前置数据可复用时一次提交 iso／aniso 两个独立 Slurm 作业，无方法间依赖。每种方法只调用一次 EPW，`nstemp` 和完整 `temps` 列表包含全部配置温度，无需逐温度重复命令。每个方法作业内部归集本批结果，最后完成的方法自动出图并发布到 `results/8.epw-superconductivity/`；不重算已完成点。`--status --json` 的 `native_methods` 分别显示两个作业；实际启动时间由调度器决定，每个作业使用配置资源并分别记录作业号与执行状态。
+执行 `epw_superconductivity -c "input.toml" --stage superconductivity -s`，在前置数据可复用时一次提交 iso／aniso 两个独立 Slurm 作业，无方法间依赖。每种方法只调用一次 EPW，`nstemp` 和完整 `temps` 列表包含全部配置温度，无需逐温度重复命令。方法作业只运行原生 EPW；独立收尾作业依赖所选活动方法退出，收集本批结果、科学核验并首次出图到 `results/8.epw-superconductivity/`。收尾不再调用 EPW，不重算已完成点；方法失败时保留成功结果，显式恢复只补所需计算。`--status --json` 的 `native_methods` 分别显示两个作业；实际启动时间由调度器决定，每个作业使用配置资源并分别记录作业号与执行状态。
 
 `muc`、`gap_edge` 和求解控制必须显式配置，程序不注入科学默认值。两种方法独立读取自己的参数与温度；第 7 步也有自己的 `nstemp/temps`。温度列表为 1～50 个互不重复的 0.01～999.99 K 值，按配置顺序传递；频率截断须容纳首个 Matsubara 频率。负 `broyden_beta` 为原生线性混合、正值为 Broyden，绝对值须在 `(0,1]`。
 

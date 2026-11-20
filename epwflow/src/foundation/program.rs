@@ -75,6 +75,8 @@ struct Options {
     electronic_branch: Option<String>,
     #[arg(long, hide = true, value_parser = ["model", "phonon-band", "phonon-dos", "finalize"])]
     coarse_task: Option<String>,
+    #[arg(long, hide = true, value_parser = ["finalize"])]
+    superconductivity_task: Option<String>,
     #[arg(long, hide = true)]
     phonon_task: Option<String>,
     #[arg(long, hide = true)]
@@ -175,6 +177,11 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             o.allocation_id.as_deref().context("allocation: electronic branch allocation ID missing")?,
         );
     }
+    if o.superconductivity_task.is_some() {
+        ensure!(phase == Phase::Superconductivity, "configuration: superconductivity finalization belongs to epw_superconductivity");
+        return crate::superconductivity::finalize::allocated(&o.config,
+            o.allocation_id.as_deref().context("allocation: superconductivity finalization ID missing")?);
+    }
     if let Some(task) = &o.coarse_task {
         ensure!(phase == Phase::Wannier, "configuration: coarse tasks belong to epw_wannier");
         return super::coarse_parallel::allocated(&o.config, task, o.resume,
@@ -202,6 +209,13 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
                 o.config = super::readable_state::current_config(work)?;
             }
         }
+    }
+    if o.plot && o.results.is_none() && phase == Phase::Superconductivity
+        && o.stage.is_none_or(|s| s == super::stages::Step::Superconductivity) {
+        let report = crate::superconductivity::plot::plot_config(&o.config)?;
+        ensure!(!report.files.is_empty(), "required: no usable superconductivity plot data");
+        println!("superconductivity_plots: {}\nplot_warnings: {}", report.files.len(), report.warnings.len());
+        return Ok(());
     }
     // 显式绘图直接读取已有结果，不进入配置备份、任务恢复或科学执行路径。
     if o.plot && o.results.is_none() && o.config.is_file() {

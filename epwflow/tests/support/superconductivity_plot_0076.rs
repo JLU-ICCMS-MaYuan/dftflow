@@ -1,6 +1,353 @@
 //! 0076：经公开 CLI 验证自动出图、跳过选项和绘图失败的科学结果隔离。
 use super::*;
 
+impl Case {
+    pub(super) fn submitted_finalizer(&self) -> Option<(PathBuf, u64)> {
+        use epwflow::foundation::{readable_state as logs, stages::Step};
+        let work = self.root.join("run");
+        let doc = logs::read(&work, Step::Superconductivity).unwrap();
+        let script = doc.get("Finalize", "Script")?;
+        let jobs = logs::jobs(&work, Step::Superconductivity).unwrap();
+        Some((logs::resolve(&work, script), *jobs.get("Finalize")?))
+    }
+    pub(super) fn finish_submitted_superconductivity(&self) -> Option<Output> {
+        let (script, job) = self.submitted_finalizer()?;
+        self.put(&format!("job-{job}.state"), "RUNNING");
+        let output = self
+            .scheduled_command(&script, &self.root.join("run/8.epw-superconductivity"), job)
+            .output()
+            .unwrap();
+        self.put(
+            &format!("job-{job}.state"),
+            if output.status.success() {
+                "COMPLETED"
+            } else {
+                "FAILED"
+            },
+        );
+        self.put("finalize.stdout", &String::from_utf8_lossy(&output.stdout));
+        self.put("finalize.stderr", &String::from_utf8_lossy(&output.stderr));
+        Some(output)
+    }
+}
+
+#[test]
+fn submitted_methods_automatically_collect_and_plot_without_second_command() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Both, vec![20., 30.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-submit-auto",
+    ));
+    let work = c.root.join("run");
+    let document = logs::read(&work, Step::Superconductivity).unwrap();
+    let script = logs::resolve(
+        &work,
+        document
+            .get("Finalize", "Script")
+            .expect("one submission must schedule automatic collection and plotting"),
+    );
+    let jobs = logs::jobs(&work, Step::Superconductivity).unwrap();
+    let job = jobs["Finalize"];
+    let body = fs::read_to_string(&script).unwrap();
+    let iso = c.method_task("iso");
+    let aniso = c.method_task("aniso");
+    let dependency = format!(
+        "#SBATCH --dependency=afterany:{}:{}",
+        iso["job"], aniso["job"]
+    );
+    assert!(body.contains(&dependency), "{body}");
+    assert_eq!(c.execute_record(iso), 0);
+    assert_eq!(c.execute_record(aniso), 0);
+    let calls = c.calls();
+    assert_eq!(c.submitted_finalizer().unwrap().1, job);
+    success(c.finish_submitted_superconductivity().unwrap());
+    assert_eq!(
+        calls,
+        c.calls(),
+        "the finalizer must not execute scientific programs"
+    );
+    assert_eq!(
+        logs::read(&work, Step::Superconductivity)
+            .unwrap()
+            .get("Stage", "Scientific status"),
+        Some("completed")
+    );
+    let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+    for mode in [config::Mode::Iso, config::Mode::Aniso] {
+        let filename = if mode == config::Mode::Iso {
+            "iso_gap_vs_T.svg"
+        } else {
+            "coupling_strength.svg"
+        };
+        let figure = work
+            .join("results/8.epw-superconductivity")
+            .join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg))
+            .join(epwflow::superconductivity::batch::directory_name(
+                &cfg, mode,
+            ))
+            .join(filename);
+        assert!(figure.is_file(), "{}", figure.display());
+    }
+}
+
+#[test]
+fn submitted_single_method_skip_survives_process_and_public_plot_is_science_free() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Iso, vec![20.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "--skip-plot", "-s"],
+        "0076-skip-submit",
+    ));
+    let submissions = fs::read(c.root.join("submissions")).unwrap();
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-active-repeat",
+    ));
+    assert_eq!(submissions, fs::read(c.root.join("submissions")).unwrap());
+    let (script, _) = c.submitted_finalizer().unwrap();
+    let body = fs::read_to_string(script).unwrap();
+    assert!(body.contains("--skip-plot"));
+    let iso = c.method_task("iso");
+    assert_eq!(body.matches("--dependency=afterany:").count(), 1);
+    assert_eq!(c.execute_record(iso.clone()), 0);
+    success(c.finish_submitted_superconductivity().unwrap());
+    let work = c.root.join("run");
+    assert_eq!(
+        logs::read(&work, Step::Superconductivity)
+            .unwrap()
+            .get("Stage", "Scientific status"),
+        Some("completed")
+    );
+    let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+    let result = work
+        .join("results/8.epw-superconductivity")
+        .join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg))
+        .join(epwflow::superconductivity::batch::directory_name(
+            &cfg,
+            config::Mode::Iso,
+        ));
+    assert!(!result.join("iso_gap_vs_T.svg").exists());
+    let scientific = PathBuf::from(iso["directory"].as_str().unwrap()).join("epw.out");
+    let hash = store::hash_file(&scientific).unwrap();
+    let state = fs::read(logs::path(&work, Step::Superconductivity).unwrap()).unwrap();
+    let jobs = fs::read(logs::jobs_path(&work, Step::Superconductivity).unwrap()).unwrap();
+    c.script("sbatch", "#!/bin/sh\nexit 92\n");
+    fs::remove_file(c.root.join("epw.x")).unwrap();
+    fs::remove_file(c.root.join("POSCAR")).unwrap();
+    for option in ["--plot", "--plot-only"] {
+        success(c.numbered_cli(
+            2,
+            &["--stage", "superconductivity", option],
+            None,
+            "0076-explicit-plot",
+        ));
+        assert!(result.join("iso_gap_vs_T.svg").is_file());
+        assert_eq!(hash, store::hash_file(&scientific).unwrap());
+        assert_eq!(
+            state,
+            fs::read(logs::path(&work, Step::Superconductivity).unwrap()).unwrap()
+        );
+        assert_eq!(
+            jobs,
+            fs::read(logs::jobs_path(&work, Step::Superconductivity).unwrap()).unwrap()
+        );
+    }
+}
+
+#[test]
+fn finalizer_unknown_receipt_never_submits_again() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Both, vec![20.], None);
+    c.script("sbatch", &format!("#!/bin/bash\nprintf '%s\\n' \"$*\" >> {p}\nn=$(wc -l < {p})\nif [[ $n == 4 ]]; then printf 'unknown receipt\\n'; exit 0; fi\nprintf '%s\\n' \"$((200+n))\"\n", p=shell_quote(c.root.join("submissions").to_str().unwrap())));
+    assert!(!c
+        .direct_advance(
+            2,
+            &["--stage", "superconductivity", "-s"],
+            "0076-unknown-finalizer"
+        )
+        .status
+        .success());
+    let before = fs::read(c.root.join("submissions")).unwrap();
+    assert_eq!(
+        logs::read(&c.root.join("run"), Step::Superconductivity)
+            .unwrap()
+            .get("Finalize", "Status"),
+        Some("submission unknown")
+    );
+    assert!(!c
+        .direct_advance(
+            2,
+            &["--stage", "superconductivity", "--resume", "-s"],
+            "0076-unknown-retry"
+        )
+        .status
+        .success());
+    assert_eq!(before, fs::read(c.root.join("submissions")).unwrap());
+}
+
+#[test]
+fn legacy_finished_methods_can_be_collected_without_new_science() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Iso, vec![20.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-legacy-submit",
+    ));
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    // 旧安装只有方法作业，没有自动收尾记录。
+    for section in ["Finalize", "Stage allocation"] {
+        logs::set_job(&c.root.join("run"), Step::Superconductivity, section, None).unwrap();
+    }
+    logs::update(&c.root.join("run"), Step::Superconductivity, |d| {
+        d.remove("Finalize");
+        d.remove("Stage allocation");
+        Ok(())
+    })
+    .unwrap();
+    let calls = c.calls();
+    let submitted = fs::read(c.root.join("submissions")).unwrap();
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-legacy-collect",
+    ));
+    assert_eq!(calls, c.calls());
+    assert_eq!(submitted, fs::read(c.root.join("submissions")).unwrap());
+    assert_eq!(
+        logs::read(&c.root.join("run"), Step::Superconductivity)
+            .unwrap()
+            .get("Stage", "Scientific status"),
+        Some("completed")
+    );
+}
+
+#[test]
+fn stale_finalizer_cannot_write_new_batch() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Iso, vec![20.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-stale-submit",
+    ));
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    logs::update(&c.root.join("run"), Step::Superconductivity, |d| {
+        d.set("Stage", "Batch", "new-request");
+        Ok(())
+    })
+    .unwrap();
+    let path = logs::path(&c.root.join("run"), Step::Superconductivity).unwrap();
+    let before = fs::read(&path).unwrap();
+    let output = c.finish_submitted_superconductivity().unwrap();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("stale superconductivity finalizer batch")
+    );
+    assert_eq!(before, fs::read(path).unwrap());
+}
+
+#[test]
+fn automatic_plot_failure_retains_science_and_requires_explicit_redraw() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Iso, vec![20.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-write-failure-submit",
+    ));
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+    let result = c
+        .root
+        .join("run/results/8.epw-superconductivity")
+        .join(epwflow::superconductivity::batch::interpolation_params_directory(&cfg))
+        .join(epwflow::superconductivity::batch::directory_name(
+            &cfg,
+            config::Mode::Iso,
+        ));
+    fs::create_dir_all(result.parent().unwrap()).unwrap();
+    fs::write(&result, "blocked result directory").unwrap();
+    let output = c.finish_submitted_superconductivity().unwrap();
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Warning: superconductivity plot:"));
+    success(output);
+    let work = c.root.join("run");
+    let doc = logs::read(&work, Step::Superconductivity).unwrap();
+    assert_eq!(doc.get("Stage", "Scientific status"), Some("completed"));
+    assert_eq!(doc.get("Automatic plotting", "Status"), Some("failed"));
+    let automatic = doc.sections["Automatic plotting"].clone();
+    let calls = c.calls();
+    let submissions = fs::read(c.root.join("submissions")).unwrap();
+    fs::remove_file(&result).unwrap();
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-no-auto-retry",
+    ));
+    assert!(!result.join("iso_gap_vs_T.svg").exists());
+    assert_eq!(
+        automatic,
+        logs::read(&work, Step::Superconductivity).unwrap().sections["Automatic plotting"]
+    );
+    assert_eq!(submissions, fs::read(c.root.join("submissions")).unwrap());
+    success(c.numbered_cli(
+        2,
+        &["--stage", "superconductivity", "--plot"],
+        None,
+        "0076-explicit-retry",
+    ));
+    assert!(result.join("iso_gap_vs_T.svg").is_file());
+    assert_eq!(calls, c.calls());
+}
+
+#[test]
+fn failed_method_is_collected_and_successful_method_survives_resume() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c = Case::gap_batch(config::Mode::Both, vec![20., 30.], None);
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "-s"],
+        "0076-failed-method-submit",
+    ));
+    c.put("gap-fault", "no-ending");
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    fs::remove_file(c.root.join("gap-fault")).unwrap();
+    assert_eq!(c.execute_record(c.method_task("aniso")), 0);
+    let aniso = c.method_task("aniso");
+    let output = PathBuf::from(aniso["directory"].as_str().unwrap()).join("epw.out");
+    let hash = store::hash_file(&output).unwrap();
+    assert!(!c
+        .finish_submitted_superconductivity()
+        .unwrap()
+        .status
+        .success());
+    assert_ne!(
+        logs::read(&c.root.join("run"), Step::Superconductivity)
+            .unwrap()
+            .get("Stage", "Scientific status"),
+        Some("completed")
+    );
+    success(c.direct_advance(
+        2,
+        &["--stage", "superconductivity", "--resume", "-s"],
+        "0076-failed-method-resume",
+    ));
+    assert_eq!(aniso["job"], c.method_task("aniso")["job"]);
+    assert_eq!(hash, store::hash_file(&output).unwrap());
+    assert_eq!(c.execute_record(c.method_task("iso")), 0);
+    success(c.finish_submitted_superconductivity().unwrap());
+    assert_eq!(
+        logs::read(&c.root.join("run"), Step::Superconductivity)
+            .unwrap()
+            .get("Stage", "Scientific status"),
+        Some("completed")
+    );
+}
+
 #[test]
 fn completed_stage_skips_then_replots_without_repeating_science() {
     use epwflow::foundation::{readable_state as logs, stages::Step};
@@ -56,8 +403,8 @@ fn completed_stage_skips_then_replots_without_repeating_science() {
     c.accounting(Some(779));
     let output = c.numbered_cli(
         2,
-        &["--stage", "superconductivity", "--resume", "-r"],
-        Some(779),
+        &["--stage", "superconductivity", "--plot"],
+        None,
         "0076-render-failure",
     );
     assert!(String::from_utf8_lossy(&output.stderr).contains("Warning: superconductivity plot:"));
@@ -77,8 +424,8 @@ fn completed_stage_skips_then_replots_without_repeating_science() {
     c.accounting(Some(781));
     let output = c.numbered_cli(
         2,
-        &["--stage", "superconductivity", "--resume", "-r"],
-        Some(781),
+        &["--stage", "superconductivity", "--plot"],
+        None,
         "0076-directory-failure",
     );
     assert!(
@@ -86,7 +433,7 @@ fn completed_stage_skips_then_replots_without_repeating_science() {
         "directory creation failures must be reported: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    success(output);
+    assert!(!output.status.success());
     assert_eq!(calls, c.calls());
 }
 

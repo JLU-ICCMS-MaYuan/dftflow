@@ -21,6 +21,7 @@ thread_local! { static SKIP: Cell<bool> = const { Cell::new(false) }; }
 pub fn set_skip(skip: bool) {
     SKIP.set(skip);
 }
+pub(crate) fn skipped() -> bool { SKIP.get() }
 
 #[derive(Debug, Default)]
 pub struct DataFiles {
@@ -336,24 +337,118 @@ pub fn auto_plot(cfg: &Config) {
     if SKIP.get() {
         return;
     }
-    let formats = match cfg.plot.formats() {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("Warning: superconductivity plot: {e:#}");
-            return;
-        }
-    };
-    // results 应该在 run/ 目录下，而不是和 run/ 平级
-    let run_root = cfg
-        .work_dir
-        .ancestors()
-        .find(|p| p.file_name().is_some_and(|n| n == "run"))
-        .unwrap_or(&cfg.work_dir);
-    match plot_existing(&cfg.work_dir, &run_root.join("results"), &formats) {
-        Ok(r) => println!("superconductivity_plots: {}", r.files.len()),
-        Err(e) => eprintln!("Warning: superconductivity plot: {e:#}"),
+    if let Err(error) = auto_plot_once(cfg) {
+        eprintln!("Warning: superconductivity plot: {error:#}");
     }
 }
+
+/// 首次自动绘图按当前科学批次登记；已尝试的成功／失败均不自动重试。
+fn auto_plot_once(cfg: &Config) -> Result<()> {
+    use crate::foundation::{readable_state as log, stages::Step};
+    let _guard = log::DirectoryGuard::acquire(&cfg.work_dir)?;
+    let doc = log::read(&cfg.work_dir, Step::Superconductivity)?;
+    let batch = doc.get("Stage", "Batch").unwrap_or("existing").to_owned();
+    if doc.get("Automatic plotting", "Batch") == Some(batch.as_str()) {
+        match doc.get("Automatic plotting", "Status") {
+            Some("running" | "completed" | "completed with warnings") => return Ok(()),
+            Some("failed") => {
+                eprintln!(
+                    "Warning: superconductivity plot: {}; automatic retry disabled; use --plot",
+                    doc.get("Automatic plotting", "Reason")
+                        .unwrap_or("previous attempt failed")
+                );
+                return Ok(());
+            }
+            _ => (),
+        }
+    }
+    log::update(&cfg.work_dir, Step::Superconductivity, |d| {
+        d.remove("Automatic plotting");
+        d.set("Automatic plotting", "Batch", &batch);
+        d.set("Automatic plotting", "Status", "running");
+        Ok(())
+    })?;
+    let result = (|| -> Result<(PlotReport, bool)> {
+        let formats = cfg.plot.formats()?;
+        let results = crate::foundation::stage_results::root(cfg);
+        if cfg.superconductivity.task != crate::foundation::config::SuperconductivityTask::Gap {
+            return plot_existing(&cfg.work_dir, &results, &formats).map(|report| {
+                let failed = report.files.is_empty() && !report.warnings.is_empty();
+                (report, failed)
+            });
+        }
+        let mut report = PlotReport::default();
+        let mut failed = false;
+        for mode in [
+            crate::foundation::config::Mode::Iso,
+            crate::foundation::config::Mode::Aniso,
+        ] {
+            if cfg.superconductivity.mode != crate::foundation::config::Mode::Both
+                && cfg.superconductivity.mode != mode
+            {
+                continue;
+            }
+            let dir = Step::Superconductivity
+                .directory(cfg)
+                .join(super::batch::interpolation_params_directory(cfg))
+                .join(super::batch::directory_name(cfg, mode));
+            match PlotTask::mirror_to_results(&dir, &results).and_then(|mut task| {
+                task.formats = formats.clone();
+                task.execute()
+            }) {
+                Ok(r) => {
+                    report.files.extend(r.files);
+                    report.warnings.extend(r.warnings);
+                }
+                Err(error) => {
+                    failed = true;
+                    let message = format!("{}: {error:#}", dir.display());
+                    eprintln!("Warning: superconductivity plot: {message}");
+                    report.warnings.push(message);
+                }
+            }
+        }
+        ensure!(
+            !report.files.is_empty() || !report.warnings.is_empty(),
+            "required: no usable superconductivity plot data"
+        );
+        Ok((report, failed))
+    })();
+    log::update(&cfg.work_dir, Step::Superconductivity, |d| {
+        match &result {
+            Ok((report, failed)) => {
+                d.set(
+                    "Automatic plotting",
+                    "Status",
+                    if *failed {
+                        "failed"
+                    } else if report.warnings.is_empty() {
+                        "completed"
+                    } else {
+                        "completed with warnings"
+                    },
+                );
+                d.set("Automatic plotting", "Files", report.files.len());
+                if !report.warnings.is_empty() {
+                    d.set("Automatic plotting", "Reason", report.warnings.join("; "));
+                }
+            }
+            Err(error) => {
+                d.set("Automatic plotting", "Status", "failed");
+                d.set("Automatic plotting", "Reason", format!("{error:#}"));
+            }
+        }
+        Ok(())
+    })?;
+    let (report, _) = result?;
+    println!(
+        "superconductivity_plots: {}\nplot_warnings: {}",
+        report.files.len(),
+        report.warnings.len()
+    );
+    Ok(())
+}
+
 /// --plot-only 只读取根级路径及绘图格式，避免引发配置备份、程序检查或任务提交。
 pub fn plot_config(path: &Path) -> Result<PlotReport> {
     let text = fs::read_to_string(path)?;
@@ -370,10 +465,7 @@ pub fn plot_config(path: &Path) -> Result<PlotReport> {
         .transpose()?
         .unwrap_or_default();
     let formats = section.validate_formats()?;
-    // results 应该在 run/ 目录下，而不是和 run/ 平级
-    let run_root = work
-        .ancestors()
-        .find(|p| p.file_name().is_some_and(|n| n == "run"))
-        .unwrap_or(&work);
-    plot_existing(&work, &run_root.join("results"), &formats)
+    ensure!(work.is_dir(), "required: existing plot workspace missing: {}", work.display());
+    let _guard = crate::foundation::readable_state::DirectoryGuard::acquire(&work)?;
+    plot_existing(&work, &work.join("results"), &formats)
 }

@@ -19,3 +19,5 @@ pub mod source;
 pub mod verify;
 
 pub mod linear;
+
+pub mod finalize;

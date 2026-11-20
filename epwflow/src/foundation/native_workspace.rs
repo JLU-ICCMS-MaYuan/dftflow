@@ -60,6 +60,12 @@ fn advance_mode(
         super::phonon_import::require_electronic(&cfg)?;
     }
     super::run_state::ready(&cfg.work_dir)?;
+    if submit && target == Step::Superconductivity
+        && cfg.superconductivity.task == super::config::SuperconductivityTask::Gap
+        && crate::superconductivity::finalize::pending(&cfg)? {
+        println!("progress: automatic superconductivity collection and plotting scheduled");
+        return Ok(());
+    }
     workspace::check_active(&cfg, own)?;
     if own.is_none() {
         native_jobs::reconcile(&cfg, resume)?;
@@ -298,7 +304,11 @@ fn pending(cfg: &Config, target: Step) -> Result<()> {
         d.set(
             "Next step",
             "Action",
-            format!("After the job finishes, run: {}", log::next_command(cfg, target, false)?),
+            if target == Step::Superconductivity && matches!(d.get("Finalize", "Status"), Some("submitting" | "submitted" | "running")) {
+                "Automatic result collection and plotting scheduled; no manual advance required".to_owned()
+            } else {
+                format!("After the job finishes, run: {}", log::next_command(cfg, target, false)?)
+            },
         );
         Ok(())
     })?;

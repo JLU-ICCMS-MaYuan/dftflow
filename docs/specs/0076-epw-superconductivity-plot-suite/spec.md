@@ -3,9 +3,9 @@
 > **当前协作入口（2026-11-20）**：[Gitee Issue IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
 
 **关联 Issue**: [#76](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/76)  
-**状态**: 专项回归通过；全量保留 109 项基线失败，真实完整五图待数据补齐  
+**状态**: 2026-11-20 自动收尾及公开重绘已实现并完成专项验证；历史科学与性能限制见验收记录
 **创建时间**: 2026-11-18  
-**最后更新**: 2026-11-18
+**最后更新**: 2026-11-20
 
 ## 1. 目标
 
@@ -832,9 +832,9 @@ head -5 run/8.epw-superconductivity/.../MgB2.pade_aniso_020.00
 - SC-012：上述三类图均为 600×600 单面板；SVG 中只有一个 panel，且无 No second parameter set／Data unavailable 额外占位面板；三格式与公开 CLI 回归通过。
 - SC-013：实际 qdos 图路径和 plot.log 中的原生来源相符；现有 44 份科学输入／输出哈希不变，重绘不调用科学程序。
 
-## 2026-11-20 增补草稿：第 8 步自动收尾与公开重绘
+## 2026-11-20 增补：第 8 步自动收尾与公开重绘
 
-本次关联 [Gitee IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)，保留原 Issue、历史编号及既有图种。以下触发条件、重绘入口、结果路径和新增验收补充并修订历史 FR-001／FR-002／FR-009；草稿待确认，尚未实施。
+本次关联 [Gitee IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)，保留原 Issue、历史编号及既有图种。以下触发条件、重绘入口、结果路径和新增验收补充并修订历史 FR-001／FR-002／FR-009；用户已确认并授权实施，新增代码与专项验证已完成，证据见验收记录。
 
 ### 原始需求记录
 
@@ -881,4 +881,10 @@ head -5 run/8.epw-superconductivity/.../MgB2.pade_aniso_020.00
 - 增补本目录 Spec、计划、契约、任务、快速验证、需求检查和验收边界；原 Gitee Issue 保留历史正文、唯一 `type-feature` 标签及现有关系，不新建重复 Issue。
 - 实现后同步 `docs/overview/epwflow/README.md`、`native-superconductivity.md`、`native-stage-config.md` 和 `epwflow/README.md`；核对根 `README.md` 中自动绘图的使用说明，受影响时同步修订。
 - 本地文档与远程发布分别核验，未授权推送，不将远程 Spec 链接标为已验证，不直接关闭 Issue。
-- 本版完整 Issue 增补及 Spec／执行方案待用户明确确认；独立只读审查与后续验证分别记录，不借用旧 T017／T041 勾选证明当前提交模式已完成。
+- 本版完整 Issue 增补及 Spec／执行方案已获用户“确认，开始”；独立方案／代码审查、公开进程回归和固定命令真实重绘均有本次证据，不借用旧 T017／T041 勾选证明当前提交模式已完成。
+
+### 本版确认记录
+
+> 确认，开始
+
+用户已明确确认此前完整展示的 Issue 增补、Spec／执行方案并授权实现；本版 FR-014～019／SC-014～018 据此进入实施，历史原文与范围保持。原 Gitee Issue 已追加确认版需求并重新打开，唯一 type-feature 保留；远程 Spec 变更发布未授权，不标为已验证。
