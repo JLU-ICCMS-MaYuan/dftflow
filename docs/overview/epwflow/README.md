@@ -26,6 +26,7 @@
 - [架构总览](architecture.md) ⭐ 必读
 - [完整流程图](workflow.md)
 - [开算前检查](preflight-and-reuse.md)
+- [EPW 参数、运行经验与问题处理记录](epw_experience.md)：按 EPW、QE、Wannier90、DFTFlow 和调度层区分已核实设置与历史问题。
 - [5 分钟快速开始：MgB₂ Ubuntu 示例](../../../examples/MgB2/ubuntu/readme.md)
 
 ### 核心概念
