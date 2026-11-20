@@ -902,3 +902,17 @@ head -5 run/8.epw-superconductivity/.../MgB2.pade_aniso_020.00
 - 已在旧实现公开进程回归复现相同错误：selected method has no confirmed submission; finalization not submitted。此前有数据库状态替身的专项测试没有覆盖这个组合。
 - FR-014／015 的“已确认提交与活动任务”包含合法排队状态；修正在状态读取源头识别已知非终态，不能把未知状态猜作排队。终态仍从原记账／完成日志读取；科学启动仍要求真实 RUNNING 且节点已分配。
 - 本次不改变用户删除目录的操作要求，不新增 CLI／配置字段，不重算已完成 EPW；修复与本机恢复证据追加到验收记录。
+
+
+## 2026-11-20 再次复现：排队节点范围与确认回执
+
+### 原始需求记录
+
+> 为什么我刚刚 又 执行了删除了$ rm -fr run/8.epw-superconductivity/ run/results/8.epw-superconductivity/ run/epw-state/8.epw-superconductivity.log 之后，执行：$ epw_superconductivity -c "input.toml" --stage superconductivity -s，算完第 8 步之后 ， 还是没有继续绘图？？？问题是什么啊？
+
+### 原需求的故障边界
+
+- 167／168 完成但没有收尾；固定入口与已构建源码一致。真实 held 探针 169 返回 `PENDING NumNodes=1-1`，此前替身仅使用 `NumNodes=0`，上一轮验证不能证明新工作区自动出图。
+- FR-014 的依赖依据应为本批次已经确认并落盘的提交回执。对刚提交方法，不应再用瞬时运行查询推翻成功回执；未知回执及未提交方法仍拒绝，失败和完成结果仍严格核验。
+- FR-015 的排队状态识别覆盖合法节点请求范围；该范围不能当作真实已分配节点，科学启动仍要求 RUNNING 和实际正节点数。
+- SC-014／018 的本机故障验证增加真实空第 8 步目录的一次公开 `-s`：同时产生方法和收尾作业，自动归集及出图。手动补登记、第二次推进和显式重绘均不能替代这项验收。

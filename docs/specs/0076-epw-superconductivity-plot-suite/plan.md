@@ -353,3 +353,10 @@ Claude Code 已完成两轮只读审查；补充核对后认为方案可行、�
 Claude Code 对 9 个实际修改文件独立深审返回 PASS，无 Must Fix；主会话复核其关键路径，并以实际测试日志核对通过数量，不采用审查报告中未执行的示例命令作为验证。
 
 主工作区组合回归首次被其他任务新增的粗模型 prtgkk=false 显式输入拦截，失败均发生于第 6 步前置准备。仅在隔离夹具中显式填写相同的 false 值，不修改第 9 步生产逻辑，不降低输入一致性校验；随后主工作区 16 项组合回归全部通过，固定模块命令构建覆盖成功。
+
+
+### 再次复现后的最小修正
+
+`finalize::submit` 直接复用当前方法任务的已确认回执，submitted／running 的正整数 job ID 加入 afterany；awaiting_validation／validated／failed 沿用已结束结果处理。prepared／submission_pending／unknown 仍拒绝。不新增持久化协议或调度器，不在正常新提交链路额外查询控制器。
+
+`slurm::parse_controller_active` 接受合法非 RUNNING 的 `NumNodes=min-max` 请求范围，返回已分配节点数 0；拒绝反向／损坏范围及 RUNNING 范围。严格启动守卫保持。实现范围限于这两个模块与 0076 回归；复现旧实现两项失败后，同组 18 项回归及 3 项 Slurm 单元通过，独立只读审查 PASS。真实空目录验收结果见 acceptance.md。

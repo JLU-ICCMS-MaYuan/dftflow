@@ -2,6 +2,20 @@
 use super::*;
 
 #[test]
+fn confirmed_method_receipts_schedule_finalizer_without_controller_requery() {
+    let c = Case::gap_batch(config::Mode::Both, vec![20.], None);
+    c.script("sacct", &format!("#!/bin/sh\nprintf 'sacct\\n' >> {}\nprintf 'Slurm accounting storage is disabled\\n' >&2\nexit 1\n",
+        shell_quote(c.root.join("controller-queries").to_str().unwrap())));
+    c.script("scontrol", &format!("#!/bin/sh\nprintf 'scontrol\\n' >> {}\nprintf 'temporarily unavailable\\n' >&2\nexit 1\n",
+        shell_quote(c.root.join("controller-queries").to_str().unwrap())));
+    success(c.direct_advance(2, &["--stage", "superconductivity", "-s"], "0076-receipt-only-submit"));
+    let (script, _) = c.submitted_finalizer().expect("confirmed sbatch receipts are enough to schedule afterany");
+    let body = fs::read_to_string(script).unwrap();
+    assert!(body.contains(&format!("--dependency=afterany:{}:{}",c.method_task("iso")["job"],c.method_task("aniso")["job"])));
+    assert!(!c.root.join("controller-queries").exists(), "new submissions must use receipts, not query execution state");
+}
+
+#[test]
 fn queued_methods_without_accounting_database_still_schedule_finalizer() {
     use epwflow::foundation::{readable_state as logs, stages::Step};
     let c = Case::gap_batch(config::Mode::Both, vec![20.], None);
@@ -33,7 +47,7 @@ else:
     job=sys.argv[4]
     path=root/('job-'+job+'.state')
     state=path.read_text().strip() if path.exists() else ('RUNNING' if job=='202' else 'PENDING')
-    print('JobId='+job+' JobState='+state+' NumNodes='+('0' if state=='PENDING' else '1'))
+    print('JobId='+job+' JobState='+state+' NumNodes='+('1-1' if state=='PENDING' else '1'))
 "#, root=serde_json::to_string(c.root.to_str().unwrap()).unwrap()));
     success(c.direct_advance(2, &["--stage", "superconductivity", "-s"], "0076-no-accounting-pending"));
     let (_, final_job) = c.submitted_finalizer().expect("a known queued method must not block finalizer submission");

@@ -542,3 +542,10 @@ assert_not_exists results/8.epw-superconductivity/*/*.svg
 ### 无 accounting 数据库的活动状态
 
 FR-014／015 的活动任务包含控制器明确返回的 PENDING、RUNNING 等已知非终态；无数据库时不能只识别 RUNNING。终态继续从记账或 jobcomp/filetxt 完成日志确认，未知状态不猜测；科学启动仍只允许真实 RUNNING 且节点已分配。此修订不增加用户配置或 CLI 参数。
+
+
+### 提交回执与节点请求范围
+
+新方法成功提交后，收尾直接消费本批次落盘的确认回执并建立 afterany 依赖，不能再以执行状态查询失败否定已有作业号。submitted／running 要求正整数作业号；未提交、未知回执和不匹配批次仍拒绝。已结束结果仍通过原生科学核验，回执本身不代表成功。
+
+控制器非 RUNNING 的合法 `NumNodes=min-max` 仅代表节点请求范围，活动查询返回 nodes=0；真正科学启动仍要求 RUNNING 且实际分配节点数大于零。未知状态、错误身份、重复字段及损坏范围继续拒绝。

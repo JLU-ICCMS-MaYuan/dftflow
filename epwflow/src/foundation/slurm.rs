@@ -202,13 +202,20 @@ fn parse_controller_active(job_id: u64, text: &str) -> Result<Accounting> {
         "scheduler_unknown: controller returned an unknown or terminal state {state}");
     let nodes = fields
         .get("NumNodes")
-        .context("scheduler_unknown: controller missing nodes")?
-        .parse()
-        .context("scheduler_unknown: Control Node Non-integer")?;
+        .context("scheduler_unknown: controller missing nodes")?;
+    let allocated_nodes = if let Some((minimum, maximum)) = nodes.split_once('-') {
+        let minimum: u64 = minimum.parse().context("scheduler_unknown: invalid requested node range")?;
+        let maximum: u64 = maximum.parse().context("scheduler_unknown: invalid requested node range")?;
+        ensure!(state != "RUNNING" && minimum <= maximum,
+            "scheduler_unknown: requested node range is not an actual RUNNING allocation");
+        0
+    } else {
+        nodes.parse().context("scheduler_unknown: Control Node Non-integer")?
+    };
     Ok(Accounting {
         state: state.into(),
         terminal: false,
-        nodes,
+        nodes: allocated_nodes,
         node_seconds: 0,
     })
 }
@@ -407,9 +414,19 @@ mod tests {
             "JobId=12 JobState=PENDING NumNodes=bad",
             "JobId=12 JobState=PENDING NumNodes=0 JobState=RUNNING",
             "JobId=12 JobState=PENDING NumNodes=0\nJobId=12 JobState=PENDING NumNodes=0",
+            "JobId=12 JobState=PENDING NumNodes=2-1",
+            "JobId=12 JobState=PENDING NumNodes=1-2-3",
+            "JobId=12 JobState=RUNNING NumNodes=1-1",
         ] {
             assert!(parse_controller_active(12, row).is_err(), "{row}");
         }
+        // Slurm 25.11 对排队作业打印请求范围，而非已分配节点数。
+        let row = "JobId=12 JobState=PENDING Reason=Resources NumNodes=1-1";
+        let queued = parse_controller_active(12, row).unwrap();
+        assert_eq!(queued.state, "PENDING");
+        assert_eq!(queued.nodes, 0);
+        assert!(!queued.terminal);
+        assert!(parse_controller(12, row).is_err());
     }
 
     #[test]

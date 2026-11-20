@@ -57,12 +57,13 @@ pub(crate) fn submit(cfg: &Config, generation: &str) -> Result<()> {
                 .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())),
             "input_conflict: method belongs to a different superconductivity batch"
         );
-        let state = native_jobs::task_status(&task)?;
-        ensure!(!matches!(state["state"].as_str(), Some("unknown" | "submission_pending" | "prepared")),
+        // 依赖依据已经落盘的提交回执，不再用运行状态查询推翻成功的 sbatch 回执。
+        ensure!(matches!(task.state.as_str(), "submitted" | "running" | "awaiting_validation" | "validated" | "failed"),
             "scheduler_unknown: selected method has no confirmed submission; finalization not submitted");
-        if state["state"] == "running" {
+        if matches!(task.state.as_str(), "submitted" | "running") {
             dependencies.push(
                 task.job
+                    .filter(|job| *job > 0)
                     .context("scheduler_unknown: selected method job ID missing")?,
             );
         }

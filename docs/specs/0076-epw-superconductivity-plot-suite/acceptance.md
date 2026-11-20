@@ -247,3 +247,38 @@ bin/epwflow/epw_superconductivity -c "examples/MgB2/ubuntu/input.toml" --stage s
 - 证据位于 docs/local/0076-superconductivity-plot/pending-accounting/，包括失败／通过日志、代码与恢复脚本审查、恢复回执、slurm-recovery.log、前后阶段日志及 recovery-verification.json。原 Issue 保持开放，远程 Spec 变更未推送／未验证。
 
 第 9 步与恢复作业 166 均结束后，再次确认没有活动的 EPW 入口，统一 release 构建并发布四个固定 EPW 命令；未替换运行中的程序。
+
+
+## 2026-11-20 再次复现后的真实空目录验收
+
+### 根因及上一轮证据缺口
+
+167／168 均完成，但仍没有收尾。固定入口与构建缓存对应，排除部署旧程序。真实只读排队探针 169（hold 后取消，未执行科学程序）捕获 `PENDING NumNodes=1-1`；上一轮替身使用 `NumNodes=0`，不能覆盖该真实协议。旧整数解析失败后 task_status 返回 unknown，finalize.submit 再次查询运行状态并拒绝已确认回执。此前 166 是恢复补登记成功，不能证明空目录首次提交自动出图。
+
+修复直接依据当前批次已落盘的确认回执建立 afterany；submitted／running 要求正整数作业号，未提交／未知回执仍拒绝。共享活动查询识别合法非 RUNNING 节点请求范围，返回实际分配节点数 0；启动守卫仍要求 RUNNING 和实际正节点数。
+
+### 失败回归、审查及部署
+
+- 同一旧实现上新增两项公开回归均失败，错误与用户现场相同；修复后 0076 与多温度提交／恢复组合 18 项通过，Slurm 启动守卫 3 项通过。
+- Claude Code 独立只读代码审查 PASS。报告中的示例命令不是执行证据，通过数量以真实测试日志为准。
+- release 构建成功，覆盖四个固定 EPW 命令。发布前没有活动科学作业，未建立版本化用户入口。
+
+### 一次真实提交的完整证据
+
+独立目录 `docs/local/0076-superconductivity-plot/fresh-chain-verification-complete/run/`，第 8 步目录／日志最初不存在；复制现有第 7 步及其链接指向的原生文件，未跑上游。原配置仅改变 work_dir，12 MPI、EPW -nk 12、用户 Slurm header 和 OMP／MKL=1 均保留。
+
+| 作业 | 实际运行 | 结果 |
+| --- | --- | --- |
+| 170 iso | 16:21:19～16:21:28 | COMPLETED，退出 0:0，3 个温度有效 |
+| 171 aniso | 16:21:28～16:22:11 | COMPLETED，退出 0:0，10 个温度有效 |
+| 172 自动收尾 | 16:22:11～16:22:34 | COMPLETED，退出 0:0，自动核验与绘图 |
+
+仅执行一次公开 `--stage superconductivity -s`；该次提交同时获得三个作业回执，收尾脚本包含 afterany:170:171。没有第二次推进、手工补登记、显式 --plot 或手动启动脚本。最终 Scientific status=completed、13 个温度均有效，方法分析图共 24 文件（8 SVG／8 PNG／8 PDF）、0 警告；另有既有交付图 15 文件。全部 SVG XML／PNG 解码／PDF 文件头通过检查，并实际查看八张方法 PNG 联系图。
+
+首次隔离准备位于另一个目录 fresh-chain-verification；其复制遗漏第 7 步粗模型链接目标，提交前即失败、没有获得作业号。保留该记录，补齐来源后在新的空目录执行上述唯一有效提交。该准备错误未通过修改产品校验绕过。
+
+### 原工作区恢复及边界
+
+核对 input.toml 与 167／168 冻结的 0011-config.toml 内容一致后，通过正常公开 -s 归集现有结果；返回 stage_complete=true／workflow_complete=true，绘图24文件、0警告。原方法仍为167／168，没有新科学提交、没有手工登记收尾，也未删除原结果。该恢复独立于170／171／172真实首次提交验收，不拿恢复替代自动链路验证。
+
+未核验电荷密度或原始波函数；没有调整科学参数，不据此宣称 Tc／网格收敛。证据位于本机忽略目录 fresh-chain-verification-complete，包括 preconditions.txt、submit.log、控制器快照、job-completions.txt、verification.json、regression-red.log／regression-green.log、slurm-green.log、review.md、build.log、contact.png 和 original-recovery.log。原 Issue 保持开放，远程 Spec 变更未推送／未验证。
