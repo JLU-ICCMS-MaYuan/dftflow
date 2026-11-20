@@ -361,6 +361,8 @@ eps_acoustic = 1.0
 mp_mesh_k = true
 nkf = [12, 12, 12]
 nqf = [6, 6, 6]
+nk = [6, 6, 6]
+nq = [3, 3, 3]
 
 [stages."8.epw-superconductivity".aniso]
 # fsthick/degaussw/wscut/gap_edge：eV；degaussq：meV；eps_acoustic：cm^-1；temps：K。
@@ -402,3 +404,5 @@ eps_acoustic = 1.0
 mp_mesh_k = true
 nkf = [12, 12, 12]
 nqf = [6, 6, 6]
+nk = [6, 6, 6]
+nq = [3, 3, 3]
