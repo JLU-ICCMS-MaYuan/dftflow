@@ -8,7 +8,7 @@
 
 ## 编号与历史记录
 
-已有目录保留至少四位数字的历史编号；Gitee 实际 Issue 使用平台分配的字母数字标识，通过对应 Spec 的 Issue URL 关联，不批量重命名历史目录。新增需求先创建 Gitee Issue，Spec 目录使用其实际标识。历史本地编号 0051 的实空间衰减图已对应 [0054](0054-epw-real-space-decay/spec.md)，历史本地编号 0052 的测试说明调整已对应 [0071](0071-epw-readme-no-tables/spec.md)，不得与现有历史编号 #51、#52 混用。
+Issue 标题统一使用“四位数字编号 空格 功能标题”，与对应本地 Spec 目录的数字前缀一致，开放和关闭的 Issue 均须带编号。已有目录保留至少四位数字的历史编号；Gitee 实际 Issue 使用平台分配的字母数字标识，通过对应 Spec 的 Issue URL 关联，不批量重命名历史目录。新增需求按现有最大数字编号递增，先创建带编号标题的 Gitee Issue，Spec 目录沿用该数字编号。历史本地编号 0051 的实空间衰减图已对应 [0054](0054-epw-real-space-decay/spec.md)，历史本地编号 0052 的测试说明调整已对应 [0071](0071-epw-readme-no-tables/spec.md)，不得与现有历史编号 #51、#52 混用。
 
 历史编号 0075 有两项独立需求：[声子 q 点并行提交](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRUX) 对应 `0075-phonon-parallel-qpoints/`；[K_POINTS 数组格式](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVL) 对应 `0075-kpoints-unified-array-format/`。两项分别维护，不按重号合并。
 

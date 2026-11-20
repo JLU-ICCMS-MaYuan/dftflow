@@ -148,6 +148,9 @@ GitHub 的 `rust-version` 和 `python-version` 保留对应版本，不作为后
   `type:*` 分类；每个 Issue 仍只能有一个类型标签。
 - Gitee 平台的 Issue 编号为字母数字标识；保留已有 Spec 数字目录及历史编号，
   通过正文中的实际 Gitee Issue URL 关联，不按 Gitee 标识批量重命名历史目录。
+- Issue 标题统一使用“四位数字编号 空格 功能标题”，与对应本地 Spec 目录的数字前缀一致，
+  开放和关闭的 Issue 均须带编号。新增需求按现有最大数字编号递增，Spec 目录沿用该编号；
+  Gitee 字母数字标识用于 URL 关联。已有历史重号保留，通过功能标题和实际 Issue URL 区分。
 - 已采纳的 Feature 必须使用项目 Skill `big-project-spec-runner`，并在
   `docs/specs/<issue-number>-<feature-slug>/` 保存 Spec、Plan、Tasks 及相关设计产物；
   Issue 负责协作状态，`tasks.md` 只负责技术拆解。
