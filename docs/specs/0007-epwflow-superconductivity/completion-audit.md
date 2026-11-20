@@ -1,5 +1,7 @@
 # epwflow 完成度核查与 Tc 收尾路线
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRRF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRRF)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 核查日期：2026-10-19。本文是当前工作树的证据分析和收尾建议，不替代 Issue 协作状态，不代表新增需求或真实验收通过。
 
 ## 本轮原始需求

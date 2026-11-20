@@ -1,6 +1,6 @@
 # 删除 EPW 的资源限制与预算账本
 
-> **协作入口（2026-11-17）**：[GitHub Issue #58](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/58)。Issue 已在 GitHub 登记，协作状态以 GitHub 为准；本文件保留设计与历史验收，旧的“本地草案／线上自管／未发布”说明是迁移前语境。Spec 远程链接待发布及验证。
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRTA](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRTA)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
 
 > 2026-11-17 用户追加授权：彻底移除预算账本功能。本文件此前保留账本、项目身份和并发登记的条款均已被下述新要求替代；历史验收仅说明当时行为。线上 Gitee 仍由用户管理。
 

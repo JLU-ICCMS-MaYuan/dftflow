@@ -143,6 +143,9 @@ GitHub 的 `rust-version` 和 `python-version` 保留对应版本，不作为后
 - 创建、分类、拆分、更新或关闭 Issue 时，必须使用项目 Skill
   `big-project-issue-manager`，应用其中规定的 `type:*` 标签、父子关系、Spec 关联和
   `Documentation Impact` 关闭门槛。
+- Gitee API 不接受类型标签中的 ASCII 冒号，使用 `type-epic`、`type-feature`、
+  `type-bug`、`type-idea`、`type-documentation`、`type-maintenance` 对应 Skill 的
+  `type:*` 分类；每个 Issue 仍只能有一个类型标签。
 - Gitee 平台的 Issue 编号为字母数字标识；保留已有 Spec 数字目录及历史编号，
   通过正文中的实际 Gitee Issue URL 关联，不按 Gitee 标识批量重命名历史目录。
 - 已采纳的 Feature 必须使用项目 Skill `big-project-spec-runner`，并在

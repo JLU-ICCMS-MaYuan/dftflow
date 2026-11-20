@@ -1,5 +1,7 @@
 # Spec #75：K_POINTS 统一数组格式
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRVL](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVL)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 ## 用户需求原文
 
 > 我希望把 k_shift = [1, 1, 1] 写到 K_POINTS 里面，如果 K_POINTS 长度 6 个，那么后三个就是 shift，不要增加 k_shift 新变量。

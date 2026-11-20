@@ -1,5 +1,7 @@
 # 总体规划：Rust epwflow 全自动超导工作流
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRRF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRRF)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 > 2026-11-17 最新约定：预算账本、固定项目身份及全局两个作业限制已按用户明确要求彻底撤销；下文早期预算设计仅供历史追溯，不是当前计算约束。当前需求和实现见 [0058](../specs/0058-epw-remove-resource-limits/spec.md)。
 
 **状态**：已确认；详细 Feature Spec 与实现尚未完成。

@@ -1,5 +1,7 @@
 # 功能规格：第 9 步路径电声矩阵元对比与费米面嵌套分析
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRVF](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVF)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 **Issue**：[GitHub #78](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/78)，唯一类型 `type:feature`，父级 #7。
 
 **创建日期**：2026-11-20。

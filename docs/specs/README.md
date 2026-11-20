@@ -10,4 +10,6 @@
 
 已有目录保留至少四位数字的历史编号；Gitee 实际 Issue 使用平台分配的字母数字标识，通过对应 Spec 的 Issue URL 关联，不批量重命名历史目录。新增需求先创建 Gitee Issue，Spec 目录使用其实际标识。历史本地编号 0051 的实空间衰减图已对应 [0054](0054-epw-real-space-decay/spec.md)，历史本地编号 0052 的测试说明调整已对应 [0071](0071-epw-readme-no-tables/spec.md)，不得与现有历史编号 #51、#52 混用。
 
+历史编号 0075 有两项独立需求：[声子 q 点并行提交](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRUX) 对应 `0075-phonon-parallel-qpoints/`；[K_POINTS 数组格式](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRVL) 对应 `0075-kpoints-unified-array-format/`。两项分别维护，不按重号合并。
+
 文档随当前代码发布到 Gitee 的 `master` 分支，后续修改统一在本地 `master` 进行并跟踪 Gitee 的 `origin/master`；推送仍需用户明确授权。GitHub 的原 `rust-master` 改名为 `rust-version`，原 Python 版本保留在 `python-version`。2026-10-22 的首次迁移和状态回写说明作为历史记录保留在根目录 `AGENTS.md`；当时的数量、状态和旧目录不作为当前协作状态依据。

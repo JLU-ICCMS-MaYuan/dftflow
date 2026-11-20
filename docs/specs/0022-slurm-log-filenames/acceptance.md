@@ -1,5 +1,7 @@
 # 0022：简短 Slurm 日志文件名的设计与验收
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRS4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRS4)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 ## 需求与边界
 
 需求及用户实施授权见 [GitHub Issue #22](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/22)。自动生成的日志指令只写文件名，日志留在相应脚本目录；保留各入口的命名、作业号占位符、资源、科学参数、依赖、预算和恢复保护。用户自定义 Slurm header 不改写。

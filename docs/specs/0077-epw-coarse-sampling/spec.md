@@ -1,5 +1,7 @@
 # Feature 规格：第 6 步粗模型复用、双分支并行插值与独立声子数据交付
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRV9](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV9)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 **Issue**：[GitHub #77](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/77)；唯一类型 `type:feature`，父级 #7。
 
 **唯一类型**：`type:feature`。

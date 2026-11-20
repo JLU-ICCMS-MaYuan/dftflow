@@ -1,5 +1,7 @@
 # 0076：EPW 超导计算自动绘图套件
 
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRV4](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRV4)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
+
 **关联 Issue**: [#76](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/76)  
 **状态**: 专项回归通过；全量保留 109 项基线失败，真实完整五图待数据补齐  
 **创建时间**: 2026-11-18  

@@ -1,6 +1,6 @@
 # Feature 规格：epwflow 的图表、真实对照与安装交付
 
-> **协作入口（2026-11-17）**：[GitHub Issue #14](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/14)。Issue 已在 GitHub 登记，协作状态以 GitHub 为准；本文件保留设计与历史验收，旧的“本地草案／线上自管／未发布”说明是迁移前语境。Spec 远程链接待发布及验证。
+> **当前协作入口（2026-11-20）**：[Gitee Issue IKWRRW](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKWRRW)。协作状态以 Gitee 为准；下文的 GitHub 入口及旧的本地未发布说明保留历史语境。本目录保留历史编号，Gitee 远程设计文件链接待代码发布后核验。
 
 > 2026-11-17 最新约定：预算账本功能已按用户要求彻底撤销。本文件涉及账本、campaign 身份、预算预留／结算及全局两个作业限制的旧条款均已失效；当前计算只依赖工作流记录、Slurm 作业身份及科学核验。历史消耗与验收记录不改写。详见 [0058 最新需求](../0058-epw-remove-resource-limits/spec.md)。
 
