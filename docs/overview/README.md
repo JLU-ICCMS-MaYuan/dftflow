@@ -30,7 +30,7 @@ EPW 已彻底删除预算账本依赖，提交与续算直接核对工作流记�
 - [EPW 原生阶段参数](epwflow/native-stage-config.md)：科学设置归入八个主阶段及用途子段，保留原生名称与独立数值；历史平层版本兼容，自动绑定由程序内部确认。
 - [外部原始声子单命令接续](epwflow/README.md#外部原始声子接续0010)：复用已有 SCF/NSCF 和 PH save，核验后生成 QE 声子谱、DOS 与正式交付，失败不回退重算。
 - [EPW 资源与作业登记](epwflow/README.md)：程序不再额外限制计算时长和存储空间；保留历史、身份与原有并发检查，集群规则仍由 Slurm 管理。
-- [声子绘图旧入口](qe-phonon-plot.md)、[scflow 旧入口](scflow.md)：保留链接，具体用法由家族页面维护。
+- [声子绘图旧入口](qeflow/qe-phonon-plot.md)、[scflow 旧入口](scflow/legacy-entry.md)：保留链接，具体用法由家族页面维护。
 
 - [epwflow 实际拟合外窗、比较诊断与测试数据目录](epwflow/README.md#实际解纠缠外窗与测试目录)：已支持按实际 Wannier 外窗重绘；宽窗缺态和暂缓投影保留；声子新 50／20 门已复核通过，真实 Tc 尚未验收。
 
@@ -61,6 +61,8 @@ DFTFlow 自有任务脚本生成器及跟踪的构建、安装、自测脚本不
 自动生成的 Slurm 日志指令使用简短文件名，EPW 保留 `%j` 和阶段命名，Wannier90 保留原默认名字；通过 `#SBATCH --chdir` 将日志固定在对应脚本目录，支持从其他目录提交。正文另行保持实际科学工作目录。用户自定义 header 和已冻结的历史脚本不自动修改；源码修复不等于已有二进制已更新。范围与验证见 [0022 验收](../specs/0022-slurm-log-filenames/acceptance.md)。
 
 ## 文档维护与证据
+
+模块功能与操作文档统一存放在 `docs/overview/<模块>/`，由各模块 `README.md` 导航；源码目录的 README 只保留入口。跨模块构建说明保留在本层，公共手动测试说明见[测试手册](../manual-testing.md)。Spec、Plan、验收记录和算例说明分别保留在原有生命周期或算例目录。
 
 本轮依据当前源码和 [0006 验收](../specs/0006-qe-phonon-submit-chain/acceptance.md) 回写，覆盖后续 dyn0 工具拆分及全量重新编译的事实。[0004](../specs/0004-dftflow-rust/spec.md) 提供迁移背景；其他 Feature 由命令页链接。
 

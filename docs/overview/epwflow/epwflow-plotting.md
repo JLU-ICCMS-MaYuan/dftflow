@@ -2,7 +2,7 @@
 
 本文集中说明 epwflow 八阶段工作流中的图片、数据来源、配置和重绘方法，适用于 `schema_version = 2`、`layout = "numbered"` 的编号工作区。功能与限制按 2026-11-20 的源码核对；本次文档核对不代表重新完成科学计算、网格收敛或 Tc 验收。
 
-项目当前功能的总入口仍为 [EPW 功能总览](overview/epwflow/README.md)；完整计算操作见[模块手册](../epwflow/README.md)。本文只整理八阶段绘图用法；包含可选第 9 步的输入、执行流程、文件、续算及两类图说明见[九步骤操作指南](epwflow-nine-steps.md)。
+项目当前功能的总入口仍为 [EPW 功能总览](README.md)；完整计算操作见[模块手册](usage.md)。本文只整理八阶段绘图用法；包含可选第 9 步的输入、执行流程、文件、续算及两类图说明见[九步骤操作指南](epwflow-nine-steps.md)。
 
 ## 目录
 
@@ -215,7 +215,7 @@ epw_superconductivity --results-check --results "run/results" --json
 
 第 1／2 步核验后生成范围图；第 3 步能带／DOS 分支就绪后收尾绘图；第 4 步在声子归集、q2r／matdyn 后绘图；第 5／6 步在阶段科学核验及后处理就绪后生成比较图。第 6 步存在独立模型、色散、DOS 和收尾任务，不把一次阶段请求等同于只有一个 Slurm 作业。
 
-第 8 步自动绘图调用位于 DFTFlow 的科学完成核验边界。当前 `-s` 提交 iso／aniso 原生任务后返回等待，原生作业结束并不保证自动触发 DFTFlow 核验和绘图；仍须再次调用公开阶段命令归集、核验和推进。2026-11-20 的自动收尾缺口及拟修复范围见 [0076 验收记录](specs/0076-epw-superconductivity-plot-suite/acceptance.md#2026-11-20-提交后自动绘图缺口与增补边界)，不能把该待办写成已实现。
+第 8 步自动绘图调用位于 DFTFlow 的科学完成核验边界。当前 `-s` 提交 iso／aniso 原生任务后返回等待，原生作业结束并不保证自动触发 DFTFlow 核验和绘图；仍须再次调用公开阶段命令归集、核验和推进。2026-11-20 的自动收尾缺口及拟修复范围见 [0076 验收记录](../../specs/0076-epw-superconductivity-plot-suite/acceptance.md#2026-11-20-提交后自动绘图缺口与增补边界)，不能把该待办写成已实现。
 
 在某次计算／核验调用中关闭第 8 步自动分析图，可加 `--skip-plot`，只对本次调用生效：
 
@@ -233,10 +233,10 @@ epw_superconductivity -c "input.toml" --stage superconductivity -s --skip-plot
 
 后续维护本指南时以实际实现为依据，Spec 和旧 README 的历史路径、文件名及验收状态用于追溯，不能覆盖当前代码事实。
 
-- [公开参数与阶段重绘路由](../epwflow/src/foundation/program.rs)、[绘图配置](../epwflow/src/foundation/config.rs)：命令、阶段范围和默认值。
-- [阶段结果目录与重绘](../epwflow/src/foundation/stage_results.rs)、[逐带范围](../epwflow/src/foundation/band_ranges.rs)：当前布局、保存数据与检查边界。
-- [电子／声子组合图](../epwflow/src/foundation/combined_plot.rs)、[QE 阶段绘图](../epwflow/src/foundation/workspace_qe_plot.rs)：双能窗、DOS、线型和投影要求。
-- [Wannier 诊断](../epwflow/src/foundation/wannier_diagnostics.rs)、[实空间衰减图](../epwflow/src/delivery/decay.rs)：诊断数据、固定格式与结果含义。
-- [超导绘图入口](../epwflow/src/superconductivity/plot/mod.rs)及同目录的数据解析和五类图实现：方法隔离、原生列含义、缺失数据行为。
+- [公开参数与阶段重绘路由](../../../epwflow/src/foundation/program.rs)、[绘图配置](../../../epwflow/src/foundation/config.rs)：命令、阶段范围和默认值。
+- [阶段结果目录与重绘](../../../epwflow/src/foundation/stage_results.rs)、[逐带范围](../../../epwflow/src/foundation/band_ranges.rs)：当前布局、保存数据与检查边界。
+- [电子／声子组合图](../../../epwflow/src/foundation/combined_plot.rs)、[QE 阶段绘图](../../../epwflow/src/foundation/workspace_qe_plot.rs)：双能窗、DOS、线型和投影要求。
+- [Wannier 诊断](../../../epwflow/src/foundation/wannier_diagnostics.rs)、[实空间衰减图](../../../epwflow/src/delivery/decay.rs)：诊断数据、固定格式与结果含义。
+- [超导绘图入口](../../../epwflow/src/superconductivity/plot/mod.rs)及同目录的数据解析和五类图实现：方法隔离、原生列含义、缺失数据行为。
 
-本次整理遵循单一操作指南的维护方式：集中解释绘图，不复制完整阶段配置、算法实现或历史验收过程；相关当前功能继续从 [Overview](overview/epwflow/README.md) 进入。
+本次整理遵循单一操作指南的维护方式：集中解释绘图，不复制完整阶段配置、算法实现或历史验收过程；相关当前功能继续从 [Overview](README.md) 进入。

@@ -1,5 +1,9 @@
 # QE 计算环境与可执行文件路径参考
 
+[返回 QE 文档目录](README.md)
+
+> 本文保留环境与测试路径的历史约定；其中 Python 回退及旧测试脚本说明不作为当前 Rust 能力声明。当前入口见 [qeflow 总览](README.md)，EPW 独立程序路径见 [EPW 配置说明](../epwflow/native-stage-config.md)。
+
 本文档集中记录运行 `qeflow` 相关计算所需的**环境变量**与 **QE 可执行文件路径**的填写规则，
 在编写 `input.toml` 时以本文件作为契约参考。
 

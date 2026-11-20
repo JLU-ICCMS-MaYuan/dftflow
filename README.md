@@ -4,13 +4,13 @@ DFT 计算工作流自动化（Issue 0004：全量 Rust 重写）。
 
 五个 Rust 家族程序为 `qeflow`、`vaspflow`、`scflow`、`wannier90`、`substitution`；`mattersim_opt` 按约定保留 Python。
 
-开发中的 [epwflow](epwflow/README.md) 提供 `epw_phonon`、`epw_wannier`、`epw_superconductivity` 三个阶段程序和历史清理工具 `epw_clear`，支持检查、脚本生成、提交和恢复；完整真实原生超导链仍在验收。qeflow 的 nosplit 流程现可通过 `[qe_phonon].retain_epw_data=true` 归档 EPW 所需声子数据，见 [保留数据说明](qeflow/README.md#为-epw-保留声子数据)。MgB₂ 运行数据位于 `test_auto/MgB2/local_run/` 的编号目录；源码、受测构建和当前安装分别核对。
+开发中的 [epwflow](docs/overview/epwflow/usage.md) 提供 `epw_phonon`、`epw_wannier`、`epw_superconductivity` 三个阶段程序和历史清理工具 `epw_clear`，支持检查、脚本生成、提交和恢复；完整真实原生超导链仍在验收。qeflow 的 nosplit 流程现可通过 `[qe_phonon].retain_epw_data=true` 归档 EPW 所需声子数据，见 [保留数据说明](docs/overview/qeflow/usage.md#为-epw-保留声子数据)。MgB₂ 运行数据位于 `test_auto/MgB2/local_run/` 的编号目录；源码、受测构建和当前安装分别核对。
 
 EPW 的外部程序在 `[programs]` 中使用 `pw_x`／`pw_args` 等平铺字段，后处理程序也逐个显式配置；空 args 不追加参数，EPW 全阶段只使用单 image。旧程序子表需要迁移，详见[程序路径与参数](docs/overview/epwflow/native-stage-config.md#外部程序路径与命令行参数)。
 
 EPW 可在 `[baseparams]` 一次填写 `fermi_source = "f2"`（或 `"fine_fixed_electrons"`），第 5、6、7 步 workflow 未显式填写时使用公共值；两处都缺失时报错。详见[公共参数说明](docs/overview/epwflow/native-stage-config.md#公共参数与阶段网格简写)。
 
-EPW 的 SCF、NSCF 及 electronic 路径数据完成核验后即时生成 `*-band-ranges.png`，用于检查逐带能量范围、四窗口和冻结态容量；位置及补图方式见 [三阶段诊断说明](epwflow/README.md)。
+EPW 的 SCF、NSCF 及 electronic 路径数据完成核验后即时生成 `*-band-ranges.png`，用于检查逐带能量范围、四窗口和冻结态容量；位置及补图方式见 [三阶段诊断说明](docs/overview/epwflow/usage.md)。
 
 ## 分支约定
 
@@ -221,7 +221,7 @@ Linux 上配置 `DFTFLOW_NATIVE_PREFIX` 时，自动设置私有 ELF interpreter
 新 EPW 配置使用 `layout = "numbered"`、`work_dir = "."` 和根 `input.toml`。
 阶段重算保留编号目录 inode 和当前打开的 Slurm 日志；第 7 步按编号参数组保留不同网格、费米窗口和电子展宽的数据，新增组不覆盖旧组。`epw-state/` 保存八份英文阶段日志、编号原文配置及按需保留的 `imports/`；作业号保存在各计算目录同名 `.jobs`。输入原文变化时，在工作区 `epw-state/` 增加 `NNNN-config.toml` 版本。
 八日志布局执行 `epw_clear` 会报告无需清理；旧布局仍支持预览并清空三类历史。详见 [清理用法](docs/overview/epwflow/epw_clear.md)。
-各 flow 统一采用 `[slurm].header` 多行字符串填写 Slurm 文件头，MPI 启动参数由 launcher／现有程序启动命令指定。EPW 已删除整个 `[resources]`，不再自动补写或通过 sbatch 参数覆盖分区、节点数和任务数。旧输入须迁移，历史冻结快照不手改；示例见 [EPW 配置说明](epwflow/README.md#slurm-文件头)。
+各 flow 统一采用 `[slurm].header` 多行字符串填写 Slurm 文件头，MPI 启动参数由 launcher／现有程序启动命令指定。EPW 已删除整个 `[resources]`，不再自动补写或通过 sbatch 参数覆盖分区、节点数和任务数。旧输入须迁移，历史冻结快照不手改；示例见 [EPW 配置说明](docs/overview/epwflow/usage.md#slurm-文件头)。
 
 SCF／NSCF 的原始电荷密度和波函数不做哈希、大小、非空、存在性或文件集合核对，实际复制和原生读取保留；其他科学证据照常验证，见 [0067](docs/specs/0067-unchecked-density-wavefunctions/spec.md)。
 修改当前配置后执行 `epw_wannier --stage wannier -s`，直接读取必要的既有 NSCF 数据，缺失时停止，不补算上游。第 1～4 步也在当前阶段完成后自动生成各自的 QE 图，第 3 步正常图含元素 PDOS；八个阶段均支持 `--stage <阶段> --plot`，例如 `epw_phonon -c "input.toml" --stage scf --plot`；使用已有数据立即重绘并覆盖当前图片，无需 Slurm 分配，不搭配 `-s`、`-r` 或 `--resume`，数据不足时报错。每次重绘覆盖该步骤全部现有图种；第 3 步包括范围诊断和两张组合图，第 5 步包括已有拟合诊断，第 6 步包括全部五张衰减图。第 7／8 步遍历全部已保存参数组；缺数据明确报告，不静默跳过。八步命令见 [EPW 总览](docs/overview/epwflow/README.md)。独立结果目录仍支持 `--plot --results`。第 5 步在一个 Slurm 分配内自动完成拟合、核验、能带／DOS 后处理和绘图；`--stage coarse -s` 自动完成第 6 步粗模型生成，随后独立提交 Γ 电子点上的路径和均匀 q 网格重读作业，再核验并生成 QE／EPW 对比图。两个分支分别导出 `epw_phband.dat`、`epw_phdos.dat`，恢复只补失败分支。DOS 网格使用 `[workflow."6.epw-coarse"].dos_qmesh`，第 7 步密网格不变。
@@ -233,7 +233,7 @@ SCF／NSCF 的原始电荷密度和波函数不做哈希、大小、非空、存
 第 3 步通过两个独立分支和依赖收尾作业完成后处理，第 4～6 步在阶段分配内自动完成科学核验与绘图；第 7／8 步原生作业结束后再次执行相同公开命令核验和推进；第 5 步不等待声子。详见[阶段结果说明](docs/specs/0050-epw-stage-results/quickstart.md)。
 输入、按目的命名的 `.sh` 和科学输出位于各实际计算目录，空 pool 在生成、提交及脚本启动时阻断。
 旧工作区可只读核验后一次性导入，不为目录改版重跑 QE。
-详见 [模块手册](epwflow/README.md) 和 [MgB₂ 直接操作说明](examples/MgB2/sugon-amd/run/README.md)。
+详见 [模块手册](docs/overview/epwflow/usage.md) 和 [MgB₂ 直接操作说明](examples/MgB2/sugon-amd/run/README.md)。
 更新三个 EPW 阶段程序及清理工具可使用 `bash scripts/build-native.sh build --release --locked -p epwflow --bins`。
 
 ## QE 声子一次提交
@@ -250,7 +250,7 @@ SCF／NSCF 的原始电荷密度和波函数不做哈希、大小、非空、存
 - **VASP**：`vasp_scf` `vasp_scf_converge` `vasp_eband` `vasp_process_eband` `vasp_eledos` `vasp_process_eledos` `vasp_idos_computed` `vasp_fermi` `vasp_cohp_uniform` `vasp_cohp_fatband` `vasp_lobsterin` `vasp_plot_cohp` `vasp_plot_kcohp` `vasp_locpot` `vasp_process_locpot` `vasp_charge` `vasp_charge_diff` `vasp_opt` `vasp_elf`
 - **Wannier**：`wannier_init` `wannier_post` `wannier_window` `wannier_plot`
 - **Substitution**：`substitution` `substitution_structure` `substitution_continue` `substitution_prepare_potcar` `substitution_prepare_qe_pseudo` `substitution_plot_eledos` `substitution_check_phonon_stability`
-- **scflow**：`scflow -c input.toml`（λ/ω_log/Tc、a2F、Eliashberg；详见 [scflow README](scflow/README.md) 与 [功能总览](docs/overview/scflow.md)）
+- **scflow**：`scflow -c input.toml`（λ/ω_log/Tc、a2F、Eliashberg；详见 [scflow README](docs/overview/scflow/usage.md) 与 [功能总览](docs/overview/scflow/legacy-entry.md)）
 - **MatterSim（Python 例外）**：`pip install .` 后使用 `mattersim_opt`
 
 配置契约（`input.toml` 递归覆盖、状态机、容差）见 [0004 契约](docs/specs/0004-dftflow-rust/contracts/config-and-output.md)。
@@ -315,7 +315,7 @@ phonon_mode = "split_index"
 
 声子聚合流程保存 `input-init.toml` 和原结构名加 `-init` 的备份，已提交链路读取工作目录快照。修改外部配置后需用原目录的 `input-init.toml` 续算；旧目录和已生成旧脚本不会因安装新版而自动迁移。
 
-EPW 不再提供预算账本功能：输入删除 `[budget]`，正常提交与续算直接使用工作流状态和 Slurm 作业号，不依赖 `campaign/ledger.json` 或固定项目身份。旧账本不再读写，详见[EPW 使用说明](epwflow/README.md)。
+EPW 不再提供预算账本功能：输入删除 `[budget]`，正常提交与续算直接使用工作流状态和 Slurm 作业号，不依赖 `campaign/ledger.json` 或固定项目身份。旧账本不再读写，详见[EPW 使用说明](docs/overview/epwflow/usage.md)。
 
 ### QE 声子与 scflow 图片格式
 

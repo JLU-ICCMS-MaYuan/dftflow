@@ -180,7 +180,7 @@ results/3.qe-electronic/
 
 共享账本沿用 `docs/local/epwflow-campaign.json`，保留历史消费与最多两个作业的登记约束；时间和存储旧额度不再约束新任务。DFTFlow 不再额外限制计算时长和存储空间，集群自身规则仍由 Slurm 管理。源配置须删除 `resources.wall_seconds`、`resources.storage_bytes`；含旧字段会明确报错。旧冻结快照和已提交脚本不自动改写；本次已明确执行构建发布，平时修改源码后仍需重新构建，见 [0058 验收](../../../../../docs/specs/0058-epw-remove-resource-limits/acceptance.md)。
 
-[图片与数据导航](results/index.json) · [测试脚本与复现](../../../../../test_auto/MgB2/epwflow/README.md) · [EPW 手册](../../../../../epwflow/README.md)
+[图片与数据导航](results/index.json) · [测试脚本与复现](../../../../../test_auto/MgB2/epwflow/README.md) · [EPW 手册](../../../../../docs/overview/epwflow/usage.md)
 
 ## 电子图怎么看
 

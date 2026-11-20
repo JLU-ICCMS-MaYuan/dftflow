@@ -162,4 +162,4 @@ python3 test_auto/MgB2/scflow/validate_scflow_isif4.py --help
 3. 运行产物目录（`MgB2_calc/`、`local_run/` 运行输出、各 flow 运行时生成目录）已被
    `.gitignore` 忽略，可随时删除重算。
 4. 新增测试输入或占位符时，同步更新：`docs/local/paths.toml`、本手册第一节表格、
-   `docs/qe-environment.md` 第四节。
+   [QE 环境说明](overview/qeflow/qe-environment.md#四测试输入文件的占位符机制)第四节。

@@ -122,7 +122,7 @@ epw_superconductivity --results-check --results "results" --json
 - [0050 设计与验收](../../specs/0050-epw-stage-results/acceptance.md)：源码交付、隔离验证与真实科学验收边界。
 - [阶段依赖](../../../epwflow/src/foundation/stages.rs)、[分配内推进](../../../epwflow/src/foundation/native_workspace.rs)、[电子采样](../../../epwflow/src/interpolation/electronic_sampling.rs)。
 - [声子比较](../../../epwflow/src/interpolation/automatic_comparison.rs)、[阶段发布](../../../epwflow/src/foundation/stage_results.rs)、[派生图](../../../epwflow/src/foundation/workspace_science.rs)。
-- [返回 EPW 总览](README.md)；[模块手册](../../../epwflow/README.md)。
+- [返回 EPW 总览](README.md)；[模块手册](usage.md)。
 
 ## 电子图的两种范围
 

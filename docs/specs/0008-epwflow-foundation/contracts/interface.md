@@ -74,7 +74,7 @@ reserve 返回的是请求，不是计算成功；分配耗时以 Slurm allocati
 
 ## 2026-10-19：三个独立入口当前实现
 
-`epw_phonon`、`epw_wannier`、`epw_superconductivity` 各固定一个阶段，默认生成脚本；`-s` 提交、`-r` 在已登记分配内运行。`--resume -w` 使用固定快照恢复。完整选项见[模块手册](../../../../epwflow/README.md)。第二、三阶段需要前一个程序的有效完成证据；不能改用其他程序执行原阶段尝试。
+`epw_phonon`、`epw_wannier`、`epw_superconductivity` 各固定一个阶段，默认生成脚本；`-s` 提交、`-r` 在已登记分配内运行。`--resume -w` 使用固定快照恢复。完整选项见[模块手册](../../../overview/epwflow/usage.md)。第二、三阶段需要前一个程序的有效完成证据；不能改用其他程序执行原阶段尝试。
 
 `workflow.json` 仍使用版本 1，保存 attempt_id、until、state、reservation、job_id、cluster、executable、script、completed、current_stage、error；until 为内部存储边界，不再作为公开选项。completed 保存清单与依赖文件身份；变更或缺失不跳过。unknown 不自动重提，不通过重启释放预算。
 

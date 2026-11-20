@@ -1,6 +1,6 @@
 # 显式纯能量模式使用
 
-在 EPW 的 `inputepw.toml` 中设置 `wannier.selection_mode = "energy_only"`，然后按[三程序手册](../../../epwflow/README.md)生成／提交本阶段脚本。该模式不需要新 W90／EPW 构建；保留初始投影和既有收敛标准。旧运行快照不可修改，新模式须新建运行目录。
+在 EPW 的 `inputepw.toml` 中设置 `wannier.selection_mode = "energy_only"`，然后按[三程序手册](../../overview/epwflow/usage.md)生成／提交本阶段脚本。该模式不需要新 W90／EPW 构建；保留初始投影和既有收敛标准。旧运行快照不可修改，新模式须新建运行目录。
 
 四界默认与显式覆盖、逐点计数及目标覆盖要求见 [FR-011～014](spec.md#最新确认epw-显式纯能量模式)。缺省旧配置仍为历史组合模式；不自动降级。源码／输入回归和真实新窗口质量分别验收，不据兼容参数推断已得到 Tc。
 

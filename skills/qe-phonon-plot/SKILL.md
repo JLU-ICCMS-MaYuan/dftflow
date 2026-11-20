@@ -41,4 +41,4 @@ JSON 配置的 `qe_phonon.work_dir` 设为该工作区绝对路径，`prefix` �
 - 历史完成状态不保证 JPG 存在；直接检查新产物。
 - 重绘会覆盖生成文件；优先使用新输出工作区。缺失数据应报告，不画零曲线代替。
 
-详细输入/输出：[qeflow README](../../qeflow/README.md#8-qe_process_phonon)。
+详细输入/输出：[qeflow README](../../docs/overview/qeflow/qe_process_phonon.md)。

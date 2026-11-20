@@ -26,7 +26,7 @@ epwflow prepare -c inputepw.toml
 epwflow status -w epwflow --json
 ```
 
-`prepare` 创建输入绑定，不执行科学计算。提交前先按[模块手册](../../../epwflow/README.md)核查当前账本、EPW 版本及独立参考阻断；以下命令会提交作业，不能作为只读验证直接执行：
+`prepare` 创建输入绑定，不执行科学计算。提交前先按[模块手册](../../overview/epwflow/usage.md)核查当前账本、EPW 版本及独立参考阻断；以下命令会提交作业，不能作为只读验证直接执行：
 
 ```bash
 epwflow submit -c inputepw.toml

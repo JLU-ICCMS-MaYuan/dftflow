@@ -35,6 +35,7 @@
 
 ```text
 vaspflow/
+├── parameter-templates.md
 ├── vasp_charge.md
 ├── vasp_charge_diff.md
 ├── vasp_cohp_fatband.md
@@ -77,3 +78,7 @@ flowchart LR
 ## MPI 提交命令
 
 新生成的科学调用使用普通命令，`mpirun` 从作业环境 PATH 查找，不写登录节点 MPI 绝对路径；原参数、科学程序路径和用户 header 保留。共享规则及历史边界见 [MPI 调用约束](../README.md#科学任务的-mpi-调用) 与 [0044](../../specs/0044-mpi-submit-command/spec.md)。
+
+## 专题文档
+
+- [参数模板历史参考](parameter-templates.md)

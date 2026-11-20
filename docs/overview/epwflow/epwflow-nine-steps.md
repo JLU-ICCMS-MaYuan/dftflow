@@ -4,7 +4,7 @@
 
 **说明范围**：第 1～8 步按当前实现说明；第 9 步也逐项核对源码，但核对时其实现仍在工作区中、尚未提交，当前固定 `bin/epwflow/epw_wannier` 会拒绝 `--stage path-coupling`，尚不能用该安装运行第 9 步。真实 QE／EPW 数值和网格收敛也须另行验收。第 8 步提交后自动收尾的缺口单独注明，不把待实施方案画成已有功能。本次整理没有启动计算或修改产品代码。
 
-当前功能总入口见 [EPW 总览](overview/epwflow/README.md)，绘图参数、五类超导图的物理含义与格式边界见[绘图使用指南](epwflow-plotting.md)。
+当前功能总入口见 [EPW 总览](README.md)，绘图参数、五类超导图的物理含义与格式边界见[绘图使用指南](epwflow-plotting.md)。
 
 ## 目录
 
@@ -136,7 +136,7 @@ flowchart TD
 
 </details>
 
-代码入口：[工作区调度](../epwflow/src/foundation/workspace.rs)、[SCF](../epwflow/src/qe_data/scf.rs)、[范围图](../epwflow/src/foundation/band_ranges.rs)。
+代码入口：[工作区调度](../../../epwflow/src/foundation/workspace.rs)、[SCF](../../../epwflow/src/qe_data/scf.rs)、[范围图](../../../epwflow/src/foundation/band_ranges.rs)。
 
 ### 文件存储与含义
 
@@ -205,7 +205,7 @@ flowchart TD
 
 </details>
 
-代码入口：[NSCF 执行与采样核验](../epwflow/src/qe_data/nscf.rs)、[电子数据交接](../epwflow/src/qe_data/save.rs)。
+代码入口：[NSCF 执行与采样核验](../../../epwflow/src/qe_data/nscf.rs)、[电子数据交接](../../../epwflow/src/qe_data/save.rs)。
 
 ### 文件存储与含义
 
@@ -275,7 +275,7 @@ flowchart TD
 
 </details>
 
-`-s` 提交两个独立分支和收尾；已有分配内的 `-r` 按资源顺序执行分支。代码入口：[分支调度](../epwflow/src/foundation/electronic_parallel.rs)、[PW／bands／DOS 检查点](../epwflow/src/foundation/workspace_electronic.rs)、[PDOS](../epwflow/src/foundation/workspace_pdos.rs)。
+`-s` 提交两个独立分支和收尾；已有分配内的 `-r` 按资源顺序执行分支。代码入口：[分支调度](../../../epwflow/src/foundation/electronic_parallel.rs)、[PW／bands／DOS 检查点](../../../epwflow/src/foundation/workspace_electronic.rs)、[PDOS](../../../epwflow/src/foundation/workspace_pdos.rs)。
 
 ### 文件存储与含义
 
@@ -359,7 +359,7 @@ flowchart TD
 
 </details>
 
-`-s` 下 index／coords 为 init、逐 q、collect 独立分配，init 成功后自动提交 q 和 collect；`-r` 的分配内路径可按顺序执行。代码入口：[PH 原生执行](../epwflow/src/qe_data/phonon.rs)、[逐 q 调度](../epwflow/src/qe_data/phonon_parallel.rs)、[响应归集](../epwflow/src/qe_data/collect_ph.rs)、[q2r／matdyn 后处理](../epwflow/src/foundation/workspace_science.rs)。
+`-s` 下 index／coords 为 init、逐 q、collect 独立分配，init 成功后自动提交 q 和 collect；`-r` 的分配内路径可按顺序执行。代码入口：[PH 原生执行](../../../epwflow/src/qe_data/phonon.rs)、[逐 q 调度](../../../epwflow/src/qe_data/phonon_parallel.rs)、[响应归集](../../../epwflow/src/qe_data/collect_ph.rs)、[q2r／matdyn 后处理](../../../epwflow/src/foundation/workspace_science.rs)。
 
 ### 文件存储与含义
 
@@ -445,7 +445,7 @@ flowchart TD
 
 </details>
 
-代码入口：[拟合与电子比较](../epwflow/src/foundation/workspace_science.rs)、[Wannier 收敛](../epwflow/src/interpolation/wannier.rs)、[电子绘图](../epwflow/src/foundation/workspace_plot.rs)、[诊断](../epwflow/src/foundation/wannier_diagnostics.rs)。
+代码入口：[拟合与电子比较](../../../epwflow/src/foundation/workspace_science.rs)、[Wannier 收敛](../../../epwflow/src/interpolation/wannier.rs)、[电子绘图](../../../epwflow/src/foundation/workspace_plot.rs)、[诊断](../../../epwflow/src/foundation/wannier_diagnostics.rs)。
 
 ### 文件存储与含义
 
@@ -523,7 +523,7 @@ flowchart TD
 
 </details>
 
-代码入口：[模型／分支调度](../epwflow/src/foundation/coarse_parallel.rs)、[粗网格交接与核验](../epwflow/src/interpolation/coarse.rs)、[声子比较](../epwflow/src/interpolation/phonon_comparison.rs)、[衰减图](../epwflow/src/delivery/decay.rs)。
+代码入口：[模型／分支调度](../../../epwflow/src/foundation/coarse_parallel.rs)、[粗网格交接与核验](../../../epwflow/src/interpolation/coarse.rs)、[声子比较](../../../epwflow/src/interpolation/phonon_comparison.rs)、[衰减图](../../../epwflow/src/delivery/decay.rs)。
 
 ### 文件存储与含义
 
@@ -599,7 +599,7 @@ flowchart TD
 
 </details>
 
-代码入口：[细网格调度](../epwflow/src/interpolation/scheduler.rs)、[参数目录／原生细数据](../epwflow/src/interpolation/fine.rs)、[重启模型交接](../epwflow/src/interpolation/restart.rs)。
+代码入口：[细网格调度](../../../epwflow/src/interpolation/scheduler.rs)、[参数目录／原生细数据](../../../epwflow/src/interpolation/fine.rs)、[重启模型交接](../../../epwflow/src/interpolation/restart.rs)。
 
 ### 文件存储与含义
 
@@ -680,7 +680,7 @@ flowchart TD
 
 </details>
 
-代码入口：[任务分派](../epwflow/src/superconductivity/scheduler.rs)、[多温度执行与归集](../epwflow/src/superconductivity/batch.rs)、[直接来源](../epwflow/src/superconductivity/source.rs)、[线性化求解](../epwflow/src/superconductivity/linear.rs)、[完成边界](../epwflow/src/foundation/native_workspace.rs)。
+代码入口：[任务分派](../../../epwflow/src/superconductivity/scheduler.rs)、[多温度执行与归集](../../../epwflow/src/superconductivity/batch.rs)、[直接来源](../../../epwflow/src/superconductivity/source.rs)、[线性化求解](../../../epwflow/src/superconductivity/linear.rs)、[完成边界](../../../epwflow/src/foundation/native_workspace.rs)。
 
 ### 文件存储与含义
 
@@ -715,7 +715,7 @@ epw_superconductivity -c "input.toml" --stage superconductivity --resume -s
 
 首次提交后等待方法作业结束，再重复第一条进行核验和归集；修复失败原因后才用第二条。恢复保留成功方法及已核验温度，只为仍需计算的请求准备批次。提交回执未知时不得重复提交，原生日志中的收敛也不能代替 DFTFlow 的逐温度核验。
 
-当前原生作业结束后没有自动唤醒这次核验和绘图的收尾任务，该缺口及待实施事项见 [0076 记录](specs/0076-epw-superconductivity-plot-suite/acceptance.md#2026-11-20-提交后自动绘图缺口与增补边界)。`task="tc"` 当前只执行显式 iso 线性化温度列表，不做自适应搜索，不从图片推导精确 Tc。
+当前原生作业结束后没有自动唤醒这次核验和绘图的收尾任务，该缺口及待实施事项见 [0076 记录](../../specs/0076-epw-superconductivity-plot-suite/acceptance.md#2026-11-20-提交后自动绘图缺口与增补边界)。`task="tc"` 当前只执行显式 iso 线性化温度列表，不做自适应搜索，不从图片推导精确 Tc。
 
 ### 绘图方法
 
@@ -741,7 +741,7 @@ epw_superconductivity --plot-only --config "input.toml"
 - `epw_points_per_edge`、`qe_points_per_edge`、`nesting_points_per_edge`：三条分支各自路径密度。
 - `fermi_source`、`band_pairs = [{qe=[n,m], epw=[n,m]}]`、`mode_pairs = [[qe_mode,epw_mode], ...]`：明确物理对象对应，不按同号自动猜配对。这里的符号必须替换为用户选择的带号／模式号，均从 1 开始。
 
-完整配置边界见 [0078 契约](specs/0078-epw-path-coupling/contracts.md)和[当前配置解析](../epwflow/src/path_coupling/request.rs)，示意编号不代表已验证的 MgB₂ 带／模式对应。
+完整配置边界见 [0078 契约](../../specs/0078-epw-path-coupling/contracts.md)和[当前配置解析](../../../epwflow/src/path_coupling/request.rs)，示意编号不代表已验证的 MgB₂ 带／模式对应。
 
 ### 代码执行流程
 
@@ -781,7 +781,7 @@ flowchart TD
 
 </details>
 
-代码入口：[输入准备](../epwflow/src/path_coupling/inputs.rs)、[三分支调度与恢复](../epwflow/src/path_coupling/scheduler.rs)、[原生表解析](../epwflow/src/path_coupling/parse.rs)、[数值导出](../epwflow/src/path_coupling/collect.rs)、[两类图](../epwflow/src/path_coupling/plot.rs)。
+代码入口：[输入准备](../../../epwflow/src/path_coupling/inputs.rs)、[三分支调度与恢复](../../../epwflow/src/path_coupling/scheduler.rs)、[原生表解析](../../../epwflow/src/path_coupling/parse.rs)、[数值导出](../../../epwflow/src/path_coupling/collect.rs)、[两类图](../../../epwflow/src/path_coupling/plot.rs)。
 
 ### 文件存储与含义
 
@@ -859,4 +859,4 @@ SVG 渲染使用 `htmlLabels=false` 和 `flowchart.wrappingWidth=300`，中文�
 
 本次只核对代码、文档、命令帮助及图表语法／渲染，不运行 QE、PH、EPW 或 Slurm 作业，不据此声称九步真实科学链已验收。后续源码变化须同步对应步骤，尤其是第 9 步部署状态和第 8 步自动收尾行为。
 
-输入参数的完整名称与单位继续以[原生阶段参数说明](overview/epwflow/native-stage-config.md)及当前解析器为准；绘图样式和物理含义集中维护在[绘图指南](epwflow-plotting.md)。本手册保留每步必要操作，不复制整套配置或历史验收过程。
+输入参数的完整名称与单位继续以[原生阶段参数说明](native-stage-config.md)及当前解析器为准；绘图样式和物理含义集中维护在[绘图指南](epwflow-plotting.md)。本手册保留每步必要操作，不复制整套配置或历史验收过程。

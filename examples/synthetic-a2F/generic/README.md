@@ -8,4 +8,4 @@
 
 这是早期单曲线演示的参考材料，当前 CLI 的 `scflow -c input.toml` 和 `qeflow scflow -c input.toml` 均进入完整 QE EPC 流程，需要动力学矩阵及电子声子输出。只有本目录的 `a2F.dat` 时会报告 `No QE EPC files found`，因此本目录不作为可运行的当前 CLI 算例。
 
-本次整理仅迁移展示资产，不修改 scflow 的计算入口或实现。若需验证完整 scflow，请参阅 [scflow 手册](../../../scflow/README.md) 和仓库测试体系。
+本次整理仅迁移展示资产，不修改 scflow 的计算入口或实现。若需验证完整 scflow，请参阅 [scflow 手册](../../../docs/overview/scflow/usage.md) 和仓库测试体系。
