@@ -2,7 +2,7 @@
 
 本文集中说明 epwflow 八阶段工作流中的图片、数据来源、配置和重绘方法，适用于 `schema_version = 2`、`layout = "numbered"` 的编号工作区。功能与限制按 2026-11-20 的源码核对；本次文档核对不代表重新完成科学计算、网格收敛或 Tc 验收。
 
-项目当前功能的总入口仍为 [EPW 功能总览](overview/epwflow/README.md)；完整计算操作见[模块手册](../epwflow/README.md)。本文只整理绘图用法。工作区中的可选第 9 步仍有未提交实现，不纳入本文八阶段的稳定操作说明。
+项目当前功能的总入口仍为 [EPW 功能总览](overview/epwflow/README.md)；完整计算操作见[模块手册](../epwflow/README.md)。本文只整理八阶段绘图用法；包含可选第 9 步的输入、执行流程、文件、续算及两类图说明见[九步骤操作指南](epwflow-nine-steps.md)。
 
 ## 目录
 

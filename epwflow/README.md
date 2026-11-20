@@ -1,5 +1,7 @@
 # epwflow
 
+九个步骤的输入、执行流程图、文件说明、续算与绘图命令见[epwflow 九步骤操作与执行流程指南](../docs/epwflow-nine-steps.md)。
+
 绘图功能的图片清单、格式配置、数据含义和重绘命令见[epwflow 绘图使用指南](../docs/epwflow-plotting.md)。
 
 仅支持按八阶段填写原生参数的 `schema_version=2`；名称、单位与实际输入对应关系见[参数说明](../docs/overview/epwflow/native-stage-config.md)。2026-10-26 的固定私有构建完成 PBE MgB₂ 八阶段及 iso／aniso 的 20／30／40 K 六点能隙验收；2026-10-27 原始声子导入版本已发布至正式入口，具体构建和 SiP₂ 验收见 [0010](../docs/specs/0010-epwflow-qe-data/acceptance.md)。Tc 与网格收敛不在这些结论中。
