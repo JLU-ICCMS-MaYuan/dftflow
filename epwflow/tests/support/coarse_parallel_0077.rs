@@ -16,7 +16,7 @@ impl Case {
         output
     }
 }
-fn case() -> Case {
+pub(super) fn case() -> Case {
     let c=Case::numbered();c.stage_setup();
     for stage in ["scf","nscf","electronic","phonon","wannier"] {
         success(c.stage_submit(stage,false));success(c.stage_execute());

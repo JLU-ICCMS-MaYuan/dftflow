@@ -84,6 +84,7 @@ fn task(
 }
 pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
     let cfg = log::load_config(config)?;
+    let _reuse = crate::foundation::reuse_files::Scope::enter();
     request::load(&cfg)?;
     crate::foundation::parallelism::preflight(&cfg, STEP, false)?;
     let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
@@ -144,6 +145,10 @@ pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
             ));
             continue;
         }
+        if let Err(e) = prepare_inputs(&cfg, role) {
+            errors.push(format!("{role}: {e:#}"));
+            continue;
+        }
         match task(&cfg, &version, role, resume, submit, &[]) {
             Ok(Some(job)) => jobs.push(job),
             Ok(None) => (),
@@ -190,7 +195,7 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
         "allocation: stage 9 task allocation is not running"
     );
     crate::foundation::parallelism::preflight(&cfg, STEP, true)?;
-    {
+    let prepared = {
         let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
         coarse_parallel::check_active_except(&cfg, None)?;
         let doc = log::read(&cfg.work_dir, STEP)?;
@@ -224,7 +229,11 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
             d.set(&section, "Status", "running");
             Ok(())
         })?;
-    }
+        doc.get(&section, "Inputs prepared") == Some("true")
+    };
+    let _inputs = prepared.then(|| {
+        crate::foundation::reuse_prepare::Consume::enter(vec![dir.clone()])
+    });
     let result = if role == "finalize" {
         finish(&cfg)
     } else {
@@ -262,21 +271,9 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
     result
 }
 
-fn execute(cfg: &Config, role: &str, resume: bool) -> Result<()> {
+/// 清理必须早于静态交接，并且只作用于本次未完成的分支。
+fn prepare_inputs(cfg: &Config, role: &str) -> Result<()> {
     let dir = inputs::directory(cfg, role);
-    log::update(&cfg.work_dir, STEP, |d| {
-        for kind in if role == "epw-nesting" {
-            vec!["nesting"]
-        } else {
-            vec!["matrix"]
-        } {
-            let section = format!("Plot · {kind}");
-            if d.get(&section, "Status") == Some("completed") {
-                d.remove(&section);
-            }
-        }
-        Ok(())
-    })?;
     native_jobs::scoped(cfg, "retire-path-coupling-branch", false, true, || {
         native_jobs::retire(&dir)
     })?;
@@ -298,9 +295,29 @@ fn execute(cfg: &Config, role: &str, resume: bool) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
         Err(e) => return Err(e.into()),
     }
+    inputs::prepare(cfg, role)
+}
+
+fn execute(cfg: &Config, role: &str, resume: bool) -> Result<()> {
+    let dir = inputs::directory(cfg, role);
+    log::update(&cfg.work_dir, STEP, |d| {
+        for kind in if role == "epw-nesting" {
+            vec!["nesting"]
+        } else {
+            vec!["matrix"]
+        } {
+            let section = format!("Plot · {kind}");
+            if d.get(&section, "Status") == Some("completed") {
+                d.remove(&section);
+            }
+        }
+        Ok(())
+    })?;
+    if !crate::foundation::reuse_prepare::consuming(&dir) {
+        prepare_inputs(cfg, role)?;
+    }
     let generation = format!("{}-{role}", store::token());
     let scientific = native_jobs::scoped_allocated(cfg, &generation, resume, || {
-        inputs::prepare(cfg, role)?;
         if role == "qe-g" {
             crate::qe_data::execution::run(
                 &cfg.programs.ph,
@@ -446,6 +463,7 @@ pub(crate) fn run_tasks(cfg: &Config) -> Result<()> {
     let mut failures = vec![];
     for role in BRANCHES {
         if ready(cfg, role).unwrap_or(false) {
+            log::report_reuse(cfg, STEP, Some(role));
             continue;
         }
         if let Err(e) = execute(cfg, role, true) {
@@ -461,6 +479,7 @@ pub(crate) fn run_tasks(cfg: &Config) -> Result<()> {
     result
 }
 pub(crate) fn run_local(config: &Path, resume: bool) -> Result<()> {
+    let _reuse = crate::foundation::reuse_files::Scope::enter();
     let cfg = log::load_config(config)?;
     let job = std::env::var("SLURM_JOB_ID")
         .context("allocation: -r requires Slurm")?

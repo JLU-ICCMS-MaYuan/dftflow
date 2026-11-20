@@ -72,7 +72,6 @@ pub fn fermi(cfg: &Config, role: &str) -> Result<f64> {
             let xml = layout::path(&cfg.work_dir, "nscf/out")
                 .join(format!("{}.save/data-file-schema.xml", cfg.qe.prefix));
             let value = qe_data::nscf::parse_xml(&xml)?.fermi;
-            crate::foundation::reuse_files::report(&cfg.work_dir, [xml]);
             value
         }
         "explicit" => cfg.native_value(&[STAGE, call(role), "epw", "INPUTEPW", "fermi_energy"])?,
@@ -266,11 +265,9 @@ pub fn prepare(cfg: &Config, role: &str) -> Result<()> {
     fs::create_dir_all(&dir)?;
     if role == "qe-g" {
         let input = qe_input(cfg)?;
-        qe_data::save::copy_tree(
-            &layout::path(&cfg.work_dir, "scf/snapshot"),
-            &dir.join("out"),
-        )?;
-        crate::foundation::reuse_files::report(&cfg.work_dir, [scf_xml(cfg)]);
+        let source = layout::path(&cfg.work_dir, "scf/snapshot");
+        qe_data::save::copy_tree_reported(&source, &dir.join("out"), &cfg.work_dir)?;
+        crate::foundation::reuse_files::report(&cfg.work_dir, [Step::Coarse.directory(cfg).join("crystal.fmt")]);
         fs::write(dir.join("ph.in"), input)?;
     } else {
         interpolation::phonon_comparison::link_model(cfg, &dir)?;
@@ -284,6 +281,11 @@ pub fn prepare(cfg: &Config, role: &str) -> Result<()> {
             fs::remove_file(dir.join("kpoints.dat"))?;
         }
         fs::write(dir.join("epw.in"), epw_input(cfg, role)?)?;
+        match request::load(cfg)?.fermi_source.as_str() {
+            "f2" => crate::foundation::reuse_files::report(&cfg.work_dir, [layout::path(&cfg.work_dir,"nscf/out").join(format!("{}.save/data-file-schema.xml",cfg.qe.prefix))]),
+            "scf" => crate::foundation::reuse_files::report(&cfg.work_dir, [scf_xml(cfg)]),
+            _ => (),
+        }
     }
     Ok(())
 }

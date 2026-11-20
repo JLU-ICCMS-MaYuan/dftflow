@@ -256,6 +256,6 @@ A：八步均可在所属程序后指定 `-c "input.toml" --stage <阶段> --plo
 ## 专题文档
 
 - [九步骤输入、执行流程图、文件、续算与绘图](epwflow-nine-steps.md)
-- [九步骤 reuse 方案：内容、时机与终端／Slurm 输出](reuse-design.md)：区分当前实现与尚未实施的统一输出方案。
+- [九步骤 reuse 方案：内容、时机与终端／Slurm 输出](reuse-design.md)：九步已有来源在提交前终端报告，可提前的交接一并完成；区分动态新产物和旧排队记录兼容。
 - [绘图使用指南](epwflow-plotting.md)
 - [完整操作手册](usage.md)

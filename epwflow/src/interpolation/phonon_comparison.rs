@@ -180,6 +180,7 @@ pub fn branch_input(cfg: &Config) -> Result<String> {
 
 /// 两个任务只链接模型，分别拥有可写 out；不重复扫描完整大矩阵。
 pub fn prepare_branch(cfg: &Config, branch: &str) -> Result<()> {
+    if crate::foundation::reuse_prepare::consuming(&Step::Coarse.directory(cfg).join(branch)) { return Ok(()); }
     let q = points(cfg, branch)?;
     let dir = Step::Coarse.directory(cfg).join(branch);
     link_model(cfg, &dir)?;
@@ -465,7 +466,9 @@ pub fn redraw(cfg: &Config) -> Result<()> {
     let qe_dos = ph.join(format!("{}.phdos.dat", cfg.qe.prefix));
     let reference = native::parse_matdyn_path(&fs::read_to_string(&qe_band)?)?;
     let density = fs::read_to_string(&qe_dos)?;
-    crate::foundation::reuse_files::report(&cfg.work_dir, [qe_band, qe_dos]);
+    if !crate::foundation::reuse_prepare::internal() {
+        crate::foundation::reuse_files::report(&cfg.work_dir, [qe_band, qe_dos]);
+    }
     let reciprocal = reciprocal_lattice(&fs::read_to_string(dir.join("crystal.fmt"))?)?;
     let structure = crate::qe_data::qe_config::QeSettings::from_config(cfg)?;
     let qe_path = super::comparison::native_path(&path, &reference.points_cartesian, &reciprocal)?;

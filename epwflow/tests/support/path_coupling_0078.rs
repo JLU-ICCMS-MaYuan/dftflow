@@ -5,7 +5,7 @@ use epwflow::{
     path_coupling::STAGE,
 };
 
-fn case() -> Case {
+pub(super) fn case() -> Case {
     let c = Case::numbered();
     c.stage_setup();
     success(c.stage_submit("scf", false));
@@ -64,7 +64,7 @@ fn case() -> Case {
     }
     c
 }
-fn execute(c: &Case, role: &str) -> Output {
+pub(super) fn execute(c: &Case, role: &str) -> Output {
     let root = c.root.join("run");
     let label = format!("Path coupling task · {role}");
     let doc = logs::read(&root, Step::PathCoupling).unwrap();
@@ -223,7 +223,10 @@ fn review_0078_epw_coordinates_remain_crystal_for_hexagonal_basis() {
         values[13 + i] = (*value).into();
     }
     fs::write(path, values.join("\n")).unwrap();
-    success(c.stage_submit("path-coupling", false));
+    // 此用例只改变 EPW 模型晶格，QE 来源故意保持原样；0079 在提交端拒绝不匹配的 qe-g。
+    let submitted = c.stage_submit("path-coupling", false);
+    assert!(!submitted.status.success());
+    assert!(String::from_utf8_lossy(&submitted.stderr).contains("absolute lattices or atom counts differ"));
     success(execute(&c, "epw-g"));
     success(execute(&c, "epw-nesting"));
 }
@@ -356,11 +359,12 @@ fn path_0078_wrong_initial_k_refuses_qe_but_keeps_other_branches() {
         cfg.set_native(&[STAGE, "workflow", "k"], json!([0.123, 0.0, 0.0]))
             .unwrap()
     });
-    success(c.stage_submit("path-coupling", false));
-    run(&c, &["epw-g", "epw-nesting"]);
-    let out = execute(&c, "qe-g");
+    // 0079：已知 SCF 采样不满足输入时，在提交端拒绝 qe-g，其他分支仍可执行。
+    let out = c.stage_submit("path-coupling", false);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("absent from the actual SCF sampling"));
+    assert!(!logs::read(&c.root.join("run"), Step::PathCoupling).unwrap().sections.contains_key("Path coupling task · qe-g"));
+    run(&c, &["epw-g", "epw-nesting"]);
     assert_eq!(calls(&c).lines().count(), 2);
     assert!(c
         .root

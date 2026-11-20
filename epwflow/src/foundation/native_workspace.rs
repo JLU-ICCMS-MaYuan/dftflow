@@ -107,60 +107,7 @@ fn advance_mode(
             continue;
         }
         parallelism::preflight(&cfg, step, own.is_some())?;
-        let previous = log::read(&cfg.work_dir, step)?;
-        if let Some(reason)=previous.get("Plot failure","Reason") {anyhow::bail!("plot_failed: {reason}; automatic retry disabled; request plotting explicitly");}
-        let compatible = previous
-            .get("Stage", "Calculation configuration")
-            .and_then(|p| super::readable_state::load_config(&log::resolve(&cfg.work_dir, p)).ok())
-            .map(|old| {
-                Ok::<_, anyhow::Error>(
-                    stages::parameters(&old, step)? == stages::parameters(&cfg, step)?,
-                )
-            })
-            .transpose()?
-            .unwrap_or(false);
-        let failed = previous.get("Stage", "Status") == Some("failed");
-        let upstream = std::collections::BTreeMap::<String,String>::new();
-        let dependencies_match = upstream.iter().all(|(name, batch)| {
-            previous.get("Dependencies", &format!("{name} batch")) == Some(batch.as_str())
-        });
-        let completed_but_missing = previous.get("Stage", "Scientific status") == Some("completed")
-            && !(step == Step::Phonon
-                && compatible
-                && dependencies_match
-                && workspace_science::partial_phonon(&cfg)?.is_some());
-        let generation = if compatible
-            && dependencies_match
-            && !completed_but_missing
-            && !force_scf
-            && !(resume && failed && matches!(step, Step::Scf | Step::Nscf | Step::Wannier))
-        {
-            previous
-                .get("Stage", "Batch")
-                .map(str::to_owned)
-                .unwrap_or_else(store::token)
-        } else {
-            if step != Step::Fine {
-                workspace::archive_step(&cfg, step)?;
-                native_jobs::retire_stage(&cfg, step)?;
-            }
-            store::token()
-        };
-        log::update(&cfg.work_dir, step, |d| {
-            d.set("Stage", "Status", "advancing");
-            d.set("Stage", "Scientific status", "validation pending");
-            d.set("Stage", "Batch", &generation);
-            d.set("Stage", "Calculation configuration", log::relative(&cfg.work_dir, &version));
-            d.remove("Problem");
-            Ok(())
-        })?;
-        log::update(&cfg.work_dir, step, |d| {
-            d.remove("Dependencies");
-            for (name, batch) in &upstream {
-                d.set("Dependencies", &format!("{name} batch"), batch);
-            }
-            Ok(())
-        })?;
+        let generation = begin(&cfg, step, resume, force_scf, &version)?;
         let run = if step == Step::Superconductivity
             && cfg.superconductivity.task == super::config::SuperconductivityTask::Gap
         {
@@ -314,4 +261,63 @@ fn pending(cfg: &Config, target: Step) -> Result<()> {
     })?;
     println!("progress: {}", log::path(&cfg.work_dir, target)?.display());
     Ok(())
+}
+
+/// 提交端与直接运行共用阶段清理和批次选择，已准备的 worker 不再归档。
+pub(super) fn begin(cfg: &Config, step: Step, resume: bool, force_scf: bool, version: &Path) -> Result<String> {
+    let previous = log::read(&cfg.work_dir, step)?;
+    if let Some(reason)=previous.get("Plot failure","Reason") {anyhow::bail!("plot_failed: {reason}; automatic retry disabled; request plotting explicitly");}
+    let compatible = previous
+        .get("Stage", "Calculation configuration")
+        .and_then(|p| super::readable_state::load_config(&log::resolve(&cfg.work_dir, p)).ok())
+        .map(|old| {
+            Ok::<_, anyhow::Error>(
+                stages::parameters(&old, step)? == stages::parameters(&cfg, step)?,
+            )
+        })
+        .transpose()?
+        .unwrap_or(false);
+    let failed = previous.get("Stage", "Status") == Some("failed");
+    let upstream = std::collections::BTreeMap::<String,String>::new();
+    let dependencies_match = upstream.iter().all(|(name, batch)| {
+        previous.get("Dependencies", &format!("{name} batch")) == Some(batch.as_str())
+    });
+    let completed_but_missing = previous.get("Stage", "Scientific status") == Some("completed")
+        && !(step == Step::Phonon
+            && compatible
+            && dependencies_match
+            && workspace_science::partial_phonon(&cfg)?.is_some());
+    let generation = if super::reuse_prepare::consuming(&step.directory(cfg)) || (compatible
+        && dependencies_match
+        && !completed_but_missing
+        && !force_scf
+        && !(resume && failed && matches!(step, Step::Scf | Step::Nscf | Step::Wannier)))
+    {
+        previous
+            .get("Stage", "Batch")
+            .map(str::to_owned)
+            .unwrap_or_else(store::token)
+    } else {
+        if step != Step::Fine {
+            workspace::archive_step(&cfg, step)?;
+            native_jobs::retire_stage(&cfg, step)?;
+        }
+        store::token()
+    };
+    log::update(&cfg.work_dir, step, |d| {
+        d.set("Stage", "Status", "advancing");
+        d.set("Stage", "Scientific status", "validation pending");
+        d.set("Stage", "Batch", &generation);
+        d.set("Stage", "Calculation configuration", log::relative(&cfg.work_dir, &version));
+        d.remove("Problem");
+        Ok(())
+    })?;
+    log::update(&cfg.work_dir, step, |d| {
+        d.remove("Dependencies");
+        for (name, batch) in &upstream {
+            d.set("Dependencies", &format!("{name} batch"), batch);
+        }
+        Ok(())
+    })?;
+    Ok(generation)
 }

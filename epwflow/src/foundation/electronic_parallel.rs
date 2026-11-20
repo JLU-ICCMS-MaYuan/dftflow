@@ -46,6 +46,9 @@ pub(super) fn prepare(cfg: &Config, version: &Path, resume: bool, submit: bool) 
         }
         let label = label(branch);
         let dir = Step::Electronic.directory(cfg).join(branch);
+        // 和 worker 保持同一原生上下文，不能把失效的旧日志重新收养为当前检查点。
+        native_jobs::scoped(cfg, &format!("{batch}-{branch}"), false, resume,
+            || super::workspace_electronic::prepare_reuse(cfg, branch))?;
         fs::create_dir_all(&dir)?;
         let id = store::token();
         let script = dir.join(format!("{branch}.sh"));
@@ -67,6 +70,7 @@ pub(super) fn prepare(cfg: &Config, version: &Path, resume: bool, submit: bool) 
             d.set(&label, "Status", if submit { "submitting" } else { "prepared" });
             d.set(&label, "Configuration", log::relative(&cfg.work_dir, version));
             d.set(&label, "Script", log::relative(&cfg.work_dir, &script));
+            d.set(&label, "Inputs prepared", "true");
             Ok(())
         })?;
         println!("script: {}; branch: {branch}", script.display());
@@ -126,6 +130,8 @@ pub(crate) fn allocated(config: &Path, branch: &str, resume: bool, id: &str) -> 
     log::update(&cfg.work_dir, Step::Electronic, |d| { d.set(&label, "Status", "running"); Ok(()) })?;
     drop(_state);
     let _reuse = super::electronic_reuse::Scope::enter(&cfg)?;
+    let _inputs = (doc.get(&label, "Inputs prepared") == Some("true"))
+        .then(|| super::reuse_prepare::Consume::enter(vec![dir.clone()]));
     let result = native_jobs::scoped_allocated(&cfg, &generation, resume,
         || super::workspace_electronic::run_leaf(&cfg, branch));
     if result.is_ok() { native_jobs::accept(&cfg, &generation)?; }

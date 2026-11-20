@@ -203,7 +203,7 @@ impl NativeInputs {
     /// 每个求解目录持有自己的链接，所有矩阵仍由第七步保存。
     pub(crate) fn stage_matrix_links(&self, dir:&Path, mode:Mode)->Result<()> {
         if !self.matrix_route(mode) {
-            if let Some(root)=self.a2f.path.ancestors().find(|p|crate::foundation::layout::enabled(p)) {
+            if let Some(root)=self.crystal.path.ancestors().find(|p|crate::foundation::layout::enabled(p)) {
                 crate::foundation::reuse_files::report(root,[self.a2f.path.clone()]);
             }
             return Ok(());

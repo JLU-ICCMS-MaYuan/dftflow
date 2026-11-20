@@ -30,6 +30,7 @@ pub mod workspace_science;
 pub mod electronic_style;
 pub mod native_jobs;
 pub mod native_workspace;
+pub(crate) mod reuse_prepare;
 pub mod workspace_pdos;
 
 pub mod native_config;

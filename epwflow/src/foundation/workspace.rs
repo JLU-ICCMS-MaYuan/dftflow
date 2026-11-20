@@ -114,6 +114,7 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
     }
     let operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
     let electronic = super::electronic_reuse::Scope::enter(&cfg)?;
+    let _reuse = super::reuse_files::Scope::enter();
     super::run_state::ready(&cfg.work_dir)?;
     check_active(&cfg, None)?;
     native_jobs::check_groups(&cfg)?;
@@ -135,6 +136,7 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
     }
     let version = log::backup_config(config)?;
     log::register_config(&cfg, config, &version)?;
+    let _config = log::ExecutionConfig::enter(&cfg.work_dir, &version);
     let mut pending = false;
     for step in stages::execution_steps(&cfg, target) {
         let reusable = match stages::reusable(&cfg, step) {
@@ -148,7 +150,7 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         }
     }
     if !pending && !super::workspace_science::post_pending(&cfg, target)? {
-        println!("Stage complete; existing scientific results are reusable");
+        log::report_reuse(&cfg, target, None);
         return Ok(());
     }
     if pending {super::reuse_files::check_inputs(&cfg,target)?;}
@@ -157,6 +159,11 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         resume || log::read(&cfg.work_dir, target)?.get("Stage allocation", "Status") != Some("failed"),
         "stage_failed: Last stage distribution failed, please use --resume Continuation of unfinished business"
     );
+    if pending && target != Step::Electronic {
+        super::native_workspace::begin(&cfg, target, resume, false, &version)?;
+        super::reuse_prepare::stage(&cfg, target)?;
+    }
+    if !pending && target == Step::Wannier { super::reuse_prepare::electronic_reference(&cfg); }
     let dependencies = if target == Step::Electronic {
         super::electronic_parallel::prepare(&cfg, &version, resume, submit)?
     } else { Vec::new() };
@@ -196,6 +203,7 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         d.set("Stage allocation", "Status", "prepared");
         d.set("Stage allocation", "Configuration", log::relative(&cfg.work_dir, &version));
         d.set("Stage allocation", "Script", log::relative(&cfg.work_dir, &script));
+        d.set("Stage allocation", "Inputs prepared", "true");
         Ok(())
     })?;
     if !submit {
@@ -269,6 +277,10 @@ pub fn allocated(config: &Path, target: Step, resume: bool, id: &str) -> Result<
         doc.get("Stage allocation", "Submission ID") == Some(id),
         "input_conflict: Scripts are not allocated at the current stage. Regenerated using a public command"
     );
+    let bound = log::resolve(&cfg.work_dir,
+        doc.get("Stage allocation", "Configuration").context("allocation: stage configuration missing")?);
+    ensure!(fs::canonicalize(bound)? == fs::canonicalize(config)?,
+        "input_conflict: stage allocation configuration mismatch");
     ensure!(
         !matches!(doc.get("Stage allocation", "Status"), Some("running" | "completed")),
         "scheduler_unknown: The same allocation has been implemented"
@@ -288,6 +300,15 @@ pub fn allocated(config: &Path, target: Step, resume: bool, id: &str) -> Result<
         Ok(())
     })?;
     drop(operation);
+    let _inputs = (doc.get("Stage allocation", "Inputs prepared") == Some("true"))
+        .then(|| {
+            let dir = target.directory(&cfg);
+            let mut targets = vec![dir.clone()];
+            if target == Step::Electronic {
+                targets.extend([dir.join("qe_eband"), dir.join("qe_eledos")]);
+            }
+            super::reuse_prepare::Consume::enter(targets)
+        });
     let result = if target == Step::Electronic {
         super::electronic_parallel::ready_to_finish(&cfg)
             .and_then(|_| super::native_workspace::allocated(config, target, resume, id))

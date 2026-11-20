@@ -45,9 +45,11 @@ pub fn report(root: &Path, paths: impl IntoIterator<Item = PathBuf>) {
                 let stage = stage.as_os_str().to_string_lossy().into_owned();
                 if stage.as_bytes().first().is_some_and(u8::is_ascii_digit) {
                     groups.entry(stage).or_default().insert(relative.to_owned());
+                    continue;
                 }
             }
         }
+        groups.entry("external".into()).or_default().insert(path);
     }
     for (stage, paths) in groups {
         println!("reuse: {stage}");
@@ -102,6 +104,20 @@ pub fn electronic(
     target: &Path,
     waves: bool,
 ) -> Result<()> {
+    report(&cfg.work_dir, electronic_inputs(cfg, source, target, waves)?);
+    Ok(())
+}
+
+/// 交接结果由调用方报告；动态 q 接续只消费终端已报告的同一 SCF 来源。
+pub(crate) fn electronic_inputs(
+    cfg: &super::config::Config,
+    source: &Path,
+    target: &Path,
+    waves: bool,
+) -> Result<Vec<PathBuf>> {
+    if super::reuse_prepare::consuming(target.parent().unwrap_or(target)) {
+        return Ok(Vec::new());
+    }
     fs::create_dir_all(target)?;
     let mut used = vec![];
     for relative in crate::qe_data::save::all_files(source).with_context(|| {
@@ -169,8 +185,7 @@ pub fn electronic(
         })?;
         fs::rename(&temporary, &dst)?;
     }
-    report(&cfg.work_dir, used);
-    Ok(())
+    Ok(used)
 }
 
 /// 粗网格真正需要的 PH 原生文件；q 点来自 dyn0，不扫描科学清单。

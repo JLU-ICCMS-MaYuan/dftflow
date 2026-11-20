@@ -607,6 +607,7 @@ fn run_phonon(cfg: &Config, qe: &QeSettings) -> Result<()> {
 fn run_wannier(cfg: &Config, qe: &QeSettings) -> Result<()> {
     let dir = Step::Wannier.directory(cfg);
     let s = states(cfg)?;
+    super::reuse_prepare::electronic_reference(cfg);
     let epw = EpwConfig::from_config(cfg)?
         .with_fermi(s.fermi)?
         .with_bands(&s.eigenvalues)?

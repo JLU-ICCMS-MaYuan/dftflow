@@ -29,8 +29,11 @@ fn source(cfg: &Config) -> PathBuf {
 fn source_ids(cfg: &Config) -> Result<Vec<Identity>> {
     let root=source(cfg);
     let paths=save::all_files(&root)?.into_iter().filter(|p|p.file_name().is_some_and(|n|n=="data-file-schema.xml") || qf_io::qe_payload::unchecked(p)).map(|p|root.join(p)).collect::<Vec<_>>();
-    super::reuse_files::report(&cfg.work_dir,paths.clone());
     Ok(paths.iter().map(|p|Identity::reference(p)).collect())
+}
+pub(super) fn report_sources(cfg: &Config) -> Result<()> {
+    super::reuse_files::report(&cfg.work_dir, source_ids(cfg)?.into_iter().map(|id| id.path));
+    Ok(())
 }
 fn input(cfg: &Config) -> Result<String> {
     let sigma: f64 = cfg.native_value(&[

@@ -29,7 +29,7 @@ fn execute(
     std::fs::create_dir_all(dir)?;
     let file = dir.join(format!("{name}.in"));
     if !crate::foundation::native_jobs::continuing(dir, name)? {
-        if crate::foundation::native_jobs::retry_enabled() && dir.join("out").exists() {
+        if !crate::foundation::reuse_prepare::consuming(dir) && crate::foundation::native_jobs::retry_enabled() && dir.join("out").exists() {
             std::fs::remove_dir_all(dir.join("out"))?;
         }
         if crate::foundation::layout::enabled(work) {

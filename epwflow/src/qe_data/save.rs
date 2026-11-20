@@ -84,6 +84,17 @@ pub fn checked_entries(entries: &[TreeFile]) -> Vec<TreeFile> {
 
 /// 复制全部文件到空目录；只对受保护文件核对复制结果。
 pub fn copy_tree(source: &Path, target: &Path) -> Result<Vec<TreeFile>> {
+    copy_tree_used(source, target).map(|(metadata, _)| metadata)
+}
+
+/// 报告实际复制的完整文件列表，包括不参与核验的原始载荷。
+pub(crate) fn copy_tree_reported(source: &Path, target: &Path, root: &Path) -> Result<()> {
+    let (_, used) = copy_tree_used(source, target)?;
+    crate::foundation::reuse_files::report(root, used);
+    Ok(())
+}
+
+fn copy_tree_used(source: &Path, target: &Path) -> Result<(Vec<TreeFile>, Vec<PathBuf>)> {
     let before = files(source)?;
     ensure!(
         !target.exists() || (target.is_dir() && fs::read_dir(target)?.next().is_none()),
@@ -91,7 +102,8 @@ pub fn copy_tree(source: &Path, target: &Path) -> Result<Vec<TreeFile>> {
         target.display()
     );
     fs::create_dir_all(target)?;
-    for relative in all_files(source)? {
+    let copied = all_files(source)?;
+    for relative in &copied {
         let dest = target.join(&relative);
         fs::create_dir_all(dest.parent().unwrap())?;
         fs::copy(source.join(&relative), &dest)?;
@@ -108,7 +120,7 @@ pub fn copy_tree(source: &Path, target: &Path) -> Result<Vec<TreeFile>> {
         before == files(source)? && before == files(target)?,
         "input_conflict: Save tree change or copy incomplete during copying"
     );
-    Ok(before)
+    Ok((before, copied.into_iter().map(|p| source.join(p)).collect()))
 }
 
 pub fn snapshot(outdir: &Path, work: &Path) -> Result<PathBuf> {

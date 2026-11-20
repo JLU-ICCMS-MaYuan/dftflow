@@ -588,6 +588,30 @@ fn dos_inputs(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
+fn report_dos_sources(cfg: &Config) -> Result<()> {
+    super::reuse_files::report(&cfg.work_dir,[super::layout::path(&cfg.work_dir,"nscf/out").join(format!("{}.save/data-file-schema.xml",cfg.qe.prefix))]);
+    if super::workspace_pdos::files(cfg)?.is_empty() { super::workspace_pdos::report_sources(cfg)?; }
+    Ok(())
+}
+
+/// 只准备当前未完成分支真正消费的前序输入，保留已完成的 PW 检查点。
+pub(super) fn prepare_reuse(cfg: &Config, branch: &str) -> Result<()> {
+    let dir = Step::Electronic.directory(cfg).join(branch);
+    match branch {
+        "qe_eband" => {
+            band_inputs(cfg, &QeSettings::from_config(cfg)?)?;
+            if !reusable(cfg, "pw-bands")? {
+                let mut old = logs(&dir, "eband"); old.push(dir.join("out"));
+                archive_task(cfg, "pw-bands", &old)?;
+                save::stage_ground_state(&cfg.work_dir, &dir.join("out"), &cfg.qe.prefix)?;
+            }
+        }
+        "qe_eledos" => { dos_inputs(cfg)?; report_dos_sources(cfg)?; }
+        _ => anyhow::bail!("configuration: unknown electronic branch {branch}"),
+    }
+    Ok(())
+}
+
 pub(super) fn run_leaf(cfg: &Config, name: &str) -> Result<()> {
     let dir = Step::Electronic.directory(cfg).join(name);
     match name {
@@ -599,7 +623,7 @@ pub(super) fn run_leaf(cfg: &Config, name: &str) -> Result<()> {
                 let mut old = logs(&dir, "eband");
                 old.push(dir.join("out"));
                 if !super::native_jobs::continuing(&dir, "eband")? {
-                    archive_task(cfg, "pw-bands", &old)?;
+                    if !super::reuse_prepare::consuming(&dir) { archive_task(cfg, "pw-bands", &old)?; }
                     save::stage_ground_state(&cfg.work_dir, &dir.join("out"), &cfg.qe.prefix)?;
                 }
                 qe_run(cfg, &dir, &cfg.programs.pw, "eband.in", "eband")?;
@@ -661,7 +685,7 @@ pub(super) fn run_leaf(cfg: &Config, name: &str) -> Result<()> {
             }
         }
         "qe_eledos" => {
-            super::reuse_files::report(&cfg.work_dir,[super::layout::path(&cfg.work_dir,"nscf/out").join(format!("{}.save/data-file-schema.xml",cfg.qe.prefix))]);
+            if !super::reuse_prepare::consuming(&dir) { report_dos_sources(cfg)?; }
             dos_inputs(cfg)?;
             if reusable(cfg, "dos")? {
                 super::readable_state::report_reuse(cfg, super::stages::Step::Electronic, Some("dos"));

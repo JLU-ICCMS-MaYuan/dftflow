@@ -65,6 +65,7 @@ pub(crate) fn check_branch_activity(
 }
 
 pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
+    let _reuse = super::reuse_files::Scope::enter();
     let cfg = log::load_config(config)?;
     phonon::dos_grid(&cfg)?;
     let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
@@ -92,10 +93,15 @@ pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
     );
     super::reuse_files::check_inputs(&cfg, Step::Coarse)?;
     super::parallelism::preflight(&cfg, Step::Coarse, false)?;
+    if submit {
+        workspace::archive_step(&cfg, Step::Coarse)?;
+        native_jobs::retire_stage(&cfg, Step::Coarse)?;
+    }
+    super::reuse_prepare::stage(&cfg, Step::Coarse)?;
     log::update(&cfg.work_dir, Step::Coarse, |d| {
-        if d.get("Stage", "Batch").is_none() {
-            d.set("Stage", "Batch", store::token());
-        }
+        d.set("Stage", "Batch", store::token());
+        d.set("Stage", "Calculation configuration", log::relative(&cfg.work_dir, &version));
+        d.set("Stage", "Scientific status", "validation pending");
         d.set("Stage", "Status", "model prepared");
         d.remove("Problem");
         Ok(())
@@ -194,6 +200,9 @@ fn submit_children(cfg: &Config, version: &Path, resume: bool, submit: bool) -> 
                     != Some("failed"),
             "execution_failed: {branch} failed; use --resume -s; successful branch retained"
         );
+        if submit { clear_branch(cfg, branch)?; }
+        phonon::prepare_branch(cfg, branch)?;
+        super::reuse_prepare::phonon_reference(cfg);
         if let Some(job) = submit_task(cfg, version, branch, resume, submit, &[])? {
             jobs.push(job);
         }
@@ -312,6 +321,7 @@ pub(crate) fn submit_branch_task(
             d.set(name, "Submission ID", &id);
             d.set(name, "Configuration", log::relative(&cfg.work_dir, version));
             d.set(name, "Script", log::relative(&cfg.work_dir, &script));
+            d.set(name, "Inputs prepared", "true");
         }
         d.set(
             &section,
@@ -448,7 +458,10 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
         Ok(())
     })?;
     drop(state);
-    if role == "model" {
+    let prepared = doc.get(&section, "Inputs prepared") == Some("true");
+    let _inputs = prepared.then(|| super::reuse_prepare::Consume::enter(vec![dir.clone()]));
+    let _reuse = super::reuse_files::Scope::enter();
+    if role == "model" && !prepared {
         let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
         workspace::archive_step_owned(&cfg, Step::Coarse, Some(id))?;
         native_jobs::retire_stage(&cfg, Step::Coarse)?;
@@ -475,7 +488,7 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
             Ok(())
         })?;
     }
-    if phonon::BRANCHES.contains(&role) {
+    if phonon::BRANCHES.contains(&role) && !prepared {
         clear_branch(&cfg, role)?;
     }
     let generation = format!("{batch}-{role}");
@@ -610,6 +623,7 @@ fn finish(cfg: &Config, resume: bool) -> Result<()> {
 
 /// -r 在用户既有分配中顺序运行，不再申请两套额外资源。
 pub(crate) fn run_local(config: &Path, resume: bool) -> Result<()> {
+    let _reuse = super::reuse_files::Scope::enter();
     let cfg = log::load_config(config)?;
     let job = std::env::var("SLURM_JOB_ID")
         .context("allocation: -r requires Slurm")?
@@ -657,12 +671,16 @@ pub(crate) fn run_local(config: &Path, resume: bool) -> Result<()> {
             native_jobs::reject(&cfg, &generation)?;
         }
         result?;
+    } else {
+        log::report_reuse(&cfg, Step::Coarse, Some("model"));
     }
     if cfg.kpath.is_none() {
         return crate::delivery::decay::refresh(&cfg);
     }
+    super::reuse_prepare::phonon_reference(&cfg);
     for branch in phonon::BRANCHES {
         if branch_ready(&cfg, branch).unwrap_or(false) {
+            log::report_reuse(&cfg, Step::Coarse, Some(branch));
             continue;
         }
         clear_branch(&cfg, branch)?;

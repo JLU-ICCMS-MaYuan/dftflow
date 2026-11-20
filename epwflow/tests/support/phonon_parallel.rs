@@ -15,7 +15,7 @@ impl Case {
     fn parallel_calls(&self, kind: &str) -> usize {
         self.calls().0.lines().filter(|s| *s == kind).count()
     }
-    fn parallel_setup(&self, mode: config::PhMode) {
+    pub(super) fn parallel_setup(&self, mode: config::PhMode) {
         self.numbered_change(|cfg| cfg.phonon.mode = mode);
         self.direct_setup();
         self.script(
@@ -37,10 +37,10 @@ printf 'JobId=%s JobState=RUNNING NumNodes=1\n' "${{@: -1}}"
         let cfg = config::Config::load(&self.root.join("input.toml")).unwrap();
         epwflow::qe_data::phonon_parallel::state_path(&cfg)
     }
-    fn parallel_state(&self) -> PhononState {
+    pub(super) fn parallel_state(&self) -> PhononState {
         PhononState::load(&self.parallel_state_path()).unwrap()
     }
-    fn parallel_execute(&self, task: &str) -> Output {
+    pub(super) fn parallel_execute(&self, task: &str) -> Output {
         let s = self.parallel_state();
         let (path, job) = match task {
             "init" => (s.init.script, s.init.job_id.unwrap()),
@@ -73,7 +73,7 @@ printf 'JobId=%s JobState=RUNNING NumNodes=1\n' "${{@: -1}}"
         );
         out
     }
-    fn parallel_submit(&self, resume: bool) -> Output {
+    pub(super) fn parallel_submit(&self, resume: bool) -> Output {
         self.numbered_cli(
             0,
             if resume { &["-s", "--resume"] } else { &["-s"] },

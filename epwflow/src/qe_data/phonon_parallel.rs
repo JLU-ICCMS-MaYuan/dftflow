@@ -382,6 +382,7 @@ pub fn status(cfg: &Config) -> Result<()> {
 /// 公开入口；与 nosplit 的整阶段分配完全分离。
 pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bool) -> Result<()> {
     let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
+    let _reuse = crate::foundation::reuse_files::Scope::enter();
     let root = Step::Phonon.directory(cfg);
     let _submission = log::DirectoryGuard::acquire(&root)?;
     crate::foundation::run_state::ready(&cfg.work_dir)?;
@@ -456,6 +457,18 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
                 ),
             "scheduler_unknown: parallel phonon scripts are active"
         );
+        if matches!(state.init.status, TaskStatus::Pending | TaskStatus::Failed) {
+            let xml = crate::foundation::layout::path(&cfg.work_dir,"scf/snapshot")
+                .join(format!("{}.save/data-file-schema.xml",cfg.qe.prefix));
+            if xml.is_file() {
+                prepare_ph(cfg, &crate::foundation::layout::path(&cfg.work_dir,"ph_init"), None, true)?;
+            }
+        }
+        for q in &state.qpoints {
+            if matches!(q.status, TaskStatus::Pending | TaskStatus::Failed) {
+                prepare_ph(cfg, &crate::foundation::layout::path(&cfg.work_dir,"ph").join(&q.directory), Some(q.global_index), true)?;
+            }
+        }
         generate(cfg, &version, &id, &state)?;
         println!(
             "script: {}; not submitted\nq scripts are expanded from the native init dyn0",
@@ -471,6 +484,7 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
         "execution_failed: parallel phonon task failed; fix the cause and use --resume -s"
     );
     if matches!(state.init.status, TaskStatus::Pending | TaskStatus::Failed) {
+        prepare_ph(cfg, &crate::foundation::layout::path(&cfg.work_dir,"ph_init"), None, true)?;
         let script_path = root.join(&state.init.script);
         script(cfg, &version, &id, "init", &script_path)?;
         submit(cfg, "init", &script_path, &[])?;
@@ -481,6 +495,7 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
         println!("init is active; no duplicate submission");
         return Ok(());
     }
+    log::report_reuse(cfg, Step::Phonon, Some("init"));
     register_points(cfg, &QeSettings::from_config(cfg)?)?;
     submit_points(cfg, &version, &id, resume)
 }
@@ -521,9 +536,12 @@ fn submit_points(cfg: &Config, version: &Path, batch: &str, resume: bool) -> Res
     };
     for q in &state.qpoints {
         if q.status == TaskStatus::Pending || (resume && q.status == TaskStatus::Failed) {
+            prepare_ph(cfg, &crate::foundation::layout::path(&cfg.work_dir,"ph").join(&q.directory), Some(q.global_index), !crate::foundation::reuse_prepare::internal())?;
             let path = root.join(&q.script);
             script(cfg, version, batch, &q.global_index.to_string(), &path)?;
             submit(cfg, &q.global_index.to_string(), &path, &init_dependencies)?;
+        } else if q.status == TaskStatus::Completed {
+            log::report_reuse(cfg, Step::Phonon, Some(&format!("q{}",q.global_index)));
         }
     }
     let state = PhononState::load(&state_path(cfg))?;
@@ -580,6 +598,8 @@ fn submit_points(cfg: &Config, version: &Path, batch: &str, resume: bool) -> Res
             s.collect.dependencies = jobs;
             Ok(())
         })?;
+    } else if state.collect.status == TaskStatus::Completed {
+        log::report_reuse(cfg, Step::Phonon, Some("collect"));
     }
     Ok(())
 }
@@ -632,11 +652,10 @@ pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
         let qe = QeSettings::from_config(&cfg)?;
         match task {
             "init" => {
-                fresh_ph(
-                    &cfg,
-                    &crate::foundation::layout::path(&cfg.work_dir, "ph_init"),
-                    None,
-                )?;
+                let dir = crate::foundation::layout::path(&cfg.work_dir, "ph_init");
+                if !crate::foundation::reuse_prepare::consuming(&dir) {
+                    fresh_ph(&cfg, &dir, None)?;
+                }
                 phonon::run_init(
                     &qe,
                     &cfg.work_dir,
@@ -669,11 +688,11 @@ pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
                     .iter()
                     .find(|q| q.global_index == index)
                     .context("data_invalid: q point missing from dyn0")?;
-                fresh_ph(
-                    &cfg,
-                    &crate::foundation::layout::path(&cfg.work_dir, "ph").join(&point.directory),
-                    Some(index),
-                )?;
+                let dir = crate::foundation::layout::path(&cfg.work_dir, "ph")
+                    .join(&point.directory);
+                if !crate::foundation::reuse_prepare::consuming(&dir) {
+                    fresh_ph(&cfg, &dir, Some(index))?;
+                }
                 phonon::run_q(
                     &qe,
                     &cfg.work_dir,
@@ -686,6 +705,23 @@ pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
         }
         Ok(())
     };
+    let target = match task {
+        "init" => crate::foundation::layout::path(&cfg.work_dir,"ph_init"),
+        "collect" => Step::Phonon.directory(&cfg),
+        _ => {
+            let state = PhononState::load(&path)?;
+            let point = state.qpoints.iter().find(|q| q.global_index.to_string() == task)
+                .context("data_invalid: prepared q directory missing")?;
+            crate::foundation::layout::path(&cfg.work_dir,"ph").join(&point.directory)
+        }
+    };
+    let doc = log::read(&cfg.work_dir, Step::Phonon)?;
+    let prepared = task == "collect"
+        || doc.get(&format!("Phonon task · {task}"), "Inputs prepared") == Some("true");
+    let _inputs = prepared.then(|| {
+        crate::foundation::reuse_prepare::Consume::enter(vec![target])
+    });
+    let _reuse = crate::foundation::reuse_files::Scope::enter();
     // 所有叶子复用原生任务记录与合并输出；collect 保持后处理局部续算。
     let result = crate::foundation::native_jobs::scoped_allocated(&cfg, &generation, true, run);
     let result = result.and_then(|()| crate::foundation::native_jobs::accept(&cfg, &generation));
@@ -753,6 +789,21 @@ fn expand_after_init(cfg: &Config, version: &Path, batch: &str, job: u64) -> Res
     }
     submit_points(cfg, version, batch, false)?;
     Ok(())
+}
+
+fn prepare_ph(cfg: &Config, dir: &Path, index: Option<usize>, report: bool) -> Result<()> {
+    fresh_ph(cfg, dir, index)?;
+    crate::foundation::native_jobs::scoped(cfg, "retire-ph-inputs", false, true, || {
+        crate::foundation::native_jobs::retire(dir)
+    })?;
+    let used = crate::foundation::reuse_files::electronic_inputs(cfg,
+        &crate::foundation::layout::path(&cfg.work_dir,"scf/snapshot"), &dir.join("out"), true)?;
+    if report { crate::foundation::reuse_files::report(&cfg.work_dir, used); }
+    let task = index.map(|n| n.to_string()).unwrap_or_else(|| "init".into());
+    log::update(&cfg.work_dir, Step::Phonon, |doc| {
+        doc.set(&format!("Phonon task · {task}"), "Inputs prepared", "true");
+        Ok(())
+    })
 }
 
 fn fresh_ph(cfg: &Config, dir: &Path, index: Option<usize>) -> Result<()> {

@@ -243,9 +243,10 @@ pub fn into_coarse_data(r: &CoarseResult) -> CoarseData {
 }
 
 /// 粗网格只交接实际 NSCF、PH 与 Wannier 文件，不读取来源阶段回执。
-pub(super) fn stage_native(cfg:&crate::foundation::config::Config)->Result<()> {
+pub(crate) fn stage_native(cfg:&crate::foundation::config::Config)->Result<()> {
     let work=&cfg.work_dir;
     let dir=crate::foundation::stages::Step::Coarse.directory(cfg);
+    if crate::foundation::reuse_prepare::consuming(&dir) { return Ok(()); }
     crate::foundation::reuse_files::electronic(cfg,&crate::foundation::layout::path(work,"nscf/out"),&dir.join("out"),true)?;
     let source=crate::foundation::stages::Step::Wannier.directory(cfg);
     let mut used=vec![];
