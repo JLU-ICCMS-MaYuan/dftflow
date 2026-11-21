@@ -107,7 +107,6 @@ fn matrix(cfg: &Config) -> Result<Figure> {
             .all(|(a, b)| (a - b).abs() < 1e-7),
         "input_conflict: stage 9 matrix bundles use different reciprocal lattices"
     );
-    compare_common_subspaces(&qe, &epw)?;
     let mut curves = vec![];
     let colors = [
         "#222222", "#0066cc", "#d55e00", "#009966", "#cc4477", "#997700",
@@ -141,8 +140,7 @@ fn matrix(cfg: &Config) -> Result<Figure> {
                         row.g_sym_mev.is_finite(),
                         "data_invalid: nonfinite matrix plot value"
                     );
-                    if segment.is_some_and(|s| s != p.segment_id) || row.frequency_status != "valid"
-                    {
+                    if segment.is_some_and(|s| s != p.segment_id) {
                         if !points.is_empty() {
                             curves.push(Curve {
                                 name: name.clone(),
@@ -159,9 +157,7 @@ fn matrix(cfg: &Config) -> Result<Figure> {
                         }
                     }
                     segment = Some(p.segment_id);
-                    if row.frequency_status == "valid" {
-                        points.push([p.distance, row.g_sym_mev]);
-                    }
+                    points.push([p.distance, row.g_sym_mev]);
                 }
                 if !points.is_empty() {
                     curves.push(Curve {
@@ -181,62 +177,15 @@ fn matrix(cfg: &Config) -> Result<Figure> {
     }
     ensure!(
         !curves.is_empty(),
-        "data_invalid: all selected matrix frequencies invalid; numeric data retained"
+        "data_invalid: selected matrix curves missing; numeric data retained"
     );
-    Ok(Figure { title:"QE / EPW electron-phonon matrix elements".into(), ylabel:"|g_sym| (meV)".into(), curves, labels:labels(&qe), note:"Independent native q sampling; invalid and near-zero frequencies break curves; explicit band/mode correspondence".into() })
-}
-
-/// 双指针只比较双方实际共有的位置，不产生任何重采样点。
-fn compare_common_subspaces(qe: &Bundle, epw: &Bundle) -> Result<()> {
-    let qdata = qe
-        .matrix
-        .as_ref()
-        .context("data_invalid: missing QE matrix")?;
-    let edata = epw
-        .matrix
-        .as_ref()
-        .context("data_invalid: missing EPW matrix")?;
-    let (mut i, mut j) = (0, 0);
-    while i < qe.path.len() && j < epw.path.len() {
-        let (a, b) = (&qe.path[i], &epw.path[j]);
-        let tolerance = 1e-10 * a.distance.abs().max(b.distance.abs()).max(1.);
-        if a.segment_id < b.segment_id
-            || (a.segment_id == b.segment_id && a.distance < b.distance - tolerance)
-        {
-            i += 1;
-            continue;
-        }
-        if b.segment_id < a.segment_id || b.distance < a.distance - tolerance {
-            j += 1;
-            continue;
-        }
-        ensure!(
-            super::parse::close(&a.crystal, &b.crystal, 1e-7),
-            "input_conflict: equal path positions describe different physical q points"
-        );
-        for pair in &qe.request.band_pairs {
-            for mode in &qe.request.mode_pairs {
-                let qrow = qdata.points[i]
-                    .rows
-                    .iter()
-                    .find(|r| r.ibnd == pair.qe[0] && r.jbnd == pair.qe[1] && r.mode == mode[0])
-                    .context("data_invalid: selected QE object missing")?;
-                let erow = edata.points[j]
-                    .rows
-                    .iter()
-                    .find(|r| r.ibnd == pair.epw[0] && r.jbnd == pair.epw[1] && r.mode == mode[1])
-                    .context("data_invalid: selected EPW object missing")?;
-                if qrow.frequency_status != "valid" || erow.frequency_status != "valid" {
-                    continue;
-                }
-                ensure!(collect::group_signature(&qdata.points[i], pair.qe, mode[0])? == collect::group_signature(&edata.points[j], pair.epw, mode[1])?,
-                    "data_invalid: QE and EPW selected degenerate subspaces have different dimensions");
-            }
-        }
-        i += 1;
-        j += 1;
-    }
-    Ok(())
+    Ok(Figure {
+        title: "QE / EPW electron-phonon matrix elements".into(),
+        ylabel: "|g_sym| (meV)".into(),
+        curves,
+        labels: labels(&qe),
+        note: "Native |g_sym| values; independent q sampling; user-selected band/mode pairs".into(),
+    })
 }
 
 fn svg(figure: &Figure) -> Result<String> {

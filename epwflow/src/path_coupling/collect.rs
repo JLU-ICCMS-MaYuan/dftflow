@@ -23,7 +23,6 @@ pub struct Bundle {
     pub ticks: Vec<Tick>,
     pub reciprocal: [[f64; 3]; 3],
     pub dimensions: Option<[usize; 2]>,
-    pub acoustic_cutoff_mev: f64,
     pub actual_input: String,
     pub native_parameters: Value,
     pub fermi_ev: Option<f64>,
@@ -97,25 +96,6 @@ pub fn read(cfg: &Config, role: &str) -> Result<Bundle> {
     if role == "qe-g" {
         qf_io::qe_completion::checked_log(&log, false)?;
     }
-    let acoustic_cutoff_mev = if role == "epw-nesting" {
-        0.01
-    } else {
-        let call: Value = cfg.native_value(&[STAGE, "epw_g", "epw", "INPUTEPW"])?;
-        let cm1: f64 = match call.get("eps_acoustic").and_then(Value::as_f64) {
-            Some(value) => value,
-            None => cfg.native_value(&[
-                crate::foundation::native_config::COARSE,
-                "epw",
-                "INPUTEPW",
-                "eps_acoustic",
-            ])?,
-        };
-        ensure!(
-            cm1.is_finite() && cm1 >= 0.,
-            "configuration: invalid stage 9 acoustic cutoff"
-        );
-        (cm1 / crate::interpolation::differences::MEV_CM1).max(0.01)
-    };
     let mut dimensions = None;
     let matrix = if role != "epw-nesting" {
         let bands = if role == "qe-g" {
@@ -129,8 +109,7 @@ pub fn read(cfg: &Config, role: &str) -> Result<Bundle> {
             .len()
             * 3;
         dimensions = Some([bands, modes]);
-        let mut data = parse::matrix(&text, role != "qe-g", &q, k, bands, modes)?;
-        frequency_status(&mut data, acoustic_cutoff_mev);
+        let data = parse::matrix(&text, role != "qe-g", &q, k, bands, modes)?;
         validate_objects(&request, role, &data)?;
         Some(data)
     } else {
@@ -142,7 +121,7 @@ pub fn read(cfg: &Config, role: &str) -> Result<Bundle> {
         None
     };
     Ok(Bundle {
-        schema_version: 1,
+        schema_version: 2,
         role: role.into(),
         model_batch: crate::foundation::readable_state::read(
             &cfg.work_dir,
@@ -156,7 +135,6 @@ pub fn read(cfg: &Config, role: &str) -> Result<Bundle> {
         ticks,
         reciprocal,
         dimensions,
-        acoustic_cutoff_mev,
         actual_input,
         native_parameters: cfg.native_value(&[STAGE, inputs::call(role)])?,
         fermi_ev: if role == "qe-g" {
@@ -169,88 +147,26 @@ pub fn read(cfg: &Config, role: &str) -> Result<Bundle> {
     })
 }
 
-/// 检查完整原生表的平均组；图中可只选择已经平均组的一个代表。
+/// 只核对用户指定的带号和模式是否存在，不反推电子态或简并平均空间。
 pub fn validate_objects(request: &Request, role: &str, data: &parse::GData) -> Result<()> {
     let qe = role == "qe-g";
-    let pairs = request
-        .band_pairs
-        .iter()
-        .map(|p| if qe { p.qe } else { p.epw })
-        .collect::<BTreeSet<_>>();
-    let modes = request
-        .mode_pairs
-        .iter()
-        .map(|p| p[usize::from(!qe)])
-        .collect::<BTreeSet<_>>();
     for point in &data.points {
-        for pair in &pairs {
-            for mode in &modes {
-                let selected = point
-                    .rows
-                    .iter()
-                    .find(|r| [r.ibnd, r.jbnd] == *pair && r.mode == *mode)
-                    .context("data_invalid: selected stage 9 band/mode object missing")?;
-                if selected.frequency_status != "valid" {
-                    continue;
-                }
-                for row in &point.rows {
-                    let di = (row.enk_ev - selected.enk_ev).abs();
-                    let dj = (row.enkq_ev - selected.enkq_ev).abs();
-                    let dw = (row.omega_mev - selected.omega_mev).abs();
-                    // 四位小数的电子能量无法分辨 0.01 meV 邻近组界；不偷偷放大简并容差。
-                    ensure!(!(di > 1e-10 && di < 0.00011) && !(dj > 1e-10 && dj < 0.00011), "data_invalid: printed electronic energies cannot resolve the selected degenerate group");
-                    if di < 1e-5 && dj < 1e-5 && dw < 0.01 {
-                        ensure!((row.g_sym_mev - selected.g_sym_mev).abs() <= 1e-7 * selected.g_sym_mev.abs().max(1.), "data_invalid: ambiguous degenerate group has inconsistent native g_sym");
-                    }
-                }
+        let objects = point
+            .rows
+            .iter()
+            .map(|r| (r.ibnd, r.jbnd, r.mode))
+            .collect::<BTreeSet<_>>();
+        for pair in &request.band_pairs {
+            let bands = if qe { pair.qe } else { pair.epw };
+            for modes in &request.mode_pairs {
+                ensure!(
+                    objects.contains(&(bands[0], bands[1], modes[usize::from(!qe)])),
+                    "data_invalid: selected stage 9 band/mode object missing"
+                );
             }
         }
     }
     Ok(())
-}
-
-fn frequency_status(data: &mut parse::GData, cutoff: f64) {
-    for row in data.points.iter_mut().flat_map(|p| &mut p.rows) {
-        row.frequency_status = if row.omega_mev < 0. {
-            "imaginary; native zero is not a physical absence of coupling".into()
-        } else if row.omega_mev <= cutoff {
-            format!("near-zero acoustic below {cutoff:.8e} meV; native zero is not a physical absence of coupling")
-        } else {
-            "valid".into()
-        };
-    }
-}
-
-/// 比较平均空间维数，不要求两套程序同号或逐个规范相位一致。
-pub(crate) fn group_signature(
-    point: &parse::GPoint,
-    bands: [usize; 2],
-    mode: usize,
-) -> Result<[usize; 3]> {
-    let selected = point
-        .rows
-        .iter()
-        .find(|r| r.ibnd == bands[0] && r.jbnd == bands[1] && r.mode == mode)
-        .context("data_invalid: selected comparison group missing")?;
-    let initial = point
-        .rows
-        .iter()
-        .filter(|r| (r.enk_ev - selected.enk_ev).abs() < 1e-5)
-        .map(|r| r.ibnd)
-        .collect::<BTreeSet<_>>();
-    let final_e = point
-        .rows
-        .iter()
-        .filter(|r| (r.enkq_ev - selected.enkq_ev).abs() < 1e-5)
-        .map(|r| r.jbnd)
-        .collect::<BTreeSet<_>>();
-    let modes = point
-        .rows
-        .iter()
-        .filter(|r| (r.omega_mev - selected.omega_mev).abs() < 0.01)
-        .map(|r| r.mode)
-        .collect::<BTreeSet<_>>();
-    Ok([initial.len(), final_e.len(), modes.len()])
 }
 
 pub fn export(cfg: &Config, role: &str) -> Result<Bundle> {
@@ -260,7 +176,7 @@ pub fn export(cfg: &Config, role: &str) -> Result<Bundle> {
     // 完整原生表保存在轻量 JSON，CSV 方便逐项复查，不包括大模型或 payload。
     store::write(&output.join(format!("{role}.json")), &bundle)?;
     let mut csv = if bundle.matrix.is_some() {
-        String::from("point,segment,distance_2pi_alat,q1_crystal,q2_crystal,q3_crystal,ibnd,jbnd,spin,mode,enk_eV,enkq_eV,omega_meV,g_sym_meV,raw_meV,re_meV,im_meV,frequency_status\n")
+        String::from("point,segment,distance_2pi_alat,q1_crystal,q2_crystal,q3_crystal,ibnd,jbnd,spin,mode,g_sym_meV\n")
     } else {
         String::from(
             "point,segment,distance_2pi_alat,q1_crystal,q2_crystal,q3_crystal,native_nesting\n",
@@ -278,21 +194,9 @@ pub fn export(cfg: &Config, role: &str) -> Result<Bundle> {
         );
         if let Some(data) = &bundle.matrix {
             for row in &data.points[i].rows {
-                let optional = |v: Option<f64>| v.map(|v| format!("{v:.16e}")).unwrap_or_default();
                 csv.push_str(&format!(
-                    "{prefix},{},{},{},{},{:.16e},{:.16e},{:.16e},{:.16e},{},{},{},{}\n",
-                    row.ibnd,
-                    row.jbnd,
-                    row.spin,
-                    row.mode,
-                    row.enk_ev,
-                    row.enkq_ev,
-                    row.omega_mev,
-                    row.g_sym_mev,
-                    optional(row.raw_mev),
-                    optional(row.re_mev),
-                    optional(row.im_mev),
-                    row.frequency_status
+                    "{prefix},{},{},{},{},{:.16e}\n",
+                    row.ibnd, row.jbnd, row.spin, row.mode, row.g_sym_mev
                 ));
             }
         } else if let Some(data) = &bundle.nesting {
@@ -311,9 +215,9 @@ pub fn validate(cfg: &Config) -> Result<()> {
 }
 
 pub fn load_bundle(cfg: &Config, role: &str) -> Result<Bundle> {
-    let mut bundle: Bundle = store::read(&output(cfg).join(format!("{role}.json")))?;
+    let bundle: Bundle = store::read(&output(cfg).join(format!("{role}.json")))?;
     ensure!(
-        bundle.schema_version == 1 && bundle.role == role && !bundle.path.is_empty(),
+        matches!(bundle.schema_version, 1 | 2) && bundle.role == role && !bundle.path.is_empty(),
         "data_invalid: stage 9 plot bundle invalid"
     );
     ensure!(
@@ -327,12 +231,7 @@ pub fn load_bundle(cfg: &Config, role: &str) -> Result<Bundle> {
                     && p[0].distance <= p[1].distance + 1e-10),
         "data_invalid: nonfinite stage 9 plot sampling"
     );
-    ensure!(
-        bundle.acoustic_cutoff_mev.is_finite() && bundle.acoustic_cutoff_mev >= 0.,
-        "data_invalid: invalid saved acoustic cutoff"
-    );
-    if let Some(data) = &mut bundle.matrix {
-        frequency_status(data, bundle.acoustic_cutoff_mev);
+    if let Some(data) = &bundle.matrix {
         ensure!(
             data.points.len() == bundle.path.len(),
             "data_invalid: incomplete matrix plot data"

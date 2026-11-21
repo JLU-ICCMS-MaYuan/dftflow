@@ -1,7 +1,7 @@
 //! 按已核对的原生表头读取完整表；不以固定列号猜测版本。
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GRow {
@@ -9,14 +9,7 @@ pub struct GRow {
     pub jbnd: usize,
     pub spin: usize,
     pub mode: usize,
-    pub enk_ev: f64,
-    pub enkq_ev: f64,
-    pub omega_mev: f64,
     pub g_sym_mev: f64,
-    pub raw_mev: Option<f64>,
-    pub re_mev: Option<f64>,
-    pub im_mev: Option<f64>,
-    pub frequency_status: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GPoint {
@@ -44,17 +37,19 @@ pub struct NestingData {
     pub convention: String,
     pub points: Vec<NestingPoint>,
 }
+fn number(text: &str) -> Result<f64> {
+    let value: f64 = text
+        .replace(['D', 'd'], "e")
+        .parse()
+        .with_context(|| format!("data_invalid: invalid native number {text}"))?;
+    ensure!(
+        value.is_finite(),
+        "data_invalid: nonfinite path-coupling value"
+    );
+    Ok(value)
+}
 pub fn numbers(text: &str) -> Result<Vec<f64>> {
-    text.split_whitespace()
-        .map(|t| {
-            let v: f64 = t
-                .replace(['D', 'd'], "e")
-                .parse()
-                .with_context(|| format!("data_invalid: invalid native number {t}"))?;
-            ensure!(v.is_finite(), "data_invalid: nonfinite path-coupling value");
-            Ok(v)
-        })
-        .collect()
+    text.split_whitespace().map(number).collect()
 }
 fn coordinate(line: &str) -> Result<[f64; 3]> {
     let tail = line
@@ -224,35 +219,24 @@ pub fn matrix(
             if row.is_empty() {
                 continue;
             }
-            let values = numbers(row)?;
+            let values = row.split_whitespace().collect::<Vec<_>>();
             ensure!(
                 values.len() == header.len(),
                 "data_invalid: truncated native matrix row"
             );
-            let omega = values[5 + shifted];
-            let g = values[6 + shifted];
+            // 只读取绘图所需列；能量、频率和复数分量留在原始日志，不参与数值解析。
+            let g = number(values[6 + shifted])?;
             ensure!(g >= 0., "data_invalid: negative matrix modulus");
-            let modern = values.len() > 7;
             point.rows.push(GRow {
-                ibnd: index(values[0])?,
-                jbnd: index(values[1])?,
-                spin: if with_spin { index(values[2])? } else { 1 },
-                mode: index(values[2 + shifted])?,
-                enk_ev: values[3 + shifted],
-                enkq_ev: values[4 + shifted],
-                omega_mev: omega,
-                g_sym_mev: g,
-                raw_mev: modern.then(|| values[7 + shifted]),
-                re_mev: modern.then(|| values[8 + shifted]),
-                im_mev: modern.then(|| values[9 + shifted]),
-                frequency_status: if omega < 0. {
-                    "imaginary; native zero is not a physical absence of coupling"
-                } else if omega <= 0.01 {
-                    "near-zero acoustic; native zero is not a physical absence of coupling"
+                ibnd: index(number(values[0])?)?,
+                jbnd: index(number(values[1])?)?,
+                spin: if with_spin {
+                    index(number(values[2])?)?
                 } else {
-                    "valid"
-                }
-                .into(),
+                    1
+                },
+                mode: index(number(values[2 + shifted])?)?,
+                g_sym_mev: g,
             });
         }
         ensure!(ended, "data_invalid: native matrix table truncated");
@@ -296,11 +280,12 @@ pub(crate) fn validate_window_table(
         .checked_mul(count)
         .and_then(|n| n.checked_mul(modes))
         .context("data_invalid: matrix dimensions overflow")?;
-    ensure!(point.rows.len() == expected, "data_invalid: incomplete full matrix table or truncated degenerate band window: expected {expected}, found {}", point.rows.len());
+    ensure!(
+        point.rows.len() == expected,
+        "data_invalid: incomplete printed matrix table: expected {expected}, found {}",
+        point.rows.len()
+    );
     let mut keys = BTreeSet::new();
-    let mut initial = BTreeMap::new();
-    let mut final_e = BTreeMap::new();
-    let mut frequency = BTreeMap::new();
     for row in &point.rows {
         ensure!(
             row.spin == 1
@@ -314,28 +299,9 @@ pub(crate) fn validate_window_table(
             "data_invalid: ambiguous spin, duplicate or out-of-range native matrix object"
         );
         ensure!(
-            [row.enk_ev, row.enkq_ev, row.omega_mev, row.g_sym_mev]
-                .iter()
-                .all(|v| v.is_finite())
-                && row.g_sym_mev >= 0.
-                && [row.raw_mev, row.re_mev, row.im_mev]
-                    .iter()
-                    .flatten()
-                    .all(|v| v.is_finite()),
+            row.g_sym_mev.is_finite() && row.g_sym_mev >= 0.,
             "data_invalid: invalid native matrix values"
         );
-        for (map, key, value) in [
-            (&mut initial, row.ibnd, row.enk_ev),
-            (&mut final_e, row.jbnd, row.enkq_ev),
-            (&mut frequency, row.mode, row.omega_mev),
-        ] {
-            if let Some(previous) = map.insert(key, value) {
-                ensure!(
-                    previous == value,
-                    "data_invalid: inconsistent native eigenvalue or phonon frequency"
-                );
-            }
-        }
     }
     Ok(())
 }

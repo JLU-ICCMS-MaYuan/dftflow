@@ -226,7 +226,8 @@ fn review_0078_epw_coordinates_remain_crystal_for_hexagonal_basis() {
     // 此用例只改变 EPW 模型晶格，QE 来源故意保持原样；0079 在提交端拒绝不匹配的 qe-g。
     let submitted = c.stage_submit("path-coupling", false);
     assert!(!submitted.status.success());
-    assert!(String::from_utf8_lossy(&submitted.stderr).contains("absolute lattices or atom counts differ"));
+    assert!(String::from_utf8_lossy(&submitted.stderr)
+        .contains("absolute lattices or atom counts differ"));
     success(execute(&c, "epw-g"));
     success(execute(&c, "epw-nesting"));
 }
@@ -280,6 +281,112 @@ fn path_0078_public_single_submit_completes_three_tasks_and_redraws_offline() {
     ));
     assert_eq!(calls(&c), science);
     assert_eq!(before.len(), 16 * 5 * 5 * 6);
+}
+
+#[test]
+fn path_0078_literal_native_values_keep_all_points_and_redraw_legacy_bundles_offline() {
+    let c = case();
+    c.put(
+        "literal-matrix",
+        "do not interpret electronic energies or phonon frequencies",
+    );
+    success(c.stage_submit("path-coupling", false));
+    run(&c, &["epw-g", "qe-g", "epw-nesting", "finalize"]);
+    let output = c.root.join("run/results/9.epw-path-coupling");
+    let figure: Value = store::read(&output.join("matrix-elements.plot.json")).unwrap();
+    for (curve, expected) in figure["curves"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([vec![0.0, 4.2, 4.3], vec![0.0, 4.2, 4.3, 4.4]])
+    {
+        let values = curve["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p[1].as_f64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(values, expected);
+    }
+    assert_eq!(
+        figure["curves"].as_array().unwrap().len(),
+        2,
+        "Frequencies must not split curves"
+    );
+    for role in ["qe-g", "epw-g"] {
+        let path = output.join(format!("{role}.json"));
+        let mut bundle: Value = store::read(&path).unwrap();
+        assert_eq!(bundle["schema_version"], 2);
+        assert!(bundle.get("acoustic_cutoff_mev").is_none());
+        for point in bundle["matrix"]["points"].as_array_mut().unwrap() {
+            for row in point["rows"].as_array_mut().unwrap() {
+                assert!(row.get("enk_ev").is_none() && row.get("omega_mev").is_none());
+                // 旧包中的能量、平均空间及频率状态不得重新成为出图门槛。
+                row["enk_ev"] = if role == "qe-g" {
+                    row["ibnd"].clone()
+                } else {
+                    json!(0.0)
+                };
+                row["enkq_ev"] = json!(0.2001);
+                row["omega_mev"] = json!(-1.0);
+                row["frequency_status"] = json!("imaginary");
+            }
+        }
+        bundle["schema_version"] = json!(1);
+        bundle["acoustic_cutoff_mev"] = json!(-1.0);
+        store::write(&path, &bundle).unwrap();
+    }
+    let before = calls(&c);
+    let submissions = fs::read(c.root.join("submissions")).unwrap();
+    for name in [
+        "epw.x", "ph.x", "pw.x", "scontrol", "sbatch", "sacct", "POSCAR", "KPATH.in",
+    ] {
+        fs::remove_file(c.root.join(name)).unwrap();
+    }
+    fs::remove_dir_all(c.root.join("run/6.epw-coarse")).unwrap();
+    success(c.numbered_cli(
+        1,
+        &["--stage", "path-coupling", "--plot"],
+        None,
+        "literal-offline-plot",
+    ));
+    let redrawn: Value = store::read(&output.join("matrix-elements.plot.json")).unwrap();
+    assert_eq!(redrawn, figure);
+    assert_eq!(calls(&c), before);
+    assert_eq!(fs::read(c.root.join("submissions")).unwrap(), submissions);
+}
+
+#[test]
+fn path_0078_revalidates_completed_science_without_resubmitting_old_energy_failures() {
+    let c = case();
+    success(c.stage_submit("path-coupling", false));
+    run(&c, &["epw-g", "qe-g", "epw-nesting", "finalize"]);
+    let before = calls(&c);
+    let submissions = fs::read(c.root.join("submissions")).unwrap();
+    logs::update(&c.root.join("run"), Step::PathCoupling, |d| {
+        for role in ["epw-g", "qe-g"] {
+            let section = format!("Path coupling task · {role}");
+            d.set(&section, "Status", "validation failed");
+            d.set(&section, "Validation status", "failed");
+            d.set(
+                &section,
+                "Failure",
+                "printed electronic energies cannot resolve the selected degenerate group",
+            );
+        }
+        Ok(())
+    })
+    .unwrap();
+    success(c.stage_submit("path-coupling", false));
+    let doc = logs::read(&c.root.join("run"), Step::PathCoupling).unwrap();
+    for role in ["epw-g", "qe-g"] {
+        let section = format!("Path coupling task · {role}");
+        assert_eq!(doc.get(&section, "Status"), Some("completed"));
+        assert_eq!(doc.get(&section, "Validation status"), Some("completed"));
+        assert!(doc.get(&section, "Failure").is_none());
+    }
+    assert_eq!(calls(&c), before);
+    assert_eq!(fs::read(c.root.join("submissions")).unwrap(), submissions);
 }
 
 #[test]
@@ -363,7 +470,10 @@ fn path_0078_wrong_initial_k_refuses_qe_but_keeps_other_branches() {
     let out = c.stage_submit("path-coupling", false);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("absent from the actual SCF sampling"));
-    assert!(!logs::read(&c.root.join("run"), Step::PathCoupling).unwrap().sections.contains_key("Path coupling task · qe-g"));
+    assert!(!logs::read(&c.root.join("run"), Step::PathCoupling)
+        .unwrap()
+        .sections
+        .contains_key("Path coupling task · qe-g"));
     run(&c, &["epw-g", "epw-nesting"]);
     assert_eq!(calls(&c).lines().count(), 2);
     assert!(c

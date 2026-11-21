@@ -39,6 +39,9 @@ fn ready(cfg: &Config, role: &str) -> Result<bool> {
                 log::update(&cfg.work_dir, STEP, |d| {
                     d.set(&label(role), "Status", "completed");
                     d.set(&label(role), "Validation status", "completed");
+                    if let Some(fields) = d.sections.get_mut(&label(role)) {
+                        fields.remove("Failure");
+                    }
                     Ok(())
                 })?;
             }
@@ -231,9 +234,8 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
         })?;
         doc.get(&section, "Inputs prepared") == Some("true")
     };
-    let _inputs = prepared.then(|| {
-        crate::foundation::reuse_prepare::Consume::enter(vec![dir.clone()])
-    });
+    let _inputs =
+        prepared.then(|| crate::foundation::reuse_prepare::Consume::enter(vec![dir.clone()]));
     let result = if role == "finalize" {
         finish(&cfg)
     } else {

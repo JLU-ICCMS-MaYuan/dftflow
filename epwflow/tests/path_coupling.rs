@@ -5,10 +5,7 @@ use epwflow::{
         stages::{self, Step},
         store,
     },
-    path_coupling::{
-        collect, parse,
-        request::{self, Request},
-    },
+    path_coupling::{collect, parse, request},
 };
 use serde_json::json;
 use std::fs;
@@ -136,6 +133,50 @@ const NEW: &str =
 const SPIN:&str="ibnd jbnd ispn imode enk[eV] enk+q[eV] omega(q)[meV] |g_sym|[meV] |g|[meV] Re(g)[meV] Im(g)[meV]";
 
 #[test]
+fn literal_native_matrix_ignores_unused_energy_frequency_and_complex_columns() {
+    for (header, spin) in [(OLD, false), (NEW, false), (SPIN, true)] {
+        let text = table(header, spin, 2, 3)
+            .lines()
+            .map(|line| {
+                let mut columns = line
+                    .split_whitespace()
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>();
+                if columns.first().is_some_and(|v| v.parse::<usize>().is_ok()) {
+                    let shift = usize::from(spin);
+                    for column in [3 + shift, 4 + shift, 5 + shift] {
+                        columns[column] = "not-read".into();
+                    }
+                    for column in &mut columns[7 + shift..] {
+                        *column = "unused".into();
+                    }
+                    columns.join(" ")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let text = if spin {
+            text.replace("Program EPW v.6.1", "Program PHONON v.7.6")
+        } else {
+            text
+        };
+        let data = parse::matrix(&text, !spin, &[[0.; 3]], [0.; 3], 2, 3).unwrap();
+        assert_eq!(data.points[0].rows.len(), 12);
+        assert!(data.points[0].rows.iter().all(|r| r.g_sym_mev == 2.5));
+    }
+}
+
+#[test]
+fn literal_native_matrix_accepts_adjacent_printed_energies_without_reconstructing_groups() {
+    let request = request::load(&with_path()).unwrap();
+    let text = table(NEW, false, 2, 2).replace("0.4", "0.2001");
+    let data = parse::matrix(&text, true, &[[0.; 3]], [0.; 3], 2, 2).unwrap();
+    collect::validate_objects(&request, "epw-g", &data).unwrap();
+}
+
+#[test]
 fn optional_configuration_roundtrips_and_keeps_legacy_keys_and_default_target() {
     let mut old = cfg();
     old.kpath = Some("KPATH.in".into());
@@ -183,8 +224,13 @@ fn optional_configuration_roundtrips_and_keeps_legacy_keys_and_default_target() 
     let mut old_render = old.clone();
     old_render.programs.epw.path = render.programs.epw.path.clone();
     let old_input = epwflow::interpolation::epw_config::EpwConfig::from_config(&old_render)
-        .unwrap().coarse_model_input("./out", "./save").unwrap();
-    assert_eq!(input, old_input, "Adding optional stage 9 must preserve the existing coarse-model input");
+        .unwrap()
+        .coarse_model_input("./out", "./save")
+        .unwrap();
+    assert_eq!(
+        input, old_input,
+        "Adding optional stage 9 must preserve the existing coarse-model input"
+    );
     assert!(!input.contains("prtgkk = .true."));
     fs::remove_dir_all(root).unwrap();
 }
@@ -243,21 +289,20 @@ fn explicit_objects_grids_fermi_and_unknown_settings_are_strict() {
 }
 
 #[test]
-fn matrix_headers_select_symmetrized_value_and_preserve_raw_components() {
+fn matrix_headers_select_only_the_native_symmetrized_value() {
     for header in [OLD, NEW] {
         let data =
             parse::matrix(&table(header, false, 2, 3), true, &[[0.; 3]], [0.; 3], 2, 3).unwrap();
         assert_eq!(data.points[0].rows.len(), 12);
         assert_eq!(data.points[0].rows[0].g_sym_mev, 2.5);
-        assert_eq!(
-            data.points[0].rows[0].raw_mev,
-            if header == NEW { Some(9.) } else { None }
-        );
+        let row = serde_json::to_value(&data.points[0].rows[0]).unwrap();
+        assert_eq!(row.as_object().unwrap().len(), 5);
+        assert!(row.get("enk_ev").is_none() && row.get("omega_mev").is_none());
     }
     let text = table(SPIN, true, 2, 3).replace("Program EPW v.6.1", "Program PHONON v.7.6");
     let data = parse::matrix(&text, false, &[[0.; 3]], [0.; 3], 2, 3).unwrap();
     assert_eq!(data.points[0].rows[0].spin, 1);
-    assert_eq!(data.points[0].rows[0].im_mev, Some(7.));
+    assert_eq!(data.points[0].rows[0].g_sym_mev, 2.5);
 }
 
 #[test]
@@ -289,8 +334,8 @@ fn matrix_refuses_truncation_missing_or_duplicate_objects_coordinates_and_nan() 
 }
 
 #[test]
-fn complete_groups_are_required_and_frequency_zeros_retain_invalid_state() {
-    let mut request:Request=serde_json::from_value(json!({"epw_points_per_edge":2,"qe_points_per_edge":2,"nesting_points_per_edge":2,"fermi_source":"coarse","band_pairs":[{"qe":[1,1],"epw":[1,1]}],"mode_pairs":[[1,1]]})).unwrap();
+fn explicit_objects_are_required_without_reconstructing_degenerate_groups() {
+    let request = request::load(&with_path()).unwrap();
     let data = parse::matrix(
         &table(NEW, false, 2, 2).replace("0.4", "0.2"),
         true,
@@ -301,37 +346,27 @@ fn complete_groups_are_required_and_frequency_zeros_retain_invalid_state() {
     )
     .unwrap();
     collect::validate_objects(&request, "epw-g", &data).unwrap();
-    let mut inconsistent = data.clone();
-    inconsistent.points[0]
+    let mut different = data.clone();
+    different.points[0]
         .rows
         .iter_mut()
         .find(|r| r.ibnd == 2 && r.jbnd == 2 && r.mode == 1)
         .unwrap()
         .g_sym_mev += 1.;
-    assert!(collect::validate_objects(&request, "epw-g", &inconsistent).is_err());
-    request.band_pairs = (1..=2)
-        .flat_map(|i| {
-            (1..=2).map(move |j| request::BandPair {
-                qe: [i, j],
-                epw: [i, j],
-            })
-        })
-        .collect();
-    collect::validate_objects(&request, "epw-g", &data).unwrap();
-    let ambiguous = table(NEW, false, 2, 2).replace("0.4", "0.2001");
-    assert!(collect::validate_objects(
-        &request,
-        "epw-g",
-        &parse::matrix(&ambiguous, true, &[[0.; 3]], [0.; 3], 2, 2).unwrap()
-    )
-    .is_err());
-    let text = table(NEW, false, 1, 1).replace("0.2 0.2 3 2.5", "0.2 0.2 -0.01 0.0");
-    let row = &parse::matrix(&text, true, &[[0.; 3]], [0.; 3], 1, 1)
-        .unwrap()
-        .points[0]
-        .rows[0];
-    assert_eq!(row.g_sym_mev, 0.);
-    assert!(row.frequency_status.starts_with("imaginary"));
+    // 不按能量重建组，不以不同对象的原生 g 值否决所选曲线。
+    collect::validate_objects(&request, "epw-g", &different).unwrap();
+    let mut missing = data;
+    missing.points[0]
+        .rows
+        .retain(|r| !(r.ibnd == 1 && r.jbnd == 1 && r.mode == 1));
+    assert!(collect::validate_objects(&request, "epw-g", &missing).is_err());
+    for omega in ["-0.01", "0", "0.00001", "3"] {
+        let text =
+            table(NEW, false, 1, 1).replace("0.2 0.2 3 2.5", &format!("0.2 0.2 {omega} 0.0"));
+        let data = parse::matrix(&text, true, &[[0.; 3]], [0.; 3], 1, 1).unwrap();
+        assert_eq!(data.points[0].rows[0].g_sym_mev, 0.);
+        collect::validate_objects(&request, "epw-g", &data).unwrap();
+    }
 }
 
 #[test]
@@ -364,7 +399,7 @@ fn nesting_preserves_raw_label_and_rejects_missing_duplicate_or_nonfinite_points
         .rows
         .iter()
         .filter(|r| r.mode == 1)
-        .all(|r| r.omega_mev < 0. && r.g_sym_mev == 0. && r.frequency_status != "valid"));
+        .all(|r| r.g_sym_mev == 0.));
 }
 
 #[test]

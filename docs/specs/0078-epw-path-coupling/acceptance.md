@@ -72,3 +72,55 @@ Codex 执行器和 Claude 只读审查均经用户指定的 Delegater 调用。�
 完整高对称路径配置最初准备在忽略目录 `docs/local/0078-stage9-validation/input-full-path.toml`，沿用原八阶段科学设置，通过固定入口 `--check`，没有提交完整路径计算。随后按用户要求将第 9 步设置合并到 `examples/MgB2/ubuntu/input.toml`，删除独立附加段文件，使用统一完整输入；原有第 1～8 步科学参数保持不变。合并后的完整输入也通过已安装入口的 `--check`；TOML 参数对比、README 命令语法和相关本地链接检查通过，未新增科学作业。
 
 Gitee 已关联 IKWRVF；未推送源代码，Issue 指向远程 Spec 的实际访问核验仍未完成，不关闭平台 Issue。原软件历史失败及依赖本地资料的失败不算通过，不能把本次局部和真实验证表述为整仓库全绿。
+
+## 2026-11-21：忠实绘图范围调整与完整路径复用验证
+
+本节对应用户已确认的 FR-003／004／014、SC-001～003／005／006 和 T018～T021，替代早期将电子态简并组、打印精度和声子频率作为绘图门槛的实现约定；前文 2026-11-20 的小规模科学验收保留历史事实。
+
+### 先失败与修复
+
+新增两个解析回归，在旧实现上分别以 `invalid native number not-read` 和 `printed electronic energies cannot resolve the selected degenerate group` 失败；新增公开 CLI 回归也在旧实现上因读取不需要的能量列失败。修复后，解析只转换带号、自旋、模式及原生 `|g_sym|`，不转换能量、频率或未使用复数分量，不重建简并组、不比较双方平均空间、不按频率删点或断线。原生零值照画，曲线只按物理路径分段。
+
+新包版本 2 只导出绘图需要的矩阵元字段；旧版本 1 的额外字段自动忽略。回归实际覆盖负频／零频／近零频率下的零与非零耦合点、旧包中的旧频率状态与阈值、不同电子能量／平均空间，以及科学程序、结构、路径和模型离线后的重绘。旧核验失败但科学完成的分支可重新核验并清除过期 Failure，不重新提交科学任务。
+
+### 本轮软件验证
+
+```bash
+bash "scripts/build-native.sh" test --release -p epwflow --test path_coupling --test native_outputs --test flat_stage_config --locked --jobs 6
+bash "scripts/build-native.sh" test --release -p epwflow --test three_stage_execution path_coupling_0078 --locked --jobs 6
+bash "scripts/build-native.sh" build --release -p epwflow --bins --locked --jobs 6
+```
+
+- 配置 7 项、原生输出 12 项、第 9 步解析 15 项：共 34 通过、1 既有跳过。跳过项为要求 `EPWFLOW_REAL_FINE_CONFIG` 的 EPW 6.1 细网格读取，不计为通过。
+- 第 9 步公开 CLI／分支／重绘回归 13 项全部通过，包括旧能量核验失败的完成分支重新导出且科学调用／提交次数不增加。
+- release 构建成功，覆盖固定 `bin/epwflow/` 四个命令，四个已安装命令 `--help` 返回 0。没有创建版本目录、旧命令备份或修改原生 QE／EPW。
+- 本轮只运行上述关联回归，不重跑前文已记录存在历史失败的整仓库测试，不宣称整仓库全绿。
+
+### 已有真实完整路径的导出与出图
+
+使用 `examples/MgB2/ubuntu/input.toml` 和此前已完成的三个科学分支，运行已安装入口：
+
+```bash
+bin/epwflow/epw_wannier -c "examples/MgB2/ubuntu/input.toml" --stage path-coupling -s
+bin/epwflow/epw_wannier -c "examples/MgB2/ubuntu/input.toml" --stage path-coupling --plot
+```
+
+第一次调用仅复用并重新核验导出；本地验证进程另设拒绝 `sbatch` 的 PATH 守卫，未发生提交尝试。第二次只从保存包重绘。未执行新的 PW／PH／EPW 科学计算，也未改原生输入、模型、窗口、展宽、带对或模式。
+
+| 分支 | q 点 | 原生数值核对 | 曲线点 |
+| --- | ---: | --- | ---: |
+| qe-g | 39 | 50544 条矩阵元的 JSON／CSV 值逐条与原生日志一致 | 39 |
+| epw-g | 183 | 41175 条矩阵元的 JSON／CSV 值逐条与原生日志一致 | 183 |
+| epw-nesting | 183 | 全部原生嵌套值一致 | 183 |
+
+矩阵元图 QE `(7,7)` 实线先绘、EPW `(3,3)` 虚线后绘，均为模式 8，双方各自全部路径点保留；完整打印表中的 91719 条耦合值没有重算、重采样或修改。真实所选曲线没有原生零值，零值保留由端到端回归单独覆盖，不将不存在的零点计为真实样本。
+
+两图均生成 SVG／PNG／PDF。实际查看了矩阵元 PNG 和 PDF 渲染，原生采样及两侧曲线均存在；原路径不连续段之间保留分段。明确选择的 21 份原生输入／输出、点文件、上游状态与 `.jobs` 回执 SHA-256 前后一致；没有读取或核验电荷密度和原始波函数。阶段主状态和三个科学分支均为 completed，原失败 Slurm 收尾作业的历史回执保留，不冒充其原作业重新成功。
+
+原始执行日志、验证脚本、逐点核对摘要及 PDF 渲染留在忽略目录 `docs/local/0078-native-plot-20261121/`，核心摘要为 `verification.json`、`unit-tests.log`、`stage9-tests.log`、`build-install.log`、`installed-existing-data.log`、`installed-redraw.log`。结果仍在 `examples/MgB2/ubuntu/run/results/9.epw-path-coupling/`，不把计算数据加入 Git。
+
+### 文档与发布边界
+
+已更新既有 Gitee 0078 的需求、异常边界和验收，回读确认正文一致并保留唯一 `type-feature`；Spec、Plan、研究、契约、任务、核对表、使用说明、Overview 及现有流程图同步。当前实现删除不需要的解析与核验，复用原有绘图／恢复链，不新增物理判断开关或第二套计算流程，符合 KISS／YAGNI；新旧包共享读取和绘图路径，避免重复维护。
+
+上述验证只证明原生数值的忠实导出和绘制，不证明物理同态、平均空间一致或网格收敛。仅自动提交本任务文件，不推送；Gitee 远程 Spec 发布访问核验仍未完成，因此 Issue 保持开放。

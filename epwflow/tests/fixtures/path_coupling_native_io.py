@@ -64,6 +64,11 @@ for iq, q in enumerate(points, 1):
         for j in range(1, bands + 1):
             for mode in range(1, 7):
                 omega = -0.1 if mode == 1 else mode * 3.0
-                print(i, j, *([1] if spin else []), mode, i * 0.2, j * 0.2 + iq * 0.01, omega, 0.0 if omega < 0 else mode + iq * 0.1, 80, 60, 50)
+                if (root / 'literal-matrix').exists():
+                    # 原生数值原样出图；频率依次为负、零、近零和正值，不决定耦合曲线。
+                    omega = [-0.1, 0.0, 0.00001, 3.0][min(iq - 1, 3)]
+                    print(i, j, *([1] if spin else []), mode, 'not-read', 'not-read', omega, 0.0 if iq == 1 else mode + iq * 0.1, 80, 60, 50)
+                else:
+                    print(i, j, *([1] if spin else []), mode, i * 0.2, j * 0.2 + iq * 0.01, omega, 0.0 if omega < 0 else mode + iq * 0.1, 80, 60, 50)
     print('-' * 78)
 print('JOB DONE.' if role == 'qe-g' else 'Total program execution\nEPW : 1s CPU 2s WALL')
