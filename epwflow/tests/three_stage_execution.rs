@@ -1955,3 +1955,5 @@ mod superconductivity_plot_0076;
 mod path_coupling_0078;
 #[path = "support/reuse_before_submit_0079.rs"]
 mod reuse_before_submit_0079;
+#[path = "support/path_coupling_optional_qe.rs"]
+mod path_coupling_optional_qe;

@@ -78,3 +78,9 @@ run/
 ## 结果包版本与兼容
 
 新导出使用 schema_version=2；矩阵元 CSV 为 `point,segment,distance_2pi_alat,q1_crystal,q2_crystal,q3_crystal,ibnd,jbnd,spin,mode,g_sym_meV`，JSON 行为 `ibnd,jbnd,spin,mode,g_sym_mev`。嵌套数值契约不变。读取旧 schema_version=1 时忽略能量、频率、频率状态、复数分量和声学阈值；原生路径、对象与耦合数值仍核验。兼容读取不回写旧科学数据，不声明物理同态、平均空间一致或稳定性。
+
+## QE 调用段作为可选开关
+
+保留上述 `qe_g` 表时启用直接 QE 分支，`qe_points_per_edge` 必填且在 1～100000 内。删除整个 `[stages."9.epw-path-coupling".qe_g]` 表及其字段时关闭该分支，此时 `qe_points_per_edge` 可省略；只删除表头会令 `tr2_ph` 落入前一个表，不能这样关闭。空表仍视为启用，会报告缺少 `tr2_ph`。EPW 与 nesting 表仍必填，不使用额外 `enabled` 参数。
+
+关闭时目录只需 `epw-g` 与 `epw-nesting`，结果只需两份数值包及两图；`matrix-elements` 图中只出现 EPW。已有 `qe-g` 工作目录／数值包保留但不读取、不叠加。`band_pairs` 和 `mode_pairs` 格式不变，单侧图使用 EPW 带号及每对的第二个模式。恢复和重绘沿用当前配置；启用时依旧严格要求 QE 成功，活动／未知旧 QE 回执不能被配置关闭绕过。

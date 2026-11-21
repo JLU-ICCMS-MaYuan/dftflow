@@ -1,5 +1,5 @@
-//! 三个独立科学分支与 afterany 收尾，复用第六步回执、锁和原生执行边界。
-use super::{collect, inputs, plot, request, BRANCHES};
+//! 按配置选择独立科学分支与 afterany 收尾，复用第六步回执、锁和原生执行边界。
+use super::{collect, inputs, plot, request};
 use crate::foundation::{
     coarse_parallel, config::Config, native_jobs, readable_state as log, slurm, stages::Step,
     store, workspace,
@@ -110,7 +110,7 @@ pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
     })?;
     let mut jobs = vec![];
     let mut errors = vec![];
-    for role in BRANCHES {
+    for role in request::branches(&cfg) {
         let valid = match ready(&cfg, role) {
             Ok(v) => v,
             Err(_) if resume => false,
@@ -181,6 +181,10 @@ pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Re
         "configuration: unknown stage 9 task {role}"
     );
     let cfg = log::load_config(config)?;
+    ensure!(
+        role == "finalize" || request::branches(&cfg).any(|selected| selected == role),
+        "configuration: stage 9 task {role} is disabled"
+    );
     crate::foundation::run_state::ready(&cfg.work_dir)?;
     let _config = log::ExecutionConfig::enter(&cfg.work_dir, config);
     let dir = if role == "finalize" {
@@ -401,7 +405,7 @@ fn execute(cfg: &Config, role: &str, resume: bool) -> Result<()> {
 fn finish(cfg: &Config) -> Result<()> {
     let mut failures = vec![];
     let mut valid = std::collections::BTreeSet::new();
-    for role in BRANCHES {
+    for role in request::branches(cfg) {
         match ready(cfg, role).and_then(|ready| {
             ensure!(
                 ready,
@@ -422,7 +426,7 @@ fn finish(cfg: &Config) -> Result<()> {
             failures.push(format!("{e:#}"));
         }
     }
-    if valid.contains("epw-g") && valid.contains("qe-g") {
+    if valid.contains("epw-g") && (!request::qe_enabled(cfg) || valid.contains("qe-g")) {
         if let Err(e) = plot::automatic(cfg, "matrix") {
             failures.push(format!("{e:#}"));
         }
@@ -463,7 +467,7 @@ fn finish(cfg: &Config) -> Result<()> {
 
 pub(crate) fn run_tasks(cfg: &Config) -> Result<()> {
     let mut failures = vec![];
-    for role in BRANCHES {
+    for role in request::branches(cfg) {
         if ready(cfg, role).unwrap_or(false) {
             log::report_reuse(cfg, STEP, Some(role));
             continue;
@@ -501,7 +505,7 @@ pub(crate) fn run_local(config: &Path, resume: bool) -> Result<()> {
     let version = log::backup_config(config)?;
     log::register_config(&cfg, config, &version)?;
     let _config = log::ExecutionConfig::enter(&cfg.work_dir, &version);
-    for role in BRANCHES {
+    for role in request::branches(&cfg) {
         ensure!(
             resume || log::read(&cfg.work_dir, STEP)?.get(&label(role), "Status") != Some("failed"),
             "execution_failed: stage 9 {role} failed; use --resume -r"

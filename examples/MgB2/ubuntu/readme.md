@@ -116,9 +116,11 @@ epw_wannier -c "input.toml" --stage path-coupling --plot
 | `run/epw-state/` | 阶段状态与日志 |
 | `run/results/` | 按阶段发布的数据和图表 |
 
-超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。第 9 步两图位于 `run/results/9.epw-path-coupling/`，文件主名为 `matrix-elements`、`nesting`，另保存三份子任务 CSV／JSON 及重绘数据；阶段日志为 `run/epw-state/9.epw-path-coupling.log`。Slurm 成功退出不能代替科学收敛检查。原生计算数据和本机临时验证配置不纳入 Git，第 9 步设置统一保存在 `input.toml`。
+超导分析图位于 `run/results/8.epw-superconductivity/` 下对应参数与方法目录，格式为 SVG／PNG／PDF；具体图表取决于实际生成的原生数据。第 9 步两图位于 `run/results/9.epw-path-coupling/`，文件主名为 `matrix-elements`、`nesting`，另保存已启用子任务的 CSV／JSON 及重绘数据；阶段日志为 `run/epw-state/9.epw-path-coupling.log`。Slurm 成功退出不能代替科学收敛检查。原生计算数据和本机临时验证配置不纳入 Git，第 9 步设置统一保存在 `input.toml`。
 
 ## 参考文献
 
 - H. Mori，*Calculations of superconducting Tc*，EPW School 2024，Tutorial Wed.9。
 - Phys. Rev. B **87**，024505（2013），Migdal-Eliashberg 理论。
+
+第 9 步若只需要 EPW 矩阵元与费米面 nesting，从 `input.toml` 删除整个 `[stages."9.epw-path-coupling".qe_g]` 表及其参数，`qe_points_per_edge` 也可删除。保留其他第 9 步设置和现有命令即可；两项成功生成两图后阶段完成。当前示例保留 QE 对比参数用于演示，重新加入该段与合法采样即可启用 QE 对比；旧 QE 结果保留，关闭时不进入图中。

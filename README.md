@@ -12,7 +12,7 @@ EPW 可在 `[baseparams]` 一次填写 `fermi_source = "f2"`（或 `"fine_fixed_
 
 EPW 的 SCF、NSCF 及 electronic 路径数据完成核验后即时生成 `*-band-ranges.png`，用于检查逐带能量范围、四窗口和冻结态容量；位置及补图方式见 [三阶段诊断说明](docs/overview/epwflow/usage.md)。
 
-可选第 9 步由 `epw_wannier --stage path-coupling` 计算路径上的 QE／EPW 矩阵元对比和 EPW 费米面嵌套，不要求先完成第 7、8 步；矩阵元图直接展示所选原生 `|g_sym|`，不按电子能量或声子频率筛选；输入、两张图及已验证边界见[第 9 步说明](docs/overview/epwflow/path-coupling.md)。
+可选第 9 步由 `epw_wannier --stage path-coupling` 计算路径上的 EPW 矩阵元和费米面嵌套；配置 `qe_g` 调用段时增加 QE 直接计算与对比叠图，不要求先完成第 7、8 步；矩阵元图直接展示所选原生 `|g_sym|`，不按电子能量或声子频率筛选；输入、两张图及已验证边界见[第 9 步说明](docs/overview/epwflow/path-coupling.md)。
 
 ## 分支约定
 

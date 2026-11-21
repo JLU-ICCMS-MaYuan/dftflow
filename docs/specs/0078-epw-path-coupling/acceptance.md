@@ -124,3 +124,34 @@ bin/epwflow/epw_wannier -c "examples/MgB2/ubuntu/input.toml" --stage path-coupli
 已更新既有 Gitee 0078 的需求、异常边界和验收，回读确认正文一致并保留唯一 `type-feature`；Spec、Plan、研究、契约、任务、核对表、使用说明、Overview 及现有流程图同步。当前实现删除不需要的解析与核验，复用原有绘图／恢复链，不新增物理判断开关或第二套计算流程，符合 KISS／YAGNI；新旧包共享读取和绘图路径，避免重复维护。
 
 上述验证只证明原生数值的忠实导出和绘制，不证明物理同态、平均空间一致或网格收敛。仅自动提交本任务文件，不推送；Gitee 远程 Spec 发布访问核验仍未完成，因此 Issue 保持开放。
+
+## 2026-11-21 QE 分支可选
+
+用户已确认以 `qe_g` 配置段存在性为开关（FR-020～023／SC-010～011）。配置省略该段时只运行 EPW 矩阵元和 nesting，QE 采样可省略；配置往返不补回 QE 段。输入准备、调度、恢复、核验与收尾共用分支选择，单侧图不读取旧 QE 包，活动／未知旧作业保护继续检查全角色。没有增加第二个开关或新的科学计算流程，保持 KISS／DRY。
+
+### 复现与软件验证
+
+修改前，已安装命令对省略 QE 段的配置返回 `requires only epw_g, qe_g and nesting`；新增公开入口用例同样在反序列化阶段失败，科学任务尚未开始。
+
+最终验证命令：
+
+```bash
+bash "scripts/build-native.sh" test -p epwflow --test path_coupling_optional_config --test path_coupling --test flat_stage_config --test native_outputs --locked -j 2
+bash "scripts/build-native.sh" test -p epwflow --test three_stage_execution path_coupling --locked -j 2
+```
+
+第一条 38 项通过，1 项既有真实 fine 数据环境用例跳过；第二条 16 项通过。合计 54 项通过，1 项跳过；新增加的 4 项配置和 3 项公开进程回归全部通过。覆盖省略 QE 表／采样、配置往返、仅采样不启用 QE、显式空表与缺少采样报错、两项科学任务与收尾、实际零 QE 调用、两图及完成状态、恢复不追加科学调用、无程序／结构／模型的现场重绘、损坏旧 QE 包不被读取或删除、重新启用复用有效结果，以及关闭配置仍保护旧活动 QE 作业。原三分支、失败恢复和旧包重绘回归继续通过。
+
+另一次较宽范围进程回归为 121 通过、101 失败、2 跳过；其中 100 个旧用例失败名均属于既有 106 项失败基线，另外一项是本轮初次测试把 `finalize` 与 `Stage allocation` 的同一作业号重复计数。该断言已改为统计唯一作业号，上述最终 16 项回归验证修正通过；没有通过删除或忽略用例绕过失败。宽范围历史失败不算通过，本轮不宣称整仓库全绿。逐名比较和原始记录位于忽略目录 `docs/local/0078-optional-qe-20261121/`。
+
+### 已有 MgB₂ 数值的单侧出图
+
+只复制 Ubuntu 已导出的 `epw-g.json` 和 `epw-nesting.json` 到隔离结果目录，不提供 `qe-g.json`，并让科学程序、结构及路径文件不可用。运行 `--stage path-coupling --plot` 后，两图均产生 SVG／PNG／PDF；矩阵元图仅有 EPW 曲线，按三个原始路径分段共保留 183 个点，带对 `(3,3)`、模式 8。已实际查看 PNG。两个来源 JSON 的 SHA-256 保持不变；没有读取密度或原始波函数、修改原运行目录、提交 Slurm 或启动新的科学计算。
+
+该项验证证明已保存结果可独立重绘，不代替新的 QE／EPW 科学精度或网格收敛验收。隔离配置、结果和图保存在 `docs/local/0078-optional-qe-20261121/real-epw-only/`，不纳入 Git。固定入口的发布版本构建与安装核验单独追加，不把调试版出图视为安装验证。
+
+### 固定入口与交付
+
+`bash "scripts/build-native.sh" build --release -p epwflow --bins --locked -j 2` 成功，按既有发布机制覆盖 `epw_wannier`、`epw_phonon`、`epw_superconductivity` 和 `epw_clear` 的固定入口；不保留旧命令或建立编译版本目录。已安装的 `bin/epwflow/epw_wannier` 对真实 Ubuntu 配置的省略 QE 临时副本执行 `--stage path-coupling --check` 返回 `configured`；临时配置随后删除，原输入不改写。已安装入口也在上述隔离的仅 EPW 结果上完成三格式重绘，来源数值包未变。
+
+Gitee 0078／IKWRVF 已追加完整原话、实际“确认”答复、可选开关与验收要求，并核对唯一 `type-feature` 标签及开放状态；验证证据据实回写。本地 Spec 尚未推送，远程发布和双向链接核验仍未完成，Issue 不关闭。只提交本轮功能及文档差异，保留工作区原有 `epw_experience.md` 修改。当前 Ubuntu 示例继续保留 QE 对比参数，关闭方法已写入使用说明，不代用户改变现行科学设置。

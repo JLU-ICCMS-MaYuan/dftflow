@@ -18,7 +18,8 @@ pub struct Request {
     #[serde(default)]
     pub k: [f64; 3],
     pub epw_points_per_edge: usize,
-    pub qe_points_per_edge: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qe_points_per_edge: Option<usize>,
     pub nesting_points_per_edge: usize,
     pub fermi_source: String,
     pub band_pairs: Vec<BandPair>,
@@ -35,13 +36,13 @@ pub(crate) fn take_public(d: &mut Document) -> Result<Option<Value>> {
     };
     let settings = stage
         .as_object()
-        .context("configuration: stage 9 requires three call tables")?;
+        .context("configuration: stage 9 requires native call tables")?;
     ensure!(
-        settings.len() == 3
-            && ["epw_g", "qe_g", "nesting"]
+        settings.keys().all(|k| ["epw_g", "qe_g", "nesting"].contains(&k.as_str()))
+            && ["epw_g", "nesting"]
                 .iter()
                 .all(|k| settings.contains_key(*k)),
-        "configuration: stages.{STAGE} requires only epw_g, qe_g and nesting"
+        "configuration: stages.{STAGE} requires epw_g and nesting; qe_g is optional; other calls are unsupported"
     );
     let workflow = d.workflow.remove(STAGE).context(
         "configuration: workflow.9.epw-path-coupling required; select physical objects explicitly",
@@ -54,7 +55,10 @@ pub(crate) fn take_public(d: &mut Document) -> Result<Option<Value>> {
         ("qe_g", "ph", "INPUTPH"),
         ("nesting", "epw", "INPUTEPW"),
     ] {
-        let mut call = settings[name]
+        let Some(settings) = settings.get(name) else {
+            continue;
+        };
+        let mut call = settings
             .as_object()
             .context("configuration: stage 9 native call must be a flat table")?
             .clone();
@@ -80,6 +84,9 @@ pub(crate) fn restore_public(d: &mut Document, stage: Value) -> Result<()> {
         ("qe_g", "ph", "INPUTPH"),
         ("nesting", "epw", "INPUTEPW"),
     ] {
+        if stage.get(name).is_none() {
+            continue;
+        }
         public[name] = stage[name][program][section].clone();
     }
     let mut workflow = stage["workflow"].clone();
@@ -96,6 +103,7 @@ pub fn load(cfg: &Config) -> Result<Request> {
     let stage: Value = cfg
         .native_value(&[STAGE])
         .context("configuration: optional stage 9 is not configured")?;
+    let qe_selected = stage.get("qe_g").is_some();
     let mut workflow = stage["workflow"].clone();
     workflow
         .as_object_mut()
@@ -108,14 +116,15 @@ pub fn load(cfg: &Config) -> Result<Request> {
         "configuration: stage 9 requires finite crystal k and kpath"
     );
     ensure!(
-        [
-            r.epw_points_per_edge,
-            r.qe_points_per_edge,
-            r.nesting_points_per_edge
-        ]
-        .iter()
-        .all(|n| *n > 0 && *n <= 100000),
+        [r.epw_points_per_edge, r.nesting_points_per_edge]
+            .iter()
+            .all(|n| *n > 0 && *n <= 100000),
         "configuration: stage 9 points_per_edge must be in 1..100000"
+    );
+    ensure!(
+        (!qe_selected || r.qe_points_per_edge.is_some())
+            && r.qe_points_per_edge.is_none_or(|n| n > 0 && n <= 100000),
+        "configuration: stage 9 qe_points_per_edge must be in 1..100000 when qe_g is configured"
     );
     ensure!(
         ["f2", "coarse", "scf", "explicit"].contains(&r.fermi_source.as_str()),
@@ -152,6 +161,9 @@ pub fn load(cfg: &Config) -> Result<Request> {
         ("qe_g", "ph", "INPUTPH"),
         ("nesting", "epw", "INPUTEPW"),
     ] {
+        if name == "qe_g" && !qe_selected {
+            continue;
+        }
         let call = &stage[name][program];
         crate::foundation::native_config::validate_node(
             call,
@@ -242,4 +254,17 @@ pub fn load(cfg: &Config) -> Result<Request> {
         "configuration: stage 9 nesting requires an independent dense integer nkf grid"
     );
     Ok(r)
+}
+
+/// 调用段是唯一开关；不从历史结果或 QE 采样字段推断是否启用。
+pub fn qe_enabled(cfg: &Config) -> bool {
+    cfg.native_value::<Value>(&[STAGE])
+        .is_ok_and(|stage| stage.get("qe_g").is_some())
+}
+
+pub fn branches(cfg: &Config) -> impl Iterator<Item = &'static str> {
+    let qe = qe_enabled(cfg);
+    super::BRANCHES
+        .into_iter()
+        .filter(move |role| *role != "qe-g" || qe)
 }

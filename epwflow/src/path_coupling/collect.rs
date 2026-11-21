@@ -2,7 +2,7 @@
 use super::{
     inputs, parse,
     request::{self, Request},
-    BRANCHES, STAGE,
+    STAGE,
 };
 use crate::{
     foundation::{config::Config, store},
@@ -208,7 +208,7 @@ pub fn export(cfg: &Config, role: &str) -> Result<Bundle> {
 }
 
 pub fn validate(cfg: &Config) -> Result<()> {
-    for role in BRANCHES {
+    for role in request::branches(cfg) {
         read(cfg, role)?;
     }
     Ok(())

@@ -734,18 +734,22 @@ epw_superconductivity --plot-only --config "input.toml"
 
 ### 输入文件
 
-本步为可选诊断，源码入口是 `epw_wannier --stage path-coupling`。直接使用第 1 步 SCF 保存树和完成日志、第 6 步已完成模型与批次记录、`KPATH.in`。`fermi_source="f2"` 时另读取第 2 步 XML；`coarse` 从粗模型取值，`scf` 从 SCF 取值，`explicit` 要在两个 EPW 调用中分别给出原生 `fermi_energy`（eV）。不隐式补算第 1～8 步。
+本步为可选诊断，源码入口是 `epw_wannier --stage path-coupling`。QE 分支使用第 1 步 SCF 保存树和完成日志；EPW 分支使用第 6 步已完成模型与批次记录、`KPATH.in`。`fermi_source="f2"` 时另读取第 2 步 XML；`coarse` 从粗模型取值，`scf` 从 SCF 取值，`explicit` 要在两个 EPW 调用中分别给出原生 `fermi_energy`（eV）。不隐式补算第 1～8 步。
 
-配置包括 `[stages."9.epw-path-coupling".epw_g]`、`.qe_g`、`.nesting` 三个平铺原生调用表和 `[workflow."9.epw-path-coupling"]`。最少明确：
+配置包括 `[stages."9.epw-path-coupling".epw_g]`、`.nesting` 以及可选的 `.qe_g` 平铺原生调用表和 `[workflow."9.epw-path-coupling"]`。最少明确：
 
 - `epw_g.fsthick`、`qe_g.tr2_ph`、`nesting.fsthick/degaussw/nkf` 等所需原生参数。
 - `k`：初始电子晶体坐标，省略为 Γ；必须实际存在于 SCF 采样，所选 QE 带也必须在 SCF 实际带空间中。
-- `epw_points_per_edge`、`qe_points_per_edge`、`nesting_points_per_edge`：三条分支各自路径密度。
+- `epw_points_per_edge`、`qe_points_per_edge`、`nesting_points_per_edge`：各自路径密度，QE 项仅启用时必填。
 - `fermi_source`、`band_pairs = [{qe=[n,m], epw=[n,m]}]`、`mode_pairs = [[qe_mode,epw_mode], ...]`：明确物理对象对应，不按同号自动猜配对。这里的符号必须替换为用户选择的带号／模式号，均从 1 开始。
+
+其中 `.qe_g` 为可选调用段：省略整个表及其字段时，`qe_points_per_edge` 可省略，只计算并绘制 EPW 矩阵元与 nesting，两项成功即可完成第 9 步；保留该段时启用 QE 直接计算与叠图。旧 QE 数据不会删除，也不会在关闭期间混入新图。
 
 完整配置边界见 [0078 契约](../../specs/0078-epw-path-coupling/contracts.md)和[当前配置解析](../../../epwflow/src/path_coupling/request.rs)，示意编号不代表已验证的 MgB₂ 带／模式对应。
 
 ### 代码执行流程
+
+下图展示启用 QE 对比的流程；省略 `qe_g` 后跳过该分支及对应核验，矩阵元图只要求 EPW 有效。
 
 ![第 9 步执行流程图](assets/epwflow-nine-steps/step-09.svg)
 
@@ -816,7 +820,7 @@ epw_wannier -c "input.toml" --stage path-coupling -s
 epw_wannier -c "input.toml" --stage path-coupling --resume -s
 ```
 
-一次提交请求准备三个独立分支及收尾。失败恢复复用同批次、同请求的有效分支，仅补失败或缺失项；模型批次／对象改变会影响相容性。提交未知时停止，不自动补全或重算上游。第 6 步写模型与本步读模型互相保护。
+一次提交请求准备当前启用的独立分支及收尾。失败恢复复用同批次、同请求的有效分支，仅补失败或缺失项；模型批次／对象改变会影响相容性。提交未知时停止，不自动补全或重算上游。第 6 步写模型与本步读模型互相保护。
 
 ### 绘图方法
 

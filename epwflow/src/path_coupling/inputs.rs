@@ -1,5 +1,5 @@
 //! 直接文件接续；EPW 只读共享模型，PH 使用含原始 payload 的独立副本。
-use super::{request, BRANCHES, STAGE};
+use super::{request, STAGE};
 use crate::{
     foundation::{config::Config, layout, stages::Step},
     interpolation::{
@@ -52,7 +52,9 @@ pub fn sampling(
     let r = request::load(cfg)?;
     let intervals = match role {
         "epw-g" => r.epw_points_per_edge,
-        "qe-g" => r.qe_points_per_edge,
+        "qe-g" => r
+            .qe_points_per_edge
+            .context("configuration: stage 9 qe_points_per_edge required for qe-g")?,
         "epw-nesting" => r.nesting_points_per_edge,
         _ => anyhow::bail!("configuration: unknown stage 9 task {role}"),
     };
@@ -224,6 +226,10 @@ pub fn qe_source(cfg: &Config) -> Result<(Geometry, usize)> {
 }
 
 pub fn qe_input(cfg: &Config) -> Result<String> {
+    ensure!(
+        request::qe_enabled(cfg),
+        "configuration: stage 9 qe-g is not configured"
+    );
     let (geometry, _) = qe_source(cfg)?;
     let r = request::load(cfg)?;
     let k = cart(r.k, &geometry.reciprocal);
@@ -258,8 +264,8 @@ pub fn qe_input(cfg: &Config) -> Result<String> {
 
 pub fn prepare(cfg: &Config, role: &str) -> Result<()> {
     ensure!(
-        BRANCHES.contains(&role),
-        "configuration: unknown stage 9 task"
+        request::branches(cfg).any(|selected| selected == role),
+        "configuration: unknown or disabled stage 9 task"
     );
     let dir = directory(cfg, role);
     fs::create_dir_all(&dir)?;
@@ -290,7 +296,7 @@ pub fn prepare(cfg: &Config, role: &str) -> Result<()> {
     Ok(())
 }
 pub fn prepare_all(cfg: &Config) -> Result<()> {
-    for role in BRANCHES {
+    for role in request::branches(cfg) {
         prepare(cfg, role)?;
     }
     Ok(())

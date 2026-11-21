@@ -89,9 +89,14 @@ fn nesting(cfg: &Config) -> Result<Figure> {
     })
 }
 fn matrix(cfg: &Config) -> Result<Figure> {
-    let qe = collect::load_bundle(cfg, "qe-g")?;
     let epw = collect::load_bundle(cfg, "epw-g")?;
-    ensure!(
+    let qe = if request::qe_enabled(cfg) {
+        Some(collect::load_bundle(cfg, "qe-g")?)
+    } else {
+        None
+    };
+    if let Some(qe) = &qe {
+        ensure!(
         qe.model_batch == epw.model_batch && qe.request.k == epw.request.k
             && qe.request.band_pairs == epw.request.band_pairs
             && qe.request.mode_pairs == epw.request.mode_pairs
@@ -99,20 +104,25 @@ fn matrix(cfg: &Config) -> Result<Figure> {
             && qe.ticks.iter().zip(&epw.ticks).all(|(a,b)|a.label==b.label && (a.distance-b.distance).abs() <= 1e-10 * a.distance.abs().max(1.)),
         "input_conflict: stage 9 matrix plot bundles describe different model batches, physical objects or paths"
     );
-    ensure!(
-        qe.reciprocal
-            .iter()
-            .flatten()
-            .zip(epw.reciprocal.iter().flatten())
-            .all(|(a, b)| (a - b).abs() < 1e-7),
-        "input_conflict: stage 9 matrix bundles use different reciprocal lattices"
-    );
+        ensure!(
+            qe.reciprocal
+                .iter()
+                .flatten()
+                .zip(epw.reciprocal.iter().flatten())
+                .all(|(a, b)| (a - b).abs() < 1e-7),
+            "input_conflict: stage 9 matrix bundles use different reciprocal lattices"
+        );
+    }
     let mut curves = vec![];
     let colors = [
         "#222222", "#0066cc", "#d55e00", "#009966", "#cc4477", "#997700",
     ];
     // QE 全部先绘，EPW 虚线全部最后覆盖。
-    for (bundle, is_qe) in [(&qe, true), (&epw, false)] {
+    for (bundle, is_qe) in qe
+        .iter()
+        .map(|bundle| (bundle, true))
+        .chain(std::iter::once((&epw, false)))
+    {
         let data = bundle
             .matrix
             .as_ref()
@@ -180,11 +190,21 @@ fn matrix(cfg: &Config) -> Result<Figure> {
         "data_invalid: selected matrix curves missing; numeric data retained"
     );
     Ok(Figure {
-        title: "QE / EPW electron-phonon matrix elements".into(),
+        title: if qe.is_some() {
+            "QE / EPW electron-phonon matrix elements"
+        } else {
+            "EPW electron-phonon matrix elements"
+        }
+        .into(),
         ylabel: "|g_sym| (meV)".into(),
         curves,
-        labels: labels(&qe),
-        note: "Native |g_sym| values; independent q sampling; user-selected band/mode pairs".into(),
+        labels: labels(&epw),
+        note: if qe.is_some() {
+            "Native |g_sym| values; independent q sampling; user-selected band/mode pairs"
+        } else {
+            "Native EPW |g_sym| values; user-selected bands/modes; QE calculation disabled"
+        }
+        .into(),
     })
 }
 
