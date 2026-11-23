@@ -1044,3 +1044,125 @@ S = R/docs/local/2026-11-19-epw-coarse-repair
 8. 用键中心初始轨道冒充严格元素 PDOS，或以模式编号代替元素声子权重。
 9. 修复一个后处理任务时重算成功 PW／DOS 整条链。
 10. 沿用旧预算账本、其他主机路径或历史 GitHub 分支为当前默认约定。
+
+---
+
+## 本会话补充：进度日志、打印开关与任务状态
+
+核实日期：2026-11-20。本文前部已有其他会话的参数、选窗、网格、绘图和历史问题记录，本节保留本会话的直接原话与后续核对。源码行号对应读取时快照，代码更新后可能变化。证据相对路径均以 `/home/mayuan/code/dftflow` 为根。本次写入不重新编译、不执行科学计算、不提交或取消作业。
+
+本轮先前只读核实时主机为 `mayuan`、Ubuntu 26.04.1 LTS、x86_64；仓库 HEAD 为 `a902a7b9`。写入期间共享仓库又出现了其他任务的提交，因此该 HEAD 仅表示核实时快照。EPW 源码为 `external/q-e` 的 `34246ba0af9741aa90a06e4dcc7b80f26a5760c9`，对应 EPW 6.1。配置中的原生程序为 `/home/mayuan/soft/dftflow-external/bin/epw.x`；第 5 步旧日志记录 EPW 6.0，第 6 步当前日志记录 EPW 6.1，不能描述成统一版本重算。
+
+固定 CLI 的 `--version` 被拒绝，不能据此取得构建版本；`--help` 能显示入口用法。原生 EPW 在本轮交互 shell 中的启动探针因缺少 `libmkl_scalapack_lp64.so.2` 失败，本轮没有激活环境后重试；执行版本的直接证据来自既有原生日志。该探针不能作为以后推荐的版本查询办法。
+
+### LOG-001：`Progression iq (fine)` 的打印条件
+
+- 类型：参数
+- 所属对象：EPW
+- 对话来源：2026-11-20，本会话用户询问“有时候就没有输出 Progression iq (fine)”并指定 `phonon-dos/epw.out`。
+- 适用条件：本机 EPW 6.1 的 `use_wannier` 主插值循环；特殊物理计算路线须另查。
+- 问题或目的：区分没有日志与没有进行计算。
+- 参数或处理办法：`restart_step` 原生默认 100，单位为循环步数；`phonselfen` 原生默认 false。主循环在 `phonselfen=false` 且 `MOD(iqq,restart_step)==0` 时打印；进度行在处理该次循环的主体之前写出，不能把 `100/N` 严格解读成第 100 点已经完成。
+- 原理或根因：`use_wannier.f90:1092-1114` 把打印放在 q 循环内的条件分支。q 点少于 100 或重启剩余区间不包含打印位置时可能没有该行；`phonselfen=true` 会关闭这一路进度提示。`a2f_iso` 走另一计算路线并跳过主循环，不能据缺少主循环日志判断没有科学执行。
+- 核实证据：`external/q-e/EPW/src/readin.f90:554`、`:565`、`use_wannier.f90:1025-1033`、`:1092-1114`。现存 `examples/MgB2/ubuntu/run/6.epw-coarse/phonon-dos/epw.out:168` 为 1728 点，`:170-186` 有 100～1700 的 17 条提示；路径分支为 183 点，只有第 100 点提示。
+- 验证经过与结果：本会话初查旧 DOS 日志为 402857 行，首条提示位于第 23237 行；后续实际文件被新运行覆盖，当前提示位于第 170 行。两次读取都发现提示存在。未取得另一份声称完全没有提示的完整日志。
+- 状态：3. 已实际验证有效
+- 当前结论与限制：用户指定文件中实际存在提示；关于其他任务为何没有提示，必须结合其原生输入和日志单独判断。旧行数只描述此前观察，不能继续引用为当前文件行数。
+- 可复现步骤：只读执行 `rg -n 'We only need|Progression iq' "examples/MgB2/ubuntu/run/6.epw-coarse/phonon-dos/epw.out"`，并核对对应输入中的 `phonselfen`、`restart_step`。
+
+### LOG-002：第 6 步默认关闭 `prtgkk`
+
+- 类型：参数
+- 所属对象：EPW
+- 对话来源：2026-11-20，用户原话：“我刚刚手动改成了 false，因为粗网格插值的时候，并不关心电声耦合矩阵元的情况，可以计算，但是没必要打印出来。你认可吗。认可的话，把这个要求写到 issue 和 spec 里面”。
+- 适用条件：第 6 步 `phonon-band` 和 `phonon-dos`，单电子 Γ 点、指定 q 采样。
+- 问题或目的：减少逐带、逐模式 EPC 表格造成的日志输出。
+- 参数或处理办法：EPW 原生默认 `prtgkk=false`；DFTFlow 旧分支生成器曾强制 true，当前 `phonon_comparison.rs:150` 显式写 false。`elph=true`、`ep_coupling=true` 保持，当前路线仍执行 EPC 插值。
+- 原理或根因：`readin.f90:428` 将其定义为打印 vertex 的开关，输出单位 meV；`use_wannier.f90:1489` 仅在该开关为真时调用 `print_gkk`。关闭打印不会关闭当前路线的矩阵计算。声子动力学矩阵插值与 EPC 插值是不同运算，不能声称声子频率在物理上必须依赖 EPC 矩阵元。
+- 核实证据：`external/q-e/EPW/src/readin.f90:720`、`use_wannier.f90:1145-1149`、`:1489`；实际两个分支 `epw.in:33` 均为 `.false.`；现存日志仍显示完整 q 数与原生结束计时。需求记录见 `docs/specs/0077-epw-coarse-sampling/spec.md` 和 `acceptance.md`。
+- 验证经过与结果：旧 true 运行有大量表格；09:32 的 false 运行不再输出逐点表格，DOS 进度提示仍在，频率输出继续产生。隔离进程回归亦已留档；本次不重新运行或进行数值 A/B 对照。
+- 状态：3. 已实际验证有效
+- 当前结论与限制：用户后续决定替代早期“支持打印 EPC”的要求，仅适用于第 6 步默认日志策略；第 9 步的 EPC 数据采集具有不同用途，不能一并关闭。日志减小不代表 EPC 计算量随之消失。
+- 可复现步骤：检查两个分支实际 `epw.in` 的 `prtgkk`，用 `rg -n 'Electron-phonon vertex|Progression iq'` 查看已有输出。
+
+### LOG-003：`selecq.fmt` 的格式与生产者演变
+
+- 类型：使用经验
+- 所属对象：DFTFlow
+- 对话来源：2026-11-20，用户原话：“也就是说……phonon-dos/selecq.fmt和……phonon-band/selecq.fmt是 epwflow 产生的，不是 epw 产生的？”本会话未直接收到随后更改生产职责的完整逐轮消息；其内容另见当前 0077 Spec 与提交记录，不冒充本会话原话。
+- 适用条件：本机第 6 步两个分支；EPW 6.1。
+- 问题或目的：分清候选 q 点输入、选择文件和原生计算结果的职责。
+- 参数或处理办法：`selecq.fmt` 第一行是所选数量，第二行是完整数量，后续是 q 索引。旧 DFTFlow `write_points` 同时预写选择表；`ed9b05a6` 删除这一行为。当前 `epw_config.rs:404-422` 只写 `kpoints.dat`、`qpoints.dat`；`phonon_comparison.rs:148-150` 设置 `selecqread=false`，生产职责交给 EPW。
+- 原理或根因：原生 `qwindow_wrap` 先选择读取或计算路径，`qwindow` 再读取或写出选择表。`Reading selecq.fmt` 只证明读了现有文件，不证明它原先由 EPW 写出。
+- 核实证据：`external/q-e/EPW/src/utilities/bzgrid.f90:2343-2365`、`:2485-2494`、`:2753-2758`；`git show ed9b05a6`；`docs/specs/0077-epw-coarse-sampling/acceptance.md:53-68`。主运行目录两个文件为 183/183 和 1728/1728；其生成时间早于最新生产职责变更。
+- 验证经过与结果：保留的 09:32 主运行输入为 `selecqread=true`，日志写 `Reading selecq.fmt`，对应旧职责。验收记录另载隔离目录 `/var/tmp/dftflow-epw-native-selecq-uvqWX5` 的 EPW 原生 183 点生成回测；本次未直接重新读取该临时目录原始日志，因此该回测属于已落档证据。
+- 状态：4. 部分有效，仍有限制
+- 当前结论与限制：当前源码已取消预生成；这两个旧现场文件不能被描述为最新代码运行后由 EPW 生成，也不能说所有阶段的选择文件始终由 DFTFlow 生成。不能仅凭时间戳证明生产者。
+- 可复现步骤：只读查看 `git show ed9b05a6 -- "epwflow/src/interpolation/epw_config.rs"`，对照实际 `epw.in`、选择表和运行头；本次不重新执行分支。
+
+### LOG-004：`selecqread`、`fsthick` 与所选 q 数
+
+- 类型：参数
+- 所属对象：EPW
+- 对话来源：2026-11-20，本会话给出 `Reading selecq.fmt`、1240/1728 q 点日志并询问原因。
+- 适用条件：EPW 6.1 的普通 q-window 路线。
+- 问题或目的：明确读取选择表与重新筛选的区别。
+- 参数或处理办法：`selecqread` 默认 false；true 且文件缺失时硬错误；false 会重新计算，已有文件也会重建。`fsthick` 单位 eV；主配置第 6 步为 0.4，但两个实际重读分支覆盖成 100.0；`degaussw=0.1 eV`。原生检查拒绝 `4*degaussw>fsthick`。
+- 原理或根因：`fsthick` 用于电子能量壳层筛选，不是 Wannier 外窗或 Gaussian 展宽。读取已有选择表时并不会重新完整计算筛选；源码中报错文字提及窗口变化，实际此处只比较完整 q 数，不能宣称已经验证了能窗或坐标的一致性。
+- 核实证据：`readin.f90:263-268`、`:736`、`:980`；`bzgrid.f90:2347-2362`、`:2503-2505`；两个分支实际 `epw.in:32-38`，以及选择表首两行。
+- 验证经过与结果：本例旧运行读取全部 183 和 1728 个 q 点。用户粘贴的 1240 点输出未提供可唯一对应的完整输入和日志，不能推断其删掉了哪些 q 点或采用何种窗口。
+- 状态：4. 部分有效，仍有限制
+- 当前结论与限制：100 eV 是当前模型的宽筛选配置，不是通用保证全 q 的常数，更不是科学收敛证明。
+- 可复现步骤：读取相应任务 `epw.in`、`qpoints.dat` 和 `selecq.fmt`，检查数量与索引；不借用其他任务的选择表。
+
+### LOG-005：更改 Rust 输入生成代码后需要重建 CLI
+
+- 类型：使用经验
+- 所属对象：DFTFlow
+- 对话来源：2026-11-20，用户原话：“我刚刚修改了默认参数 prtgkk的代码，是不是需要重新编译 CLI，命令是什么，我来执行。”随后要求解释构建参数。
+- 适用条件：修改 `epwflow/src/` 中原生输入生成逻辑；当前 Ubuntu 仓库。
+- 问题或目的：使固定命令采用更新后的 Rust 代码。
+- 参数或处理办法：建议命令为 `bash "scripts/build-native.sh" build --release --locked --package epwflow --bins --jobs 2`；`build` 编译，`--release` 使用优化构建，`--locked` 固定锁文件，`--package` 限定包，`--bins` 构建包内全部二进制，`--jobs 2` 限制并发编译任务。
+- 原理或根因：固定 CLI 是编译程序，不在每次调用时重新解释 Rust 源码。`build-native.sh:47-63` 在构建成功后自动发布至固定入口；test/check 不发布。既有 `epw.in` 和旧日志不会因编译自动更新。
+- 核实证据：`scripts/build-native.sh:27-37`、`:47-63`；`docs/specs/0078-epw-path-coupling/acceptance.md` 记录固定入口构建覆盖；产品包括 `epw_phonon`、`epw_wannier`、`epw_superconductivity`、`epw_clear`。
+- 验证经过与结果：本会话给出了构建命令，用户表示自行执行；后续现场存在更新后的固定入口。不能据文件时间戳精确断言用户执行了哪条命令，或制品与当前 HEAD 完全一致。本次没有编译。
+- 状态：2. 源码支持，但未实际运行验证
+- 当前结论与限制：此前“构建三个 CLI”的说法不完整，`--bins` 包括清理工具等全部包内入口。编译任务数 2 与科学运行 12 MPI 无关，不需要重编 EPW 原生程序来改变 DFTFlow 输入开关。
+- 可复现步骤：在仓库根目录执行上述命令属于建议；需实际改变运行输入时，再走对应任务准备／恢复流程，不能把重新编译等同于已有计算被更新。
+
+### LOG-006：缺少调度回执与删除状态日志的风险
+
+- 类型：bug
+- 所属对象：DFTFlow
+- 对话来源：2026-11-20，用户原文报错 `scheduler_unknown: scheduler_unknown: coarse task receipt missing; inspect Slurm before retrying`，并询问为什么删除 `run/epw-state/6.epw-coarse.log` 后解除。
+- 适用条件：第 6 步分支状态为 submitting、submission unknown、submitted 或 running，但任务到 Slurm 作业号的映射缺失。
+- 问题或目的：解释为何拒绝重新提交，以及删除文件为什么能绕过拒绝。
+- 参数或处理办法：阶段 `.log` 保存结构化状态；计算目录的 `.jobs` 保存作业号。应先核对实际 Slurm 与任务记录，再恢复失配状态；不把删除整份 `.log` 当常规恢复步骤。
+- 原理或根因：当前 `coarse_parallel.rs:17-53` 的活动检查要求对应回执，缺失则停止；当前共用实现的文案已改为 `stage task receipt missing`。`readable_state.rs:250-255` 对缺失日志返回空文档，故删除后活动状态消失。`--resume` 也在这一检查之后处理，不能保证绕过未知回执保护。双重 `scheduler_unknown` 是错误呈现现象，本次未定位其重复包装位置。
+- 核实证据：`epwflow/src/foundation/coarse_parallel.rs`、`readable_state.rs:378-426`；本会话曾读到作业 142 的 model、Stage allocation、epw_coarse 三个回执以及 RUNNING 状态；当前同一路径已被后续完成记录更新。
+- 验证经过与结果：当时可以确认重提后的作业 142 在运行，但删除前的旧状态与 `.jobs` 已不可访问。因此只能确认报错触发条件，不能确认原始失配是中断提交、目录清理、并发写入还是手工操作造成。后续完成不能证明旧作业当时不存在。
+- 状态：5. 验证失败或问题未解决
+- 当前结论与限制：未知回执的重复提交保护有源码依据；本次事件的最初成因和正式恢复办法尚未验证。此前“删除后误以为没有任务”仅描述这一路检查，并不表示所有其他孤立作业检查都失效。不要删除正在运行作业的状态。
+- 可复现步骤：只读查看 `squeue -u mayuan`、阶段日志、`.jobs`、脚本和 Slurm 输出。实时状态只代表查询时刻；本轮写入不提交、取消或重提作业。
+
+### 本节建议纳入正式使用文档的已验证条目
+
+1. 第 6 步 `prtgkk=false` 关闭逐点日志，保留当前路线 EPC 计算。
+2. 主循环进度受 `phonselfen`、`restart_step` 和实际迭代区间控制，日志缺行不证明没有计算。
+3. 当前 DFTFlow 只提供候选点文件，EPW 根据 `selecqread` 决定读取或生成选择表；旧现场必须注明旧职责。
+4. Rust 输入生成逻辑需要重建后才进入固定 CLI；构建并发数与 MPI 数量分开。
+
+### 本节仍需查找证据或存在矛盾的条目
+
+1. 原始 1240 点日志的完整路径、输入及选择表；目前只有对话摘录。
+2. 缺回执事件删除前的状态文件和 Slurm 历史；无法确认具体失配原因。
+3. 主运行目录仍留存 `selecqread=true` 输入，不能当作最新 false 生成器的生产运行证据；隔离回测只按落档证据引用。
+4. 交互 shell 中 MKL 运行库环境、固定二进制与当前源码提交的精确对应，本轮没有完整复核。
+
+### 本节已失效、被替代或不应继续推荐的办法
+
+1. 用日志行数固定描述被覆盖过的 `epw.out`，或将“没看到进度”直接判为没计算。
+2. 默认开启第 6 步逐点 `prtgkk` 表格；该要求已被用户明确改为关闭。
+3. 当前分支仍由 DFTFlow 预写 `selecq.fmt` 的旧说明；生产者应按代码版本区分。
+4. 把声子频率插值说成物理上依赖 EPC 矩阵元；当前执行路线一起做，不等于两者物理依赖。
+5. 把删除阶段日志当作正常续算命令，或者用重提成功证明旧任务已结束。

@@ -425,8 +425,8 @@ mode_pairs = [[8, 8]]
 [stages."9.epw-path-coupling".epw_g]
 fsthick = 100.0 # eV，覆盖所选电子态及完整简并组；不是 Wannier 拟合窗。
 
-[stages."9.epw-path-coupling".qe_g]
-tr2_ph = 1e-16
+# [stages."9.epw-path-coupling".qe_g]
+# tr2_ph = 1e-16
 
 [stages."9.epw-path-coupling".nesting]
 nkf = [12, 12, 12] # 电子积分网格，与矩阵元的单 k 设置独立；不是收敛结论。
