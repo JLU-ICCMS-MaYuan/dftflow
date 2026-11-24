@@ -6,7 +6,7 @@
 - [x] T002 [US1、US2] 在 `epwflow/src/foundation/native_config.rs` 统一默认与强制约束，覆盖导入和原生编辑。
 - [x] T003 [US1、US2] 在 `epwflow/tests/use_ws.rs` 及既有 interpolation、superconductivity、coarse_parallel_0077、path_coupling_0078 回归中核验实际输入、配置表达、子任务、错误和往返，并运行相关回归。
 - [x] T004 更新 `README.md`、`docs/overview/epwflow/native-stage-config.md` 及 `epw_experience.md` 的当前约束与历史边界。
-- [ ] T005 执行固定入口编译发布与启动核验，记录 `acceptance.md`，提交并推送 Gitee master，核验远程双向链接。
+- [x] T005 执行固定入口编译发布与启动核验，记录 `acceptance.md`，提交并推送 Gitee master，核验远程双向链接。
 
 依赖顺序：T001 → T002 → T003 → T004 → T005。同文件串行执行。
 

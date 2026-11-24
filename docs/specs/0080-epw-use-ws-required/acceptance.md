@@ -32,10 +32,12 @@
 
 ## 远程发布
 
-按用户明确授权推送 Gitee `origin/master`；具体提交、平台实际读取结果和 Issue／Spec 双向链接核验记录在 [Gitee Issue](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKXQKQ)，以发布后的平台记录为准。
+源码提交 `022238d7e22946e333c0a978969e7849c3d4a01d` 已推送 Gitee `origin/master`，推送前远程与本地基线一致，没有合并或强推。
+
+2026-11-24T21:05:11+08:00，以 mayuan_JLUPHY 身份使用已认证 Gitee contents API 读取 master 的 Spec，base64 解码后与本地 6225 字节完全相同，确认包含当前 Issue IKXQKQ 反向链接；公开 [Spec 页面](https://gitee.com/mayuan_JLUPHY/dftflow/blob/master/docs/specs/0080-epw-use-ws-required/spec.md) 返回 HTTP 200，并核对页面为该文件。Issue 正文已回写上述 URL，重新读取响应确认正文与唯一 type-feature 标签正确。双向链接核验完成；API／HTML 响应副本保存于本机忽略证据目录。
 
 ## 收敛结果与边界
 
-FR-001～003、SC-001～002 和两项用户故事已由上述回归覆盖；FR-004／SC-003 的编译安装已核验，远程提交与链接由发布后的平台核验记录补充。未新增算法、依赖、配置副本或资源估算。单一配置约束复用既有生成链，符合 KISS、DRY 和单一职责；不扩展科学计算与存储机制，符合 YAGNI。
+FR-001～003、SC-001～002 和两项用户故事已由上述回归覆盖；FR-004／SC-003 的编译安装、远程源码提交及双向链接也已核验，T001～T005 全部完成。未新增算法、依赖、配置副本或资源估算。单一配置约束复用既有生成链，符合 KISS、DRY 和单一职责；不扩展科学计算与存储机制，符合 YAGNI。
 
 旧粗模型保留原始输入；既有 collect_coarse 实际输入一致性比较包含 use_ws，新版不会把关闭模型自动改为开启。本次没有对旧计算目录进行迁移或重算。
