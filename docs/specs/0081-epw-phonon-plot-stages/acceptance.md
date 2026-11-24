@@ -47,3 +47,11 @@
 复用原生频率解析、Gaussian 求和、统一图形导出、阶段状态及已有调度机制，未新增第二套插值或对称性算法，符合 KISS／DRY／YAGNI；科学完成与绘图职责分开，绘图失败不破坏科学数据。
 
 本次实现与相关验证完成；全仓 106 项基线失败仍是已知限制。远程提交及双向链接实际核验在推送完成后追加，不以本地文件存在冒充远程发布。
+
+## 远程发布核验
+
+实现提交 `81579dcd69a59aec55960d74d3072849c04c944f` 已推送 Gitee origin/master；git ls-remote 实际返回同一提交。2026-11-24T23:14:00+08:00，使用 mayuan_JLUPHY 的已认证 Gitee contents API 读取 [远程 Spec](https://gitee.com/mayuan_JLUPHY/dftflow/blob/master/docs/specs/0081-epw-phonon-plot-stages/spec.md)，base64 解码后与本地逐字节一致，且含当前 Issue IKXQX7 反向链接。原始核验记录在本机 remote-spec-verification.json。
+
+T001～T005 的本地实现、验证、固定 CLI 和实现提交发布已完成；本段及任务勾选随本次文档收尾提交同步远程。全量既有 106 项失败的限制不因发布而消失，不标记为测试全绿。
+
+Gitee Issue IKXQX7 正文已回写实际远程 Spec、计划、任务和验收 URL，并重新读取确认正文完整、唯一 type-feature 标签正确；双向链接核验完成。Issue 保持开放，明确披露全量既有失败，不把它们标记为本次通过。
