@@ -250,6 +250,10 @@ fn path_0078_public_single_submit_completes_three_tasks_and_redraws_offline() {
         .contains("--dependency=afterany:"));
     assert!(!root.join("7.epw-fine").exists() && !root.join("8.epw-superconductivity").exists());
     run(&c, &["epw-g", "qe-g", "epw-nesting", "finalize"]);
+    for role in ["epw-g", "epw-nesting"] {
+        let text = fs::read_to_string(root.join("9.epw-path-coupling").join(role).join("epw.in")).unwrap();
+        assert!(text.contains("use_ws = .true."));
+    }
     assert_eq!(calls(&c).lines().count(), 3);
     let output = root.join("results/9.epw-path-coupling");
     for stem in ["matrix-elements", "nesting"] {

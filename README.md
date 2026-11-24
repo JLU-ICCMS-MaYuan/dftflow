@@ -6,6 +6,8 @@ DFT 计算工作流自动化（Issue 0004：全量 Rust 重写）。
 
 开发中的 [epwflow](docs/overview/epwflow/usage.md) 提供 `epw_phonon`、`epw_wannier`、`epw_superconductivity` 三个阶段程序和历史清理工具 `epw_clear`，支持检查、脚本生成、提交和恢复；完整真实原生超导链仍在验收。qeflow 的 nosplit 流程现可通过 `[qe_phonon].retain_epw_data=true` 归档 EPW 所需声子数据，见 [保留数据说明](docs/overview/qeflow/usage.md#为-epw-保留声子数据)。MgB₂ 运行数据位于 `test_auto/MgB2/local_run/` 的编号目录；源码、受测构建和当前安装分别核对。
 
+EPW 所有计算输入统一显式开启 `use_ws = .true.`；TOML 省略时自动补全，显式 `use_ws = false` 或非布尔值会在执行前报错。覆盖 Wannier、粗模型、路径／DOS 重读、细网格、超导及第 9 步；这与 Wannier90 的 `use_ws_distance` 不同。旧模型不会自动转换，详见[参数约束与旧结果边界](docs/overview/epwflow/native-stage-config.md#epw-统一开启-use_ws)。
+
 EPW 的外部程序在 `[programs]` 中使用 `pw_x`／`pw_args` 等平铺字段，后处理程序也逐个显式配置；空 args 不追加参数，EPW 全阶段只使用单 image。旧程序子表需要迁移，详见[程序路径与参数](docs/overview/epwflow/native-stage-config.md#外部程序路径与命令行参数)。
 
 EPW 可在 `[baseparams]` 一次填写 `fermi_source = "f2"`（或 `"fine_fixed_electrons"`），第 5、6、7 步 workflow 未显式填写时使用公共值；两处都缺失时报错。详见[公共参数说明](docs/overview/epwflow/native-stage-config.md#公共参数与阶段网格简写)。

@@ -43,6 +43,16 @@ conv_thr = 1e-6 # Ry
 
 公共字段只用于支持它的调用，不把 QE DOS 的 `Emin/Emax/DeltaE` 注入 postw90 或 Wannier90；相同有效参数的科学标识不依赖表内字段顺序。Ubuntu MgB₂ 当前输入已采用八主阶段及此简写，原科学数值保留。来源定位与数组表达仅作为内存元数据，不参与科学身份或生成独立参数记录。
 
+## EPW 统一开启 use_ws
+
+所有 DFTFlow 生成的 `INPUTEPW` 均显式写入唯一的 `use_ws = .true.`。TOML 可以省略，配置边界会补全；也可在 EPW 的阶段／用途调用段明确填 `use_ws = true`。显式 false、字符串或其他非布尔值立即报错并指出配置字段，不能关闭。不支持把该字段写进 `[baseparams]`。
+
+此约束覆盖第 5 步 Wannier、第 6 步粗模型与路径／DOS 重读、第 7 步全部独立展宽、第 8 步 iso／aniso 和第 9 步 `epw_g`／`nesting`。旧平层、八主阶段表达、序列化往返与既有受控嵌套导入均使用相同有效参数；QE 和独立 Wannier90 输入不注入此字段。`use_ws` 与 Wannier90 的 `use_ws_distance` 不是同一参数。
+
+新默认值不会转换已存在的模型，也不会改写历史输入或日志。原有实际输入一致性检查继续保留；旧粗模型输入没有开启时，不能视为新模型，应按正常阶段命令显式重算。独立重绘使用已有数据，不表示旧计算已应用新参数。
+
+用户报告的 SiP₂ Γ–X 对照支持采用此默认值；它不证明所有路径、材料和粗网格的插值收敛。模型体积可能明显增大，提交前按实际模型核对内存和 I/O，DFTFlow 不自动修改 Slurm header 或 MPI。实现与验收见 [0080](../../specs/0080-epw-use-ws-required/spec.md)。
+
 ## 单位、数组和卡片
 
 QE 的 ecutwfc/ecutrho/degauss/conv_thr 使用 Ry；DOS/PROJWFC 的 Emin/Emax/DeltaE 使用 eV，其 degauss 仍为 Ry。EPW fsthick/degaussw/wscut/gap_edge 为 eV，degaussq 为 meV，eps_acoustic 为 cm⁻¹，temps 为 K。Wannier90 能窗为绝对 eV，conv_tol 为 Å²。单位写在注释，不加字段别名。

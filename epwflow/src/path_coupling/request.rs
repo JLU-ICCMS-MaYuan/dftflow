@@ -203,6 +203,7 @@ pub fn load(cfg: &Config) -> Result<Request> {
                 .contains(&key.as_str())
             } else {
                 [
+                    "use_ws",
                     "prefix",
                     "nbndsub",
                     "fsthick",

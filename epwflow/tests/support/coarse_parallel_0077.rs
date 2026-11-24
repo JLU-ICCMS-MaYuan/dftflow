@@ -35,6 +35,7 @@ fn coarse_0077_model_then_independent_restarts_and_separate_exports() {
     let root=c.root.join("run");
     let dir=root.join("6.epw-coarse");
     assert!(fs::read_to_string(dir.join("epw_coarse.in")).unwrap().contains("interpolate = .false."));
+    assert!(fs::read_to_string(dir.join("epw_coarse.in")).unwrap().contains("use_ws = .true."));
     let doc=logs::read(&root,Step::Coarse).unwrap();
     let jobs=logs::jobs(&root,Step::Coarse).unwrap();
     for branch in ["phonon-band","phonon-dos"] {
@@ -56,6 +57,7 @@ fn coarse_0077_model_then_independent_restarts_and_separate_exports() {
         let path=dir.join(branch);
         assert_eq!(fs::read_to_string(path.join("kpoints.dat")).unwrap().lines().next(),Some("1 crystal"));
         let input=fs::read_to_string(path.join("epw.in")).unwrap();
+        assert!(input.contains("use_ws = .true."));
         assert!(input.contains("epwread = .true.") && input.contains("epwwrite = .false."));
         assert!(input.contains("selecqread = .false."));
         assert!(input.contains("prtgkk = .false.") && input.contains("fsthick = 100.0"));

@@ -758,6 +758,7 @@ fn native_attempt_runs_one_temperature_keeps_failure_and_refuses_repeat() {
         assert!(result.gap.is_some());
         assert_eq!(result.exit_status, Some(0));
         let input = std::fs::read_to_string(dir.join("epw.in")).unwrap();
+        assert!(input.contains("use_ws = .true."));
         assert!(input.contains("nstemp = 1"));
         assert!(input.contains("temps(1) = 20.00"));
         assert!(input.contains("gap_edge = 1.0000000000000000e-3"));

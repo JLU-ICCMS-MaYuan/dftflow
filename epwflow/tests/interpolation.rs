@@ -628,8 +628,10 @@ fn epw_config_renders_and_requires_energy_reference() {
     let win = ec.wannier90_input().unwrap();
     assert!(win.contains("num_wann = 2") && !win.contains("energy_reference"));
     let coarse_in = ec.epw_coarse_input("out").unwrap();
+    assert!(coarse_in.contains("use_ws = .true."));
     assert!(coarse_in.contains("epwread = .false.") && coarse_in.contains("band_plot = .false."));
     let fine_in = ec.epw_fine_input("out", 1.0).unwrap();
+    assert!(fine_in.contains("use_ws = .true."));
     assert!(fine_in.contains("epwread = .true."));
 }
 
