@@ -42,7 +42,7 @@ epw_phonon -c "input.toml" --check --json
 | Wannier 函数／初始投影 | 5 个；B:pz 和三个键中心 s |
 | 外窗 `dis_win_min/max` | −3.40915530／28.61 eV |
 | 冻结窗 `dis_froz_min/max` | −3.40915530／10.4 eV |
-| 第 6 步声子 DOS q 网格 | 12×12×12 |
+| 第 7 步声子 DOS q 网格 | 复用本组细 q 网格 6×6×6 |
 | 超导求解 | `task="gap"`、`mode="both"`，iso／aniso |
 | 温度／库仑赝势 | 10～55 K，间隔 5 K；μ*=0.05 |
 
@@ -73,7 +73,7 @@ epw_superconductivity -c "input.toml" --stage fine -s
 epw_superconductivity -c "input.toml" --stage superconductivity -s
 ```
 
-`-s` 提交 Slurm 作业；第 7／8 步原生任务结束后，重复相同命令核验并推进。第 6 步生成粗模型后，独立提交 `phonon-band` 和 `phonon-dos` 重读分支，完成后自动核验与绘图；本机每作业申请 12 CPU，分支通常排队运行。已处于 Slurm 分配内时，可将 `-s` 替换为 `-r` 同步运行。
+`-s` 提交 Slurm 作业；第 7 步在同一作业内自动完成细网格、核验和 DOS 绘图；第 8 步保留原有自动收尾。第 6 步生成粗模型后只提交 `phonon-band`，核验后绘制声子色散；第 7 步自动复用本组完整 freq 绘制 DOS 对比，无需额外 EPW 插值。本机每个科学作业使用 12 MPI。已处于 Slurm 分配内时，可将 `-s` 替换为 `-r` 同步运行。
 
 ## 第 9 步：路径矩阵元对比与费米面嵌套
 

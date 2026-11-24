@@ -1666,6 +1666,7 @@ fn reuse_0052_scf_then_nscf_reports_actual_files_without_electronic_work() {
     assert!(!log.contains("Protected metadata"));
 }
 
+// 这些用例仅验矩阵接续，不准备 QE DOS；第 7 步运行显式跳过绘图。
 fn reuse_0052_seed_coarse(c:&Case) {
     let dir=c.root.join("run/6.epw-coarse");fs::create_dir_all(dir.join("out")).unwrap();
     let n=5;
@@ -1683,7 +1684,7 @@ fn reuse_0052_seed_coarse(c:&Case) {
 #[test]
 fn reuse_0052_fine_reads_only_coarse_and_keeps_numbered_parameter_groups() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
-    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-fine");
+    let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-fine");
     let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
     assert!(stdout.contains("reuse: 6.epw-coarse\n"),"{stdout}");
     for stage in ["1.qe-scf","2.qe-nscf","3.qe-electronic","4.qe-phonon","5.epw-wannier"] {
@@ -1698,7 +1699,7 @@ fn reuse_0052_fine_reads_only_coarse_and_keeps_numbered_parameter_groups() {
     assert!(input.contains("efermi_read = .false."));
     fs::write(c.root.join("run/6.epw-coarse/manifest.json"),"obsolete garbage").unwrap();
     c.numbered_change(|cfg|cfg.interpolation.fsthick_ev=0.8);
-    success(c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-fine-second"));
+    success(c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-fine-second"));
     let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
     let second=epwflow::interpolation::fine::directory(&cfg).unwrap();
     assert!(second.file_name().unwrap().to_string_lossy().starts_with("02."));
@@ -1712,7 +1713,7 @@ fn reuse_0052_fine_preserves_wigner_for_native_restart_checks() {
     fs::write(c.root.join("epw-failure"),"fine-require-wigner").unwrap();
     let source=c.root.join("run/6.epw-coarse/wigner.fmt");
     let original=fs::read(&source).unwrap();
-    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-wigner");
+    let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-wigner");
     let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
     assert!(stdout.contains("       6.epw-coarse/wigner.fmt\n"),"{stdout}");
     let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
@@ -1727,7 +1728,7 @@ fn reuse_0052_fine_preserves_wigner_for_native_restart_checks() {
 fn reuse_0052_fine_without_wigner_supports_older_native_reader() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     fs::remove_file(c.root.join("run/6.epw-coarse/wigner.fmt")).unwrap();
-    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-legacy-wigner");
+    let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-legacy-wigner");
     let stdout=String::from_utf8_lossy(&out.stdout).into_owned();success(out);
     assert!(!stdout.contains("6.epw-coarse/wigner.fmt"),"{stdout}");
     assert!(c.calls().0.is_empty(),"must not recalculate QE upstream");
@@ -1739,7 +1740,7 @@ fn reuse_0052_fine_accepts_epw_61_restart_and_rejects_invalid_layouts() {
         let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
         c.numbered_change(|cfg| {cfg.superconductivity.task=config::SuperconductivityTask::Gap;cfg.superconductivity.mode=config::Mode::Aniso;cfg.superconductivity.iso=None;cfg.superconductivity.aniso=None;});
         fs::write(c.root.join("epw-failure"),mode).unwrap();
-        let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),mode);
+        let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),mode);
         if valid {
             success(out);
             let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
@@ -1768,7 +1769,7 @@ fn reuse_0052_fine_accepts_epw_61_restart_and_rejects_invalid_layouts() {
 fn reuse_0052_fine_rejects_missing_direct_matrix_without_upstream_calculation() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     fs::remove_file(c.root.join("run/6.epw-coarse/out/scf.epmatwp")).unwrap();
-    let out=c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-missing-matrix");
+    let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-missing-matrix");
     assert!(!out.status.success());
     assert!(c.calls().0.is_empty() && c.calls().1.is_empty());
 }
@@ -1804,7 +1805,7 @@ fn reuse_0052_phonon_does_not_require_nscf_or_electronic_reference() {
 fn reuse_0052_aniso_uses_per_file_links_to_selected_fine_group() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     c.numbered_change(|cfg| {cfg.superconductivity.task=config::SuperconductivityTask::Gap;cfg.superconductivity.mode=config::Mode::Aniso;cfg.superconductivity.iso=None;cfg.superconductivity.aniso=None;});
-    success(c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-link-fine"));
+    success(c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-link-fine"));
     let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
     let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
     fs::write(fine.join("out/scf.dos"),"fixture native DOS metadata\n").unwrap();
@@ -1894,7 +1895,7 @@ fn reuse_0052_coarse_submit_stops_on_missing_inputs_before_sbatch() {
 fn reuse_0052_iso_matrix_route_regenerates_spectrum_with_stage_eight_width() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     c.numbered_change(|cfg|{cfg.superconductivity.mode=config::Mode::Iso;cfg.superconductivity.task=config::SuperconductivityTask::Gap;cfg.superconductivity.iso=None;cfg.superconductivity.aniso=None;});
-    success(c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-width-fine"));
+    success(c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-width-fine"));
     let file=c.root.join("input.toml");let mut cfg=config::Config::load(&file).unwrap();
     let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
     fs::write(fine.join("scf.dos"),"fixture native DOS\n").unwrap();
@@ -1924,7 +1925,7 @@ fn reuse_0052_iso_matrix_route_regenerates_spectrum_with_stage_eight_width() {
 fn reuse_0052_linearized_matrix_route_links_qmap_metadata_without_fine_rerun() {
     let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
     c.numbered_change(|cfg|{cfg.superconductivity.mode=config::Mode::Iso;cfg.superconductivity.task=config::SuperconductivityTask::Tc;});
-    success(c.numbered_cli(2,&["--stage","fine","-r"],Some(201),"reuse-0052-linear-fine"));
+    success(c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),"reuse-0052-linear-fine"));
     let file=c.root.join("input.toml");let mut cfg=config::Config::load(&file).unwrap();
     let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
     fs::write(fine.join("out/scf.dos"),"fixture native DOS\n").unwrap();

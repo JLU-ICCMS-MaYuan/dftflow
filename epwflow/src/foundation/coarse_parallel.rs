@@ -1,4 +1,4 @@
-//! 第六步模型生成、两个独立重读分支和 afterany 收尾；状态复用阶段日志。
+//! 第六步模型、路径重读和 afterany 收尾；旧 DOS 作业仅保留活动保护。
 use super::{
     config::Config,
     native_jobs, readable_state as log, slurm,
@@ -67,7 +67,6 @@ pub(crate) fn check_branch_activity(
 pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
     let _reuse = super::reuse_files::Scope::enter();
     let cfg = log::load_config(config)?;
-    phonon::dos_grid(&cfg)?;
     let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
     super::run_state::ready(&cfg.work_dir)?;
     workspace::check_active(&cfg, None)?;
@@ -100,7 +99,11 @@ pub(crate) fn prepare(config: &Path, resume: bool, submit: bool) -> Result<()> {
     super::reuse_prepare::stage(&cfg, Step::Coarse)?;
     log::update(&cfg.work_dir, Step::Coarse, |d| {
         d.set("Stage", "Batch", store::token());
-        d.set("Stage", "Calculation configuration", log::relative(&cfg.work_dir, &version));
+        d.set(
+            "Stage",
+            "Calculation configuration",
+            log::relative(&cfg.work_dir, &version),
+        );
         d.set("Stage", "Scientific status", "validation pending");
         d.set("Stage", "Status", "model prepared");
         d.remove("Problem");
@@ -200,7 +203,9 @@ fn submit_children(cfg: &Config, version: &Path, resume: bool, submit: bool) -> 
                     != Some("failed"),
             "execution_failed: {branch} failed; use --resume -s; successful branch retained"
         );
-        if submit { clear_branch(cfg, branch)?; }
+        if submit {
+            clear_branch(cfg, branch)?;
+        }
         phonon::prepare_branch(cfg, branch)?;
         super::reuse_prepare::phonon_reference(cfg);
         if let Some(job) = submit_task(cfg, version, branch, resume, submit, &[])? {
@@ -396,6 +401,7 @@ pub(crate) fn submit_branch_task(
 }
 
 pub(crate) fn allocated(config: &Path, role: &str, resume: bool, id: &str) -> Result<()> {
+    ensure!(role != "phonon-dos", "configuration: coarse phonon-dos task retired; use stage 7 fine-grid DOS; regenerate the stage script");
     ensure!(
         ROLES.contains(&role),
         "configuration: unknown coarse task {role}"

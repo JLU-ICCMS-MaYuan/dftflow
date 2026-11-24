@@ -13,7 +13,7 @@ outdir = "scratch"
 # 电子组合图的纵轴范围，相对费米能级；第 3、5 步共用。
 # 修改后只重绘：epw_phonon --stage electronic --plot；epw_wannier --plot。
 [plot]
-# 第 8、9 步分析图使用以下格式；第 3、5 步电子组合图目前仍固定输出 PNG。
+# 第 6～9 步分析图使用以下格式；第 3、5 步电子组合图目前仍固定输出 PNG。
 formats = ["svg", "png", "pdf"]
 # 线宽、虚线长度和间隔目前由共享绘图主题设置，尚不支持 plot.electronic 配置。
 electronic_energy_min_ev = -3.0 # 下限：E_F - 3 eV
@@ -246,8 +246,6 @@ dos_smr_fixed_en_width = 0.1
 dos_smr_type = "gauss"
 
 [workflow."6.epw-coarse"]
-# DOS 分支独立使用均匀 q 网格；路径分支由 points_per_edge 控制。
-dos_qmesh = [12, 12, 12]
 # EPW 声子比较独立采样，不为差值统计匹配 QE 点数（0043）。
 points_per_edge = 20
 
@@ -309,6 +307,7 @@ eliashberg = true
 liso = false
 laniso = false
 mp_mesh_k = true
+mp_mesh_q = false # 完整 q 网格同时用于声子 DOS。
 nstemp = 1
 temps = [ 5.0,]
 nkf = [12, 12, 12]

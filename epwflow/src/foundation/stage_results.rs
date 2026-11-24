@@ -398,6 +398,8 @@ pub fn redraw(results: &Path) -> Result<PathBuf> {
                 let data:Value=store::read(&path)?;
                 if data["kind"]=="Decay" {crate::delivery::decay::redraw(path.parent().unwrap())?;}
                 else if data["kind"]=="Combined" {super::combined_plot::redraw(&path)?;}
+                else if data["kind"]=="PhononDispersion" {crate::interpolation::phonon_comparison::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
+                else if data["kind"]=="PhononDos" {crate::interpolation::fine_phdos::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
                 else {super::workspace_plot::redraw(&path)?;}
                 if path.file_name().is_some_and(|name|name=="phonon.plot.json") {
                     for name in ["phband","phdos"] {
@@ -478,6 +480,8 @@ pub fn redraw(results: &Path) -> Result<PathBuf> {
                 let path = dir.join(f.relative_path);
                 let data: Value = store::read(&path)?;
                 if data["kind"] == "Combined" { super::combined_plot::redraw(&path)?; }
+                else if data["kind"]=="PhononDispersion" {crate::interpolation::phonon_comparison::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
+                else if data["kind"]=="PhononDos" {crate::interpolation::fine_phdos::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
                 else { super::workspace_plot::redraw(&path)?; }
             } else if f.relative_path.to_string_lossy().ends_with("-band-ranges.json") {
                 super::band_ranges::redraw(&dir.join(f.relative_path))?;

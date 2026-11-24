@@ -4,8 +4,9 @@ use super::{
     native,
 };
 use crate::foundation::{
-    combined_plot::{self, Curve, Figure},
+    combined_plot::{Curve, Figure},
     config::Config,
+    electronic_style as style,
     native_config::COARSE,
     stages::Step,
 };
@@ -50,7 +51,7 @@ fn curve(name: &str, points: Vec<(f64, f64)>) -> Curve {
     }
 }
 
-pub const BRANCHES: [&str; 2] = ["phonon-band", "phonon-dos"];
+pub const BRANCHES: [&str; 1] = ["phonon-band"];
 
 pub fn dos_grid(cfg: &Config) -> Result<[u32; 3]> {
     let stage: serde_json::Value = cfg.native_value(&[COARSE, "workflow"])?;
@@ -96,22 +97,6 @@ pub fn points(cfg: &Config, branch: &str) -> Result<Vec<[f64; 3]>> {
             .into_iter()
             .map(|p| p.crystal)
             .collect()),
-        "phonon-dos" => {
-            let grid = dos_grid(cfg)?;
-            let mut points = Vec::new();
-            for a in 0..grid[0] {
-                for b in 0..grid[1] {
-                    for c in 0..grid[2] {
-                        points.push([
-                            a as f64 / grid[0] as f64,
-                            b as f64 / grid[1] as f64,
-                            c as f64 / grid[2] as f64,
-                        ]);
-                    }
-                }
-            }
-            Ok(points)
-        }
         _ => anyhow::bail!("configuration: unknown coarse interpolation branch {branch}"),
     }
 }
@@ -180,7 +165,13 @@ pub fn branch_input(cfg: &Config) -> Result<String> {
 
 /// 两个任务只链接模型，分别拥有可写 out；不重复扫描完整大矩阵。
 pub fn prepare_branch(cfg: &Config, branch: &str) -> Result<()> {
-    if crate::foundation::reuse_prepare::consuming(&Step::Coarse.directory(cfg).join(branch)) { return Ok(()); }
+    ensure!(
+        BRANCHES.contains(&branch),
+        "configuration: coarse phonon DOS task retired; use stage 7 fine-grid DOS"
+    );
+    if crate::foundation::reuse_prepare::consuming(&Step::Coarse.directory(cfg).join(branch)) {
+        return Ok(());
+    }
     let q = points(cfg, branch)?;
     let dir = Step::Coarse.directory(cfg).join(branch);
     link_model(cfg, &dir)?;
@@ -292,47 +283,17 @@ pub fn run_branch(cfg: &Config, branch: &str) -> Result<()> {
     Ok(())
 }
 
-fn density_values(cfg: &Config, bands: &native::NativeBands) -> Result<Vec<(f64, f64)>> {
-    let sigma = cfg.comparison.clone().unwrap_or_default().phonon_sigma_cm1;
-    ensure!(
-        sigma.is_finite() && sigma > 0. && !bands.values.is_empty(),
-        "configuration: invalid phonon DOS sampling or smearing"
-    );
-    let frequencies = bands.values.iter().flatten().copied().collect::<Vec<_>>();
-    let minimum = frequencies.iter().copied().fold(f64::INFINITY, f64::min) - 4. * sigma;
-    let maximum = frequencies
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max)
-        + 4. * sigma;
-    Ok((0..501)
-        .map(|i| {
-            let x = minimum + (maximum - minimum) * i as f64 / 500.;
-            let value = frequencies
-                .iter()
-                .map(|w| (-((x - w) / sigma).powi(2)).exp())
-                .sum::<f64>()
-                / (bands.values.len() as f64 * sigma * std::f64::consts::PI.sqrt());
-            (x, value)
-        })
-        .collect())
-}
-
-/// 成功分支独立交付，不依赖另一分支或 QE 参考。
+/// 路径数据在科学成功后独立导出，不依赖 DOS 或 QE 参考。
 pub fn export_branch(cfg: &Config, branch: &str) -> Result<()> {
+    ensure!(
+        branch == "phonon-band",
+        "configuration: coarse phonon DOS task retired; use stage 7 fine-grid DOS"
+    );
     let bands = collect_branch(cfg, branch)?;
     let output = crate::foundation::stage_results::root(cfg).join("6.epw-coarse");
     fs::create_dir_all(&output)?;
-    if branch == "phonon-band" {
-        let path = path_sampling(cfg)?.0;
-        write_dispersion(&output.join("epw_phband.dat"), &path, &bands.values)
-    } else {
-        write_density(
-            cfg,
-            &output.join("epw_phdos.dat"),
-            &density_values(cfg, &bands)?,
-        )
-    }
+    let path = path_sampling(cfg)?.0;
+    write_dispersion(&output.join("epw_phband.dat"), &path, &bands.values)
 }
 
 fn write_dispersion(
@@ -353,15 +314,6 @@ fn write_dispersion(
     }
     crate::foundation::store::atomic_bytes(path, text.as_bytes())
 }
-fn write_density(cfg: &Config, path: &std::path::Path, values: &[(f64, f64)]) -> Result<()> {
-    let sigma = cfg.comparison.clone().unwrap_or_default().phonon_sigma_cm1;
-    let mut text=format!("# frequency[cm^-1] DOS[states/(cm^-1)/cell]\n# qmesh={:?} Gaussian exp(-(dw/sigma)^2)/(sigma*sqrt(pi)); sigma={sigma} cm^-1\n",dos_grid(cfg)?);
-    for (frequency, value) in values {
-        text.push_str(&format!("{frequency:.16e} {value:.16e}\n"));
-    }
-    crate::foundation::store::atomic_bytes(path, text.as_bytes())
-}
-
 pub fn export_existing(cfg: &Config) -> Result<()> {
     let dir = Step::Coarse.directory(cfg);
     if !BRANCHES.iter().any(|b| dir.join(b).exists()) {
@@ -401,13 +353,9 @@ pub fn redraw(cfg: &Config) -> Result<()> {
         return Ok(());
     }
     let (mut path, ticks) = path_sampling(cfg)?;
-    let mut export_cfg = cfg.clone();
     let dir = Step::Coarse.directory(cfg);
-    let (band, dos) = if BRANCHES.iter().any(|b| dir.join(b).exists()) {
-        (
-            collect_branch(cfg, "phonon-band")?,
-            collect_branch(cfg, "phonon-dos")?,
-        )
+    let band = if dir.join("phonon-band").exists() {
+        collect_branch(cfg, "phonon-band")?
     } else {
         // 有界兼容旧混合结果，按其实际点序检查；新请求不再生成这种文件。
         native::checked_log(&fs::read_to_string(dir.join("epw_compare.out"))?, 0)?;
@@ -419,10 +367,6 @@ pub fn redraw(cfg: &Config) -> Result<()> {
             "Substep · comparison-epw",
         )?
         .unwrap_or(cfg.clone());
-        export_cfg.set_native(
-            &[COARSE, "workflow", "dos_qmesh"],
-            serde_json::json!(dos_grid(&previous)?),
-        )?;
         let count = dos_grid(&previous)?
             .iter()
             .map(|n| *n as usize)
@@ -451,23 +395,15 @@ pub fn redraw(cfg: &Config) -> Result<()> {
             &all.points_cartesian[..path_count],
             &reciprocal,
         )?;
-        let rest = all.values.split_off(path_count);
-        let coords = all.points_cartesian.split_off(path_count);
-        (
-            all,
-            native::NativeBands {
-                points_cartesian: coords,
-                values: rest,
-            },
-        )
+        all.values.truncate(path_count);
+        all.points_cartesian.truncate(path_count);
+        all
     };
     let ph = Step::Phonon.directory(cfg);
     let qe_band = ph.join(format!("{}.phband.freq", cfg.qe.prefix));
-    let qe_dos = ph.join(format!("{}.phdos.dat", cfg.qe.prefix));
     let reference = native::parse_matdyn_path(&fs::read_to_string(&qe_band)?)?;
-    let density = fs::read_to_string(&qe_dos)?;
     if !crate::foundation::reuse_prepare::internal() {
-        crate::foundation::reuse_files::report(&cfg.work_dir, [qe_band, qe_dos]);
+        crate::foundation::reuse_files::report(&cfg.work_dir, [qe_band]);
     }
     let reciprocal = reciprocal_lattice(&fs::read_to_string(dir.join("crystal.fmt"))?)?;
     let structure = crate::qe_data::qe_config::QeSettings::from_config(cfg)?;
@@ -498,89 +434,205 @@ pub fn redraw(cfg: &Config) -> Result<()> {
             }
         }
     }
-    let qe_density = density
-        .lines()
-        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with(['#', '!']))
-        .map(|l| {
-            let row = numbers(l)?;
-            ensure!(
-                row.len() >= 2,
-                "data_invalid: phonon DOS needs frequency and density"
-            );
-            ensure!(row[1] >= 0., "data_invalid: negative phonon DOS");
-            Ok((row[0], row[1]))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    ensure!(!qe_density.is_empty(), "data_invalid: empty QE phonon DOS");
     let maximum = band
         .values
         .iter()
         .flatten()
         .copied()
-        .chain(dos.values.iter().flatten().copied())
-        .chain(qe_density.iter().map(|p| p.0))
+        .chain(reference.values.iter().flatten().copied())
         .fold(0., f64::max);
     let minimum = band
         .values
         .iter()
         .flatten()
         .copied()
-        .chain(dos.values.iter().flatten().copied())
-        .chain(qe_density.iter().map(|p| p.0))
+        .chain(reference.values.iter().flatten().copied())
         .fold(0., f64::min);
-    let sigma = cfg.comparison.clone().unwrap_or_default().phonon_sigma_cm1;
     ensure!(
-        sigma > 0. && maximum > minimum,
-        "configuration: invalid phonon DOS bounds or smearing"
+        maximum > minimum,
+        "data_invalid: empty phonon dispersion bounds"
     );
-    let epw_density = density_values(cfg, &dos)?;
     let output = crate::foundation::stage_results::root(cfg).join("6.epw-coarse");
     fs::create_dir_all(&output)?;
     write_dispersion(&output.join("epw_phband.dat"), &path, &band.values)?;
-    write_density(&export_cfg, &output.join("epw_phdos.dat"), &epw_density)?;
-    combined_plot::write(
-        &output.join("phonon.png"),
+    write_band_figure(
+        cfg,
+        &output,
         &Figure {
-            kind: "Combined".into(),
-            renderer_version: combined_plot::VERSION,
-            title: "QE / EPW phonon dispersion and DOS".into(),
+            kind: "PhononDispersion".into(),
+            renderer_version: 1,
+            title: "QE / EPW phonon dispersion".into(),
             bounds: [minimum, maximum],
             dos_reference_bounds: None,
             bands: curves,
-            dos: vec![curve("QE", qe_density), curve("EPW", epw_density)],
+            dos: vec![],
             labels: ticks.into_iter().map(|t| (t.distance, t.label)).collect(),
             window: vec![],
-            notes: vec![format!(
-                "QE native stage-4 DOS; EPW Gaussian sigma={sigma} cm-1; native sampling retained"
-            )],
+            notes: vec![
+                "Independent native path sampling retained; DOS delivered by stage 7".into(),
+            ],
         },
     )?;
+    Ok(())
+}
+
+/// 单色散图沿用原生独立采样和统一比较线型，不建立空 DOS 面板。
+fn write_band_figure(cfg: &Config, output: &std::path::Path, data: &Figure) -> Result<()> {
+    write_band_formats(output, data, &cfg.plot.formats()?)
+}
+
+/// 自包含图参重绘，不读取计算目录或启动原生程序。
+pub(crate) fn redraw_saved(
+    file: &std::path::Path,
+    formats: &[qf_config::PlotFormat],
+) -> Result<()> {
+    let data: Figure = crate::foundation::store::read(file)?;
+    ensure!(
+        data.kind == "PhononDispersion" && data.dos.is_empty(),
+        "data_invalid: invalid phonon dispersion plot data"
+    );
+    write_band_formats(
+        file.parent()
+            .context("plot_failed: phonon plot parent missing")?,
+        &data,
+        formats,
+    )
+}
+
+fn write_band_formats(
+    output: &std::path::Path,
+    data: &Figure,
+    requested: &[qf_config::PlotFormat],
+) -> Result<()> {
+    use plotters::{
+        prelude::*,
+        style::text_anchor::{HPos, Pos, VPos},
+    };
+    let [lo, hi] = data.bounds;
+    let xmax = data
+        .bands
+        .iter()
+        .flat_map(|c| &c.points)
+        .map(|p| p.0)
+        .fold(0., f64::max);
+    ensure!(
+        lo.is_finite() && hi.is_finite() && lo < hi && xmax > 0.,
+        "data_invalid: invalid phonon dispersion plot bounds"
+    );
+    ensure!(
+        data.bands
+            .iter()
+            .all(|c| c.points.iter().all(|p| p.0.is_finite() && p.1.is_finite())),
+        "data_invalid: non-finite phonon dispersion data"
+    );
+    crate::foundation::store::write(&output.join("phonon.plot.json"), data)?;
+    // PNG 是既有阶段内部交付；额外公开格式仍由用户请求决定。
+    let mut formats = requested.to_vec();
+    if !formats.contains(&qf_config::PlotFormat::Png) {
+        formats.push(qf_config::PlotFormat::Png);
+    }
+    let base = output.join("phonon");
+    let saved = qf_plot::save_plot(
+        base.to_str()
+            .context("plot_failed: non-UTF8 phonon plot path")?,
+        &formats,
+        |svg| {
+            let root = SVGBackend::with_string(svg, (1200, 800)).into_drawing_area();
+            root.fill(&WHITE)?;
+            let mut chart = ChartBuilder::on(&root)
+                .caption(&data.title, ("sans-serif", 24))
+                .margin(20)
+                .margin_right(180)
+                .x_label_area_size(55)
+                .y_label_area_size(65)
+                .build_cartesian_2d(0.0..xmax, lo..hi)?;
+            chart
+                .configure_mesh()
+                .x_labels(0)
+                .disable_x_mesh()
+                .max_light_lines(0)
+                .y_desc("Frequency (cm⁻¹)")
+                .bold_line_style(RGBColor(235, 235, 235))
+                .draw()?;
+            for (x, _) in &data.labels {
+                chart.draw_series(std::iter::once(PathElement::new(
+                    [(*x, lo), (*x, hi)],
+                    RGBColor(220, 220, 220),
+                )))?;
+            }
+            for curve in &data.bands {
+                let color = RGBColor(curve.color[0], curve.color[1], curve.color[2]);
+                for points in crate::delivery::comparison_plot::clip(&curve.points, lo, hi) {
+                    if curve.dashed {
+                        chart.draw_series(DashedLineSeries::new(
+                            points,
+                            style::INTERPOLATED_STROKE.dash,
+                            style::INTERPOLATED_STROKE.gap,
+                            color.stroke_width(style::INTERPOLATED_STROKE.width),
+                        ))?;
+                    } else {
+                        chart.draw_series(LineSeries::new(
+                            points,
+                            color.stroke_width(style::REFERENCE_WIDTH),
+                        ))?;
+                    }
+                }
+            }
+            let mut labels: Vec<(i32, i32, String)> = Vec::new();
+            for (x, label) in &data.labels {
+                let (px, py) = chart.backend_coord(&(*x, lo));
+                let label = if matches!(label.as_str(), "G" | "GAMMA") {
+                    "Γ"
+                } else {
+                    label
+                }
+                .to_owned();
+                if let Some((last_x, _, last_label)) = labels.last_mut() {
+                    if px - *last_x < 26 {
+                        *last_x = (*last_x + px) / 2;
+                        if !last_label.split(" | ").any(|s| s == label) {
+                            *last_label += &format!(" | {label}");
+                        }
+                        continue;
+                    }
+                }
+                labels.push((px, py, label));
+            }
+            for (px, py, label) in labels {
+                root.draw(&Text::new(
+                    label,
+                    (px, py + 12),
+                    TextStyle::from(("sans-serif", 17).into_font())
+                        .pos(Pos::new(HPos::Center, VPos::Top)),
+                ))?;
+            }
+            root.draw(&PathElement::new(
+                [(1030, 80), (1065, 80)],
+                style::QE.stroke_width(style::REFERENCE_WIDTH),
+            ))?;
+            root.draw(&Text::new("QE", (1075, 85), ("sans-serif", 18)))?;
+            root.draw(&plotters::element::DashedPathElement::new(
+                [(1030, 110), (1065, 110)],
+                style::INTERPOLATED_STROKE.dash,
+                style::INTERPOLATED_STROKE.gap,
+                style::INTERPOLATED.stroke_width(style::INTERPOLATED_STROKE.width),
+            ))?;
+            root.draw(&Text::new("EPW", (1075, 115), ("sans-serif", 18)))?;
+            root.present()?;
+            Ok(())
+        },
+    )
+    .context("plot_failed: phonon dispersion rendering failed")?;
+    ensure!(
+        saved.len() == formats.len(),
+        "plot_failed: incomplete phonon dispersion formats"
+    );
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn gaussian_dos_preserves_mode_count_and_negative_frequencies() {
-        let cfg: Config = toml::from_str(include_str!("../../tests/fixtures/input.toml")).unwrap();
-        let bands = native::NativeBands {
-            points_cartesian: vec![[0.; 3], [0.5, 0., 0.]],
-            values: vec![vec![-100.; 6], vec![-100.; 6]],
-        };
-        let values = density_values(&cfg, &bands).unwrap();
-        let integral = values
-            .windows(2)
-            .map(|w| (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.)
-            .sum::<f64>();
-        assert!((integral / 6. - 1.).abs() < 1e-3);
-        let peak = values.iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
-        assert!(
-            (peak.0 + 100.).abs() < 1e-10,
-            "Imaginary frequencies must retain their negative sign"
-        );
-    }
 
     #[test]
     fn native_crystal_lattice_accepts_wrapped_fortran_matrices() {

@@ -1,6 +1,67 @@
 //! 0072：各阶段自动绘图、失败隔离与当前阶段补图。
 use super::*;
 
+#[test]
+fn fine_0081_automatic_dos_failure_keeps_science_and_explicit_redraw_recovers() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c=Case::numbered();c.stage_setup();
+    for stage in ["scf","nscf","electronic","phonon","wannier","coarse"] {
+        success(c.stage_submit(stage,false));success(c.stage_execute());
+    }
+    let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
+    let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
+    let result=c.root.join("run/results/7.epw-fine").join(fine.strip_prefix(c.root.join("run/7.epw-fine")).unwrap());
+    fs::create_dir_all(result.join("phonon-dos.svg")).unwrap();
+    let before=fs::read_to_string(c.root.join("submissions")).unwrap().lines().count();
+    success(c.stage_submit("fine",false));
+    let output=c.stage_execute();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("plot_failed"));
+    assert_eq!(logs::read(&cfg.work_dir,Step::Fine).unwrap().get("Stage","Scientific status"),Some("completed"));
+    assert_eq!(fs::read_to_string(c.root.join("submissions")).unwrap().lines().count(),before+1,
+        "A single fine-stage allocation must execute science and plotting without a second advance");
+    let calls=c.calls();
+    fs::remove_dir(result.join("phonon-dos.svg")).unwrap();
+    assert!(!c.stage_submit("fine",true).status.success(),"Automatic plot failure requires explicit redraw");
+    assert_eq!(calls,c.calls(),"Plot failure must not rerun scientific calculations");
+    success(c.numbered_cli(2,&["--stage","fine","--plot"],None,"fine-0081-redraw"));
+    assert!(result.join("phonon-dos.svg").is_file());
+    assert!(result.join("epw_phdos.dat").is_file());
+    assert_eq!(calls,c.calls());
+    assert!(logs::read(&cfg.work_dir,Step::Fine).unwrap().get("Plot failure","Reason").is_none());
+    let image=fs::read(result.join("phonon-dos.svg")).unwrap();
+    success(c.stage_submit("fine",true));
+    assert_eq!(calls,c.calls());
+    assert_eq!(image,fs::read(result.join("phonon-dos.svg")).unwrap(),"A successful redraw must not cause another automatic plot");
+}
+
+#[test]
+fn fine_0081_prepare_then_submit_and_native_failure_resume_keep_same_group() {
+    use epwflow::foundation::{readable_state as logs, stages::Step};
+    let c=Case::numbered();c.stage_setup();
+    for stage in ["scf","nscf","electronic","phonon","wannier","coarse"] {
+        success(c.stage_submit(stage,false));success(c.stage_execute());
+    }
+    let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
+    let group=epwflow::interpolation::fine::directory(&cfg).unwrap();
+    let before=c.calls();
+    success(c.numbered_cli(2,&["--stage","fine"],None,"fine-0081-prepare"));
+    let input=fs::read(group.join("epw_fine.in")).unwrap();
+    assert_eq!(before,c.calls());
+    c.put("epw-failure","fine-exit");
+    success(c.stage_submit("fine",false));
+    assert_eq!(input,fs::read(group.join("epw_fine.in")).unwrap());
+    assert!(!c.stage_execute().status.success());
+    fs::remove_file(c.root.join("epw-failure")).unwrap();
+    success(c.stage_submit("fine",true));success(c.stage_execute());
+    assert_eq!(epwflow::interpolation::fine::directory(&cfg).unwrap(),group);
+    assert_eq!(input,fs::read(group.join("epw_fine.in")).unwrap());
+    assert_eq!(before.0,c.calls().0,"Fine retry must not recalculate QE");
+    let result=cfg.work_dir.join("results/7.epw-fine").join(group.file_name().unwrap());
+    assert!(result.join("phonon-dos.svg").is_file());
+    assert_eq!(logs::read(&cfg.work_dir,Step::Fine).unwrap().get("Stage","Scientific status"),Some("completed"));
+}
+
 
 // Issue #72 独立验收探针；只使用受控进程，不执行真实科学计算。
 #[test]

@@ -308,3 +308,9 @@ run/
 - `epwdata.fmt`、`crystal.fmt`、`vmedata.fmt`、`dmedata.fmt`、`.ukk` 及原生程序实际需要的 Wigner／极化元数据，以相对链接读取唯一模型。分支写入不得回流正式来源。
 - 独立 `epw_phband.dat`、`epw_phdos.dat` 与声子组合图和图参位于 `results/6.epw-coarse/`。矩阵和原生 EPC 日志不复制到 results。
 - 协调任务和原生任务的作业号仍集中在第 6 步 `.jobs`，状态仍在第 6 步日志，不新增清单、索引或另一套状态目录。
+
+## 2026-11-24 色散与 DOS 分阶段归属（0081）
+
+[0081](../0081-epw-phonon-plot-stages/spec.md) 替代上节当前运行的双分支要求：第 6 步继续拥有唯一模型、phonon-band 原生路径插值及 results/6.epw-coarse/epw_phband.dat、声子色散单图。旧 phonon-dos 文件不批量删除，但不再新提交该任务。
+
+第 7 步原生 freq 和 phdos 仍属于各自细网格科学目录；对应的 epw_phdos.dat、QE／EPW 声子 DOS 图和图参位于 results/7.epw-fine/<同一参数组相对目录>/。不将大矩阵或原生频率复制到 results，绘图直接读取本组完整 freq；第 4 步 QE 原生 DOS 仍由第 4 步拥有，作为只读参考消费。

@@ -38,9 +38,14 @@ pub fn run_fine_at(
     collect_native_fine_at(work, dir, epw_cfg)
 }
 
-pub(super) fn prepare_fine_at(
+pub(crate) fn prepare_fine_at(
     epw_cfg: &EpwConfig, work: &Path, dir: &Path, smearing_mev: f64,
 ) -> Result<()> {
+    if crate::foundation::reuse_prepare::consuming(dir) {
+        ensure!(std::fs::read_to_string(dir.join("epw_fine.in"))? == epw_cfg.epw_fine_input("./out",smearing_mev)?,
+            "input_conflict: prepared fine input changed; regenerate the stage script");
+        return Ok(());
+    }
     let structure = crate::qe_data::qe_config::QeSettings::from_config(epw_cfg.cfg)?;
     let coarse = crate::foundation::layout::path(&work, "coarse");
     super::restart::stage(

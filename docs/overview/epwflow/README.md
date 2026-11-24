@@ -122,15 +122,21 @@ epw_superconductivity --results-check --results "run/results" --json
 
 <a id="第六步粗模型与独立声子插值"></a>
 
-### 第 6 步粗模型与独立声子插值（0077）
+### 第 6 步粗模型与声子色散（0077／0081）
 
-一次 `--stage coarse -s` 协调粗模型生成、两个独立重读分支和收尾。EPW 6.1 使用 `interpolate=false` 保存粗模型；模型成功后独立提交 `phonon-band`、`phonon-dos`，没有分支间先后依赖，实际并发由 Slurm 资源决定。两任务以 `epwread=true` 读取同一模型，电子仅取 Γ，分别使用路径 q 点和均匀 q 网格，保留 EPC 计算但关闭逐点 `|g|` 打印。分支由 epwflow 生成 `qpoints.dat`，使用 `selecqread=false` 让 EPW 原生生成 `selecq.fmt`；模型只保留一份，工作与临时目录独立，活动期间禁止覆盖共享模型。
+一次 `--stage coarse -s` 协调粗模型、路径重读和收尾。EPW 6.1 用 `interpolate=false` 保存模型，随后只提交 `phonon-band`：电子取 Γ，声子取高对称路径，保留 EPC 计算，`prtgkk=false` 关闭逐点矩阵元打印。epwflow 生成 `qpoints.dat`，EPW 以 `selecqread=false` 自行生成选点文件；模型单份，各任务目录独立。
 
-路径由 `[workflow."6.epw-coarse"].points_per_edge` 控制，DOS 网格使用同段 `dos_qmesh=[12,12,12]`；未指定时为粗 q 网格各方向的四倍。第 6 步不执行第 7 步的密电子网格。两分支使用 100 eV 打印窗口，避免窄费米窗筛掉拟合子空间中的目标条目；输出是 g(Γ,q)，不代表完整电子布里渊区 EPC 积分。
+路径由 `[workflow."6.epw-coarse"].points_per_edge` 控制。第 6 步不再执行独立 `phonon-dos` 插值；旧 `dos_qmesh` 可读取但不驱动科学。旧 DOS 活动作业仍保护共享模型，旧脚本再次启动会提示重新生成，历史文件保留。100 eV 费米窗口用于完整覆盖路径子空间，输出 g(Γ,q) 不代表完整电子网格 EPC 积分。
 
-成功分支立即独立导出 `results/6.epw-coarse/epw_phband.dat` 或 `epw_phdos.dat`，不依赖另一分支或 QE 参考。色散包含段编号、路径距离、q 坐标和声子频率；频率为 cm⁻¹，DOS 为 states/(cm⁻¹)/原胞。DOS 只统计自身均匀网格，保留虚频符号，采用明确的 Gaussian 展宽。两分支成功后由 afterany 收尾核验并绘制 QE／EPW 组合图，保留原有实空间衰减交付。
+路径完成即导出 `results/6.epw-coarse/epw_phband.dat`，包含段编号、路径距离、q 坐标和频率（cm⁻¹）；收尾绘制 QE 实线、EPW 虚线的声子色散单图 `phonon.png` 及请求格式，不依赖 QE DOS。原有五张实空间衰减图保留。
 
-`--resume -s` 复用粗模型与成功分支，只补失败或请求变化的分支。导出失败不降级成功科学结果，恢复只补导出；仅生成脚本不清理旧科学数据。`--plot` 可从已有频率恢复独立数据文件，不启动科学计算。旧混合结果按保存点表有界读取；既有分配内 `-r` 仍顺序执行，不申请额外资源。文件放置由 [0070](../../specs/0070-epw-workspace-layout/spec.md) 统一维护，需求见 [0077](../../specs/0077-epw-coarse-sampling/spec.md)。
+`--resume -s` 复用粗模型和成功路径，导出失败只补交付。`--plot` 从原生路径重建单色散，避免重画旧组合图；旧混合结果只按保存点表读取路径部分，不运行科学程序。已有分配内 `-r` 不申请额外资源。文件归属见 [0070](../../specs/0070-epw-workspace-layout/spec.md)，当前变更见 [0081](../../specs/0081-epw-phonon-plot-stages/spec.md)。
+
+### 第 7 步细网格声子 DOS（0081）
+
+第 7 步默认 `mp_mesh_k=true`、`mp_mesh_q=false`，允许显式完整 k 网格，矩阵元交付拒绝 q 约化。一次 `--stage fine -s` 在同一个分配内完成科学执行、核验和 DOS 绘图，`--skip-plot` 随脚本传入；科学核验后自动读取本组 `out/<prefix>.ephmat/freq`，检查 q 网格、3Nat 模式、坐标唯一覆盖、完整长度和有限值；按完整网格等权 Gaussian 统计，保留虚频和零值。原生 phdos 保留，绘图不采用其低频过滤。QE 参考只读第 4 步已有 DOS，保持两侧独立采样，不重算 matdyn 或强制重采样。
+
+每组结果写入 `results/7.epw-fine/<原参数组>/`，包含 `epw_phdos.dat`、`phonon-dos.plot.json` 和请求格式的 `phonon-dos` 图；单位为 cm⁻¹、states/(cm⁻¹)/原胞。自动绘图失败报 `plot_failed` 并保留科学完成，普通推进不重试；修复后显式 `--stage fine --plot` 覆盖全部已有组，各组按保存输入的实际 nqf 解读自身频率。图参支持 `--plot --results` 离线重绘。本项没有修改 QE／EPW 原生源码或程序。
 
 <a id="编号工作区的电子后处理续算"></a>
 

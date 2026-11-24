@@ -7,6 +7,7 @@ pub mod comparison;
 pub mod electronic_sampling;
 pub mod epw_config;
 pub mod fine;
+pub mod fine_phdos;
 pub mod manifest;
 pub mod native;
 pub mod native_matrices;

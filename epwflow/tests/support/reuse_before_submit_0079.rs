@@ -105,7 +105,8 @@ exec {} "$@"
     success(worker);
     assert!(!stdout.contains("reuse: 2.qe-nscf"), "{stdout}");
     assert!(stdout.contains("reuse: 6.epw-coarse"), "new model handoff is dynamic: {stdout}");
-    for branch in ["phonon-band", "phonon-dos"] {
+    assert!(!c.root.join("run/6.epw-coarse/phonon-dos").exists(), "DOS is delivered by stage 7");
+    for branch in ["phonon-band"] {
         let dir = c.root.join("run/6.epw-coarse").join(branch);
         let file = fs::File::open(dir.join("qpoints.dat")).unwrap();
         // 换成内容相同的独立文件：重复 link 会拒绝该目标，原生读入仍然有效。
@@ -273,7 +274,7 @@ case "$PWD" in
 esac
 exec {} "$@"
 "#, shell_quote(c.root.join("sbatch-original").to_str().unwrap())));
-    let out = c.numbered_cli(2,&["--stage","fine","-s"],None,"0079-fine");
+    let out = c.numbered_cli(2,&["--stage","fine","--skip-plot","-s"],None,"0079-fine");
     assert!(String::from_utf8_lossy(&out.stdout).contains("reuse: 6.epw-coarse")); success(out);
     success(c.stage_execute());
     let out = c.numbered_cli(2,&["--stage","superconductivity","-s"],None,"0079-aniso");

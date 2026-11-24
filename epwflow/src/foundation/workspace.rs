@@ -102,7 +102,7 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
     if target == Step::PathCoupling {
         return crate::path_coupling::scheduler::prepare(config, resume, submit);
     }
-    if target > Step::Coarse {
+    if target > Step::Fine {
         return super::native_workspace::advance(config, target, submit, resume);
     }
     let cfg = super::readable_state::load_config(config)?;
@@ -149,6 +149,11 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
             pending = true;
         }
     }
+    if target == Step::Fine {
+        if let Some(reason) = log::read(&cfg.work_dir,target)?.get("Plot failure","Reason") {
+            anyhow::bail!("plot_failed: {reason}; automatic retry disabled; request --plot explicitly");
+        }
+    }
     if !pending && !super::workspace_science::post_pending(&cfg, target)? {
         log::report_reuse(&cfg, target, None);
         return Ok(());
@@ -182,12 +187,13 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         body.push_str(&super::workflow::source_environment(env)?);
     }
     body.push_str(&format!(
-        "exec {} --config {} --allocated-stage {} --allocation-id {}{}\n",
+        "exec {} --config {} --allocated-stage {} --allocation-id {}{}{}\n",
         q(&std::env::current_exe()?.to_string_lossy()),
         q(&version.to_string_lossy()),
         target.name(),
         q(&id),
-        if resume { " --resume" } else { "" }
+        if resume { " --resume" } else { "" },
+        if target == Step::Fine && crate::superconductivity::plot::skipped() { " --skip-plot" } else { "" }
     ));
     let script_name = if matches!(target, Step::Scf | Step::Nscf) {
         format!("stage-{}.sh", target.name())
@@ -300,6 +306,11 @@ pub fn allocated(config: &Path, target: Step, resume: bool, id: &str) -> Result<
         Ok(())
     })?;
     drop(operation);
+    let prepared_fine = if target == Step::Fine {
+        let group = crate::interpolation::fine::directory(&cfg)?;
+        let has_task = native_jobs::tasks(&cfg)?.iter().any(|task| task.directory == group);
+        (!has_task && !super::scientific_logs::output(&group,"epw_fine").exists()).then_some(group)
+    } else { None };
     let _inputs = (doc.get("Stage allocation", "Inputs prepared") == Some("true"))
         .then(|| {
             let dir = target.directory(&cfg);
@@ -307,6 +318,7 @@ pub fn allocated(config: &Path, target: Step, resume: bool, id: &str) -> Result<
             if target == Step::Electronic {
                 targets.extend([dir.join("qe_eband"), dir.join("qe_eledos")]);
             }
+            if let Some(group) = prepared_fine { targets.push(group); }
             super::reuse_prepare::Consume::enter(targets)
         });
     let result = if target == Step::Electronic {

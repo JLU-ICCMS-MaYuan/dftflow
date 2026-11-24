@@ -349,7 +349,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
             return Ok(());
         }
         if o.submit {
-            if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::PathCoupling) {
+            if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::Fine | Step::PathCoupling) {
                 return super::workspace::start_stage(&o.config, target, o.resume);
             }
             return super::native_workspace::advance(&o.config, target, true, o.resume);
@@ -357,7 +357,7 @@ fn dispatch(phase: Phase, mut o: Options) -> Result<()> {
         if o.run {
             return super::workspace::start_allocated(&o.config, target, o.resume);
         }
-        if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::PathCoupling) && !o.all {
+        if matches!(target, Step::Scf | Step::Nscf | Step::Electronic | Step::Phonon | Step::Wannier | Step::Coarse | Step::Fine | Step::PathCoupling) && !o.all {
             return super::workspace::prepare_stage(&o.config, target, false, false);
         }
         super::native_workspace::advance(
@@ -578,9 +578,7 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
         }
         Step::Coarse => {
             draw("independent phonon data",crate::interpolation::phonon_comparison::export_existing(cfg));
-            draw("phonon combination",if output.join("phonon.plot.json").is_file() {
-                super::combined_plot::redraw(&output.join("phonon.plot.json"))
-            } else {crate::interpolation::phonon_comparison::redraw(cfg)});
+            draw("phonon dispersion",crate::interpolation::phonon_comparison::redraw(cfg));
             draw("real-space decay",if output.join("decay.plot.json").is_file() {
                 crate::delivery::decay::redraw(&output)
             } else {crate::delivery::decay::collect(&stage.directory(cfg).join("epw_coarse.in"),&output)});
@@ -590,8 +588,10 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
             let report=crate::superconductivity::plot::plot_fine_existing(
                 &cfg.work_dir,&super::stage_results::root(cfg),&cfg.plot.formats()?,
             )?;
-            ensure!(!report.files.is_empty(),"required: no usable fine-grid spectrum data in {}",stage.directory(cfg).display());
+            let dos=crate::interpolation::fine_phdos::plot_existing(cfg)?;
+            ensure!(!report.files.is_empty() || !dos.is_empty(),"required: no usable fine-grid spectrum or phonon frequency data in {}",stage.directory(cfg).display());
             println!("fine_grid_plots: {}\nplot_warnings: {}",report.files.len(),report.warnings.len());
+            println!("phonon_dos_plots: {}",dos.len());
         }
         Step::Superconductivity => {
             let report = crate::superconductivity::plot::plot_existing(

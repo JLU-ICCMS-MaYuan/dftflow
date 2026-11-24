@@ -173,6 +173,9 @@ fn advance_mode(
             if target == Step::Superconductivity && valid {
                 crate::superconductivity::plot::auto_plot(&cfg);
             }
+            if target == Step::Fine && valid {
+                crate::interpolation::fine_phdos::auto_plot(&cfg)?;
+            }
             log::update(&cfg.work_dir, target, |d| {
                 d.set(
                     "Next step",

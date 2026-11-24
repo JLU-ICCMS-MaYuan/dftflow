@@ -129,7 +129,7 @@ impl Case {
             args.push("--resume");
         }
         self.numbered_cli(
-            if matches!(stage, "scf" | "nscf" | "electronic" | "phonon") { 0 } else { 1 },
+            match stage { "scf" | "nscf" | "electronic" | "phonon" => 0, "fine" | "superconductivity" => 2, _ => 1 },
             &args,
             None,
             "stage-submit",

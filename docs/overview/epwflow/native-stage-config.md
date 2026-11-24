@@ -145,8 +145,12 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 2026-11-19 方案 B 实跑已验证：iso/aniso 各 20／30／40 K 收敛，生成 Padé 与 qdos；aniso 目录生成五类图三格式共 15 个文件，iso 目录生成可用图共 12 个。此前合成样本与缺数据回测记录仍保留在 0076 验收文档。
 
 
-## 第 6 步两个独立插值请求（0077）
+## 第 6 步路径与第 7 步 DOS（0081）
 
-主段使用 `interpolate=false` 保存粗模型；新分支从主段获取物理参数，不要求配置旧 `comparison` 子段。程序为两个分支分别生成重读控制、单个电子 Γ 点及完整 q 选择；均匀 q 点只放在 DOS 分支，高对称 q 点只放在路径分支。
+第 6 步用 `interpolate=false` 保存粗模型，仅保留 `phonon-band` 重读：电子取 Γ，q 点沿高对称路径。分支从主段获取物理参数，不要求旧 `comparison` 子段。第 6 步只交付色散对比，不再提交独立 `phonon-dos` 科学任务；历史文件保留。
 
-`[workflow."6.epw-coarse"].points_per_edge` 控制路径，`dos_qmesh=[12,12,12]` 控制 DOS 网格。主段不再填写本步不用的密 `nkf/nqf`；第 7 步自行声明其细网格。`interpolate`、`prtgkk` 和 `selecqread` 按原生布尔类型读取，字符串形式拒绝。分支采用 `prtgkk=false`、`selecqread=false` 与 100 eV 费米窗口；epwflow 只写 `qpoints.dat`，EPW 依据 q 点和窗口生成 `selecq.fmt`，原生矩阵元计算的物理对象仍是 g(Γ,q)。
+`[workflow."6.epw-coarse"].points_per_edge` 控制路径；旧 `dos_qmesh` 仅兼容读取，不影响新执行。路径使用 `filqf`、`prtgkk=false`、`selecqread=false` 和 100 eV 费米窗口，EPW 自行生成 `selecq.fmt`，物理对象仍是 g(Γ,q)。
+
+第 7 步使用自身 `nkf/nqf`，默认 `mp_mesh_k=true`、`mp_mesh_q=false`；允许显式完整 k 网格，但矩阵元交付要求完整 q 网格，`mp_mesh_q=true` 在执行前报错。两个约化开关不能同时开启；布尔字段不接受字符串或数字。
+
+本组完整原生 `freq` 用于 DOS 绘图，按第 4 步 workflow 的 `phonon_sigma_cm1`（默认 10 cm⁻¹）作 Gaussian 统计，保留负频率和零值。各组保存输入决定自身网格，不用当前配置解释历史组。第 7 步完成科学后自动绘图，显式 `--plot` 只读重绘全部已有组；失败保留科学，普通推进不自动重试。

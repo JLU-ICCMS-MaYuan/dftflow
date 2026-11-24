@@ -77,7 +77,7 @@ impl<'de> Deserialize<'de> for Config {
         let document = Document::deserialize(d)?;
         ensure_version(document.schema_version).map_err(serde::de::Error::custom)?;
         let mut document = flat::expand(document).map_err(serde::de::Error::custom)?;
-        require_use_ws(&mut document).map_err(serde::de::Error::custom)?;
+        normalize_epw_controls(&mut document).map_err(serde::de::Error::custom)?;
         document.plot.validate().map_err(serde::de::Error::custom)?;
         let runtime = decode(&document).map_err(|e| serde::de::Error::custom(flat::document_message(&format!("{e:#}"), &document)))?;
         Ok(Self { runtime, document })
@@ -143,9 +143,9 @@ fn stages(d: &Document) -> Value {
     serde_json::to_value(&d.stages).expect("Stage configuration validated by serde")
 }
 
-/// 所有 EPW 调用共用同一必开参数，包含独立子任务和受控历史导入。
-fn require_use_ws(d: &mut Document) -> Result<()> {
-    fn visit(node: &mut Value, path: &str) -> Result<()> {
+/// 所有 EPW 调用共用输入约束，包含独立子任务和受控历史导入。
+fn normalize_epw_controls(d: &mut Document) -> Result<()> {
+    fn visit(node: &mut Value, path: &str, fine: bool) -> Result<()> {
         let Some(object) = node.as_object_mut() else { return Ok(()) };
         for (name, value) in object {
             let path = format!("{path}.{name}");
@@ -155,14 +155,25 @@ fn require_use_ws(d: &mut Document) -> Result<()> {
                 })?;
                 let value = section.entry("use_ws").or_insert(json!(true));
                 validate_parameter("use_ws", value, &format!("{path}.use_ws"))?;
+                if fine {
+                    for (key, default) in [("mp_mesh_k", true), ("mp_mesh_q", false)] {
+                        let value = section.entry(key).or_insert(json!(default));
+                        validate_parameter(key, value, &format!("{path}.{key}"))?;
+                    }
+                    ensure!(section["mp_mesh_q"] == json!(false),
+                        "configuration: {path}.mp_mesh_q: fine-grid matrix delivery requires a full q mesh; set mp_mesh_q = false");
+                }
+                ensure!(!(section.get("mp_mesh_k") == Some(&json!(true))
+                    && section.get("mp_mesh_q") == Some(&json!(true))),
+                    "configuration: {path}: mp_mesh_k and mp_mesh_q cannot both be true");
             } else {
-                visit(value, &path)?;
+                visit(value, &path, fine)?;
             }
         }
         Ok(())
     }
     for (name, node) in &mut d.stages {
-        if let Err(error) = visit(node, &format!("stages.{name}")) {
+        if let Err(error) = visit(node, &format!("stages.{name}"), name.starts_with(FINE)) {
             return Err(anyhow::anyhow!(flat::document_message(&format!("{error:#}"), d)));
         }
     }
@@ -500,7 +511,7 @@ impl Config {
         ensure_version(document.schema_version)?;
         ensure!(document.stages.get(SCF).is_some_and(|v| v.get("pw").is_some()),
             "configuration: controlled upgrade accepts only legacy nested version 2");
-        require_use_ws(&mut document)?;
+        normalize_epw_controls(&mut document)?;
         document.plot.validate()?;
         let runtime = decode(&document)?;
         let mut cfg = Self { runtime, document };
@@ -700,7 +711,7 @@ fn section_parameters(section: &str) -> Option<&'static str> {
         "DOS"=>Some("prefix outdir fildos ngauss degauss Emin Emax DeltaE bz_sum"),
         "PROJWFC"=>Some("prefix outdir filpdos filproj ngauss degauss Emin Emax DeltaE lsym pawproj lwrite_overlaps diag_basis kresolveddos"),
         "INPUT"=>Some("fildyn flfrc zasr asr flfrq fldos q_in_cryst_coord q_in_band_form dos ndos nk1 nk2 nk3 amass loto_2d write_lr read_lr"),
-        "INPUTEPW"=>Some("use_ws prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf nest_fn nsmear liso laniso mp_mesh_k nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
+        "INPUTEPW"=>Some("use_ws prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf nest_fn nsmear liso laniso mp_mesh_k mp_mesh_q nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
         "wannier90"=>Some("num_wann num_iter conv_tol conv_window dis_num_iter dis_conv_tol dis_conv_window guiding_centres projections exclude_bands bands_plot bands_num_points dis_proj_min dis_proj_max dis_froz_proj dis_win_min dis_win_max dis_froz_min dis_froz_max"),
         "postw90"=>Some("write_hr write_bvec bands_plot dos num_elec_per_state dos_kmesh dos_energy_min dos_energy_max dos_energy_step dos_adpt_smr dos_smr_fixed_en_width dos_smr_type fermi_energy"),
         _=>None,
@@ -811,7 +822,7 @@ fn validate_parameter(key: &str, value: &Value, path: &str) -> Result<()> {
         ensure!(value == &json!(true), "configuration: {path}: use_ws must be true for every EPW calculation; omit it or set use_ws = true");
         return Ok(());
     }
-    let booleans = "tstress tprnfor wf_collect nosym noinv force_symmorphic use_all_frac scf_must_converge ldisp only_init lqdir recover only_wfc trans epsil lsym no_overlap lp plot_2d pawproj lwrite_overlaps diag_basis kresolveddos q_in_cryst_coord q_in_band_form dos loto_2d write_lr read_lr ep_coupling elph interpolate prtgkk elecselfen phonselfen a2f efermi_read epwread epwwrite epbread wannierize ephwrite eliashberg band_plot selecqread liso laniso mp_mesh_k tc_linear limag lreal lpade lacon imag_read fbw positive_matsu guiding_centres dis_froz_proj write_hr write_bvec bands_plot dos_adpt_smr";
+    let booleans = "tstress tprnfor wf_collect nosym noinv force_symmorphic use_all_frac scf_must_converge ldisp only_init lqdir recover only_wfc trans epsil lsym no_overlap lp plot_2d pawproj lwrite_overlaps diag_basis kresolveddos q_in_cryst_coord q_in_band_form dos loto_2d write_lr read_lr ep_coupling elph interpolate prtgkk elecselfen phonselfen a2f efermi_read epwread epwwrite epbread wannierize ephwrite eliashberg band_plot selecqread liso laniso mp_mesh_k mp_mesh_q tc_linear limag lreal lpade lacon imag_read fbw positive_matsu guiding_centres dis_froz_proj write_hr write_bvec bands_plot dos_adpt_smr";
     let strings = "calculation prefix outdir pseudo_dir verbosity disk_io restart_mode occupations smearing mixing_mode diagonalization startingpot startingwfc fildyn fildvscf filband fildos bz_sum filpdos filproj flfrc zasr asr flfrq fldos dvscf_dir bands_skipped filkf filqf fila2f dos_smr_type tc_linear_solver";
     let integers = "nr1 nr2 nr3 nr1s nr2s nr3s nstep ibrav nat ntyp nbnd electron_maxstep mixing_ndim diago_david_ndim nq1 nq2 nq3 start_q last_q nmix_ph niter_ph ngauss ndos nk1 nk2 nk3 etf_mem nbndsub iverbosity nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 nqstep nqsmear ngaussw num_iter nstemp gridsamp nswi nsiter npade broyden_ndim num_wann conv_window dis_num_iter dis_conv_window num_elec_per_state bands_num_points";
     let is = |list: &str| list.split_whitespace().any(|s| s == key);
@@ -1262,7 +1273,7 @@ impl Config {
             }
         }
         d.stages = serde_json::from_value(v)?;
-        require_use_ws(&mut d)?;
+        normalize_epw_controls(&mut d)?;
         let runtime = decode(&d).map_err(|e| self.config_error(e))?;
         self.document = d;
         self.runtime = runtime;

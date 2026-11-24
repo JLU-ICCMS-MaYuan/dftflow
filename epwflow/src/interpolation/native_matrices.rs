@@ -205,3 +205,31 @@ pub fn frequencies(bytes: &[u8], expected_grid: [u32; 3]) -> Result<Vec<f64>> {
     }
     Ok(ws)
 }
+
+/// 绘图使用的完整 q 网格；科学读取的旧二进制契约保持独立。
+pub struct FrequencyMesh {
+    pub frequencies_mev: Vec<Vec<f64>>,
+}
+
+pub fn frequency_mesh(bytes: &[u8], grid: [u32; 3], modes: usize) -> Result<FrequencyMesh> {
+    ensure!(grid.iter().all(|n|*n>0) && modes>0, "data_invalid: phonon freq requires a positive grid and mode count");
+    let values = frequencies(bytes, grid)?;
+    let mut r = Reader { bytes, pos: 0 };
+    let nq = r.int()?;
+    for _ in 0..3 { r.int()?; }
+    let nm = r.int()?;
+    ensure!(nm == modes, "data_invalid: phonon freq expected {modes} modes, found {nm}");
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..nq {
+        let mut index = [0_i64; 3];
+        for axis in 0..3 {
+            let q = r.real()? * grid[axis] as f64;
+            ensure!(q.abs() < i64::MAX as f64 && (q-q.round()).abs()<1e-6,
+                "data_invalid: phonon freq coordinate outside requested uniform q mesh");
+            index[axis] = (q.round() as i64).rem_euclid(grid[axis] as i64);
+        }
+        ensure!(seen.insert(index), "data_invalid: duplicate phonon freq q point");
+        for _ in 0..nm { r.real()?; }
+    }
+    Ok(FrequencyMesh { frequencies_mev: values.chunks_exact(nm).map(<[f64]>::to_vec).collect() })
+}

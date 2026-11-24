@@ -142,7 +142,11 @@ else:
     e=integer([2,*grid,2,n])+real([0.2,0.2,2.,float(value('degaussw'))/RY,float(value('fsthick'))/RY])
     for k in (1,2):e+=real([.5,0,0,0])+integer([k,k])+real([.2]*n)
     (matrix/'egnv').write_bytes(e)
-    nq=product(qgrid);freq=integer([nq,*qgrid,6])+real([0.,0.,0.,.001,.002,.003,.004,.005,.006])*nq
+    nq=product(qgrid);freq=integer([nq,*qgrid,6])
+    for a in range(qgrid[0]):
+        for b in range(qgrid[1]):
+            for c in range(qgrid[2]):
+                freq+=real([a/qgrid[0],b/qgrid[1],c/qgrid[2],.001,.002,.003,.004,.005,.006])
     (matrix/'freq').write_bytes(freq);(matrix/'npool').write_bytes(integer([1]));(matrix/'ikmap').write_bytes(integer([1]*(2*product(grid))))
     (matrix/'ephmat1').write_bytes(integer([1,2])+real([.001]))
     if mode=='fine-truncated':(matrix/'ephmat1').write_bytes(integer([1,2]))

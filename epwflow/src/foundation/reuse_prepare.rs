@@ -39,6 +39,15 @@ pub(crate) fn stage(cfg: &Config, step: Step) -> Result<()> {
             crate::interpolation::coarse::stage_native(cfg)?;
             phonon_reference(cfg);
         }
+        Step::Fine => {
+            let structure = crate::qe_data::qe_config::QeSettings::from_config(cfg)?;
+            let epw = crate::interpolation::epw_config::EpwConfig::from_config(cfg)?.with_species(&structure.cell.elements)?;
+            let dir = crate::interpolation::fine::directory(cfg)?;
+            // 已准备或失败的组交由原 attempt 继续／清理，不提前覆盖旧科学。
+            if super::native_jobs::empty_execution_directory(&dir)? {
+                crate::interpolation::fine::prepare_fine_at(&epw,&cfg.work_dir,&dir,cfg.interpolation.phonon_smearings_mev[0])?;
+            }
+        }
         _ => (),
     }
     Ok(())
@@ -47,7 +56,7 @@ pub(crate) fn stage(cfg: &Config, step: Step) -> Result<()> {
 pub(crate) fn phonon_reference(cfg: &Config) {
     if cfg.kpath.is_some() && !internal() {
         let ph = Step::Phonon.directory(cfg);
-        reuse_files::report(&cfg.work_dir, [ph.join(format!("{}.phband.freq",cfg.qe.prefix)), ph.join(format!("{}.phdos.dat",cfg.qe.prefix))].into_iter().filter(|p| p.is_file()));
+        reuse_files::report(&cfg.work_dir, [ph.join(format!("{}.phband.freq",cfg.qe.prefix))].into_iter().filter(|p| p.is_file()));
     }
 }
 pub(crate) fn electronic_reference(cfg: &Config) {
