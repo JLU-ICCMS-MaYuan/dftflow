@@ -53,6 +53,12 @@ conv_thr = 1e-6 # Ry
 
 用户报告的 SiP₂ Γ–X 对照支持采用此默认值；它不证明所有路径、材料和粗网格的插值收敛。模型体积可能明显增大，提交前按实际模型核对内存和 I/O，DFTFlow 不自动修改 Slurm header 或 MPI。实现与验收见 [0080](../../specs/0080-epw-use-ws-required/spec.md)。
 
+## 第 7 步费米面文件
+
+`[stages."7.epw-fine"]` 的原生开关 `fermi_plot` 默认开启。细网格计算将 `<prefix>.fs.frmsf` 和相应能带的 `<prefix>.fs_*.cube` 写入第 7 步的原生运行目录。多展宽时，各调用的文件写入各自的子目录。
+
+可填 `fermi_plot=false` 关闭。独立展宽默认继承主段设定，也可在该展宽调用中覆盖。历史目录中缺少费米面文件时，需运行细网格计算来生成。
+
 ## 单位、数组和卡片
 
 QE 的 ecutwfc/ecutrho/degauss/conv_thr 使用 Ry；DOS/PROJWFC 的 Emin/Emax/DeltaE 使用 eV，其 degauss 仍为 Ry。EPW fsthick/degaussw/wscut/gap_edge 为 eV，degaussq 为 meV，eps_acoustic 为 cm⁻¹，temps 为 K。Wannier90 能窗为绝对 eV，conv_tol 为 Å²。单位写在注释，不加字段别名。

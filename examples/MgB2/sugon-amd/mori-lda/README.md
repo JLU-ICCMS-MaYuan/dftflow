@@ -29,13 +29,13 @@ sha256sum "pp/Mg.pz-n-vbc.UPF" "pp/B.pz-vbc.UPF"
 | 声子 | q=3³、`tr2_ph=1e-16`，单次网格运行 | 同网格和阈值，采用不拆 q 的模式。工作流另做 q2r、声子谱与 DOS |
 | Wannier | 5 个函数，B:pz 和三个键心 s，500 次局域化，`dis_froz_max=8.8` eV | 一致，使用全部 16 条原始带作为输入，保留工作流显式的 Wannier90 收敛控制与出图参数 |
 | EPC 网格及展宽 | 粗 k/q 为 6³/3³，细 k/q 为 40³/20³，`mp_mesh_k=true`，`fsthick=0.4` eV，`degaussw=0.1` eV，`degaussq=0.5` meV | 一致。DFTFlow 将 Wannier、粗插值、细网格写盘和求解分阶段执行，并在所有 EPW 输入中显式开启 `use_ws=true`。讲义输入没有设置该字段 |
-| 能隙 | 各向异性 FSR，虚频轴及 Padé，`muc=0.05`，`wscut=0.5` eV，500 次，`conv_thr_iaxis=1e-3`，10～55 K、间隔 5 K | 一致，用显式温度列表。保留 iso 配置供独立对照，默认执行 aniso。Padé 比例和 Broyden 参数按本地 EPW 6.1 原生默认值填写 |
-| 费米面文件 | `fermi_plot=true` 生成 `.cube` 和 `.frmsf` | 当前 DFTFlow 阶段配置未接入此原生字段，暂缺这两种费米面文件 |
-| 程序与调度 | QE 7.3.1 / EPW 5.9a，Stampede3 的 `ibrun`，PH 作业 24 MPI、EPW 作业 48 MPI | 候选配置使用曙光 `amd7513` 分区、单节点统一 48 MPI，PW/PH 为 6 pools，EPW 为 48 pools。实际程序版本、MPI 环境、分区和运行容量在登录集群后确认 |
+| 能隙 | 各向异性 FSR，虚频轴及 Padé，`muc=0.05`，`wscut=0.5` eV，500 次，`conv_thr_iaxis=1e-3`，10～55 K、间隔 5 K | 一致，用显式温度列表。保留 iso 配置供独立对照，默认执行 aniso。Padé 比例和 Broyden 参数按 EPW 6.1 原生默认值填写。DFTFlow 显式使用初始能隙 `gap_edge=0.01` eV，讲义未填写 |
+| 费米面文件 | `fermi_plot=true` 生成 `.cube` 和 `.frmsf` | 第 7 步显式开启 `fermi_plot=true`，输出位于 `run/7.epw-fine/` |
+| 程序与调度 | QE 7.3.1 / EPW 5.9a，Stampede3 的 `ibrun`，PH 作业 24 MPI、EPW 作业 48 MPI | 候选配置使用曙光 `amd7513` 分区、单节点统一 48 MPI，PW/PH 为 6 pools，EPW 为 48 pools。使用曙光现有的 QE 7.6／EPW 6.1 和 Intel oneAPI 安装 |
 
 ## 集群执行
 
-从本目录执行，程序路径和所需 MPI 环境以集群现有安装为准。先确认 `[programs]`、`[slurm].header` 与实际环境一致。
+从本目录执行，配置已指向曙光现有的 QE／EPW 与 Intel MPI 环境。
 
 ```bash
 source "../../../../scripts/env.sh"

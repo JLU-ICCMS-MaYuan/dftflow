@@ -18,24 +18,25 @@ Mg = "./pp/Mg.pz-n-vbc.UPF"
 B = "./pp/B.pz-vbc.UPF"
 
 [programs]
+environment_script = "/data/home/mayuan/intel-2024/oneapi/intel2024_setvars.sh"
 launcher = ["mpirun", "-np", "48"]
-pw_x = "../../../../external/q-e/bin/pw.x"
+pw_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/pw.x"
 pw_args = ["-nk", "6"]
-ph_x = "../../../../external/q-e/bin/ph.x"
+ph_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/ph.x"
 ph_args = ["-nk", "6"]
-epw_x = "../../../../external/q-e/bin/epw.x"
+epw_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/EPW/bin/epw.x"
 epw_args = ["-nk", "48"]
-bands_x = "../../../../external/q-e/bin/bands.x"
+bands_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/bands.x"
 bands_args = ["-pd", ".true."]
-dos_x = "../../../../external/q-e/bin/dos.x"
+dos_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/dos.x"
 dos_args = ["-pd", ".true."]
-projwfc_x = "../../../../external/q-e/bin/projwfc.x"
+projwfc_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/projwfc.x"
 projwfc_args = ["-pd", ".true."]
-q2r_x = "../../../../external/q-e/bin/q2r.x"
+q2r_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/q2r.x"
 q2r_args = []
-matdyn_x = "../../../../external/q-e/bin/matdyn.x"
+matdyn_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/matdyn.x"
 matdyn_args = []
-postw90_x = "../../../../external/wannier90/bin/postw90.x"
+postw90_x = "/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/bin/postw90.x"
 postw90_args = []
 
 [slurm]
@@ -239,6 +240,7 @@ eliashberg = false
 band_plot = false
 
 [stages."7.epw-fine"]
+fermi_plot = true
 ep_coupling = true
 elph = true
 etf_mem = 0
