@@ -155,6 +155,12 @@ fn normalize_epw_controls(d: &mut Document) -> Result<()> {
                 })?;
                 let value = section.entry("use_ws").or_insert(json!(true));
                 validate_parameter("use_ws", value, &format!("{path}.use_ws"))?;
+                if path == format!("stages.{FINE}.epw.INPUTEPW") {
+                    section.entry("fermi_plot").or_insert(json!(true));
+                }
+                if let Some(value) = section.get("fermi_plot") {
+                    validate_parameter("fermi_plot", value, &format!("{path}.fermi_plot"))?;
+                }
                 if fine {
                     for (key, default) in [("mp_mesh_k", true), ("mp_mesh_q", false)] {
                         let value = section.entry(key).or_insert(json!(default));
@@ -434,6 +440,10 @@ fn apply_impl(v: &Value, task: &[&str], input: &str) -> Result<String> {
                 validate_parameter("use_ws", value, &format!("stages.{}.INPUTEPW.use_ws", task.join(".")))?;
             }
             result.insert("use_ws".into(), ".true.".into());
+            if stage == FINE && !settings.contains_key("fermi_plot") {
+                let default = v[FINE]["epw"]["INPUTEPW"]["fermi_plot"].as_bool().unwrap_or(true);
+                result.insert("fermi_plot".into(), qf_input::to_qe_value(&json!(default)));
+            }
         }
         for (key, value) in settings {
             ensure!(
@@ -711,7 +721,7 @@ fn section_parameters(section: &str) -> Option<&'static str> {
         "DOS"=>Some("prefix outdir fildos ngauss degauss Emin Emax DeltaE bz_sum"),
         "PROJWFC"=>Some("prefix outdir filpdos filproj ngauss degauss Emin Emax DeltaE lsym pawproj lwrite_overlaps diag_basis kresolveddos"),
         "INPUT"=>Some("fildyn flfrc zasr asr flfrq fldos q_in_cryst_coord q_in_band_form dos ndos nk1 nk2 nk3 amass loto_2d write_lr read_lr"),
-        "INPUTEPW"=>Some("use_ws prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf nest_fn nsmear liso laniso mp_mesh_k mp_mesh_q nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
+        "INPUTEPW"=>Some("use_ws prefix outdir dvscf_dir ep_coupling elph interpolate prtgkk etf_mem nbndsub iverbosity amass nk1 nk2 nk3 nq1 nq2 nq3 nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 fsthick degaussw degaussq nqstep nqsmear delta_qsmear eps_acoustic elecselfen phonselfen a2f ngaussw efermi_read fermi_energy epwread epwwrite epbread wannierize ephwrite eliashberg band_plot fermi_plot num_iter proj bands_skipped wdata dis_win_min dis_win_max dis_froz_min dis_froz_max selecqread filkf filqf nest_fn nsmear liso laniso mp_mesh_k mp_mesh_q nstemp temps tc_linear tc_linear_solver limag lreal lpade lacon npade imag_read fbw positive_matsu gridsamp nswi muc wscut nsiter conv_thr_iaxis conv_thr_raxis broyden_beta broyden_ndim a_gap0 gap_edge fila2f"),
         "wannier90"=>Some("num_wann num_iter conv_tol conv_window dis_num_iter dis_conv_tol dis_conv_window guiding_centres projections exclude_bands bands_plot bands_num_points dis_proj_min dis_proj_max dis_froz_proj dis_win_min dis_win_max dis_froz_min dis_froz_max"),
         "postw90"=>Some("write_hr write_bvec bands_plot dos num_elec_per_state dos_kmesh dos_energy_min dos_energy_max dos_energy_step dos_adpt_smr dos_smr_fixed_en_width dos_smr_type fermi_energy"),
         _=>None,
@@ -820,6 +830,13 @@ fn validate_task_node(node: &Value, path: &str) -> Result<()> {
 fn validate_parameter(key: &str, value: &Value, path: &str) -> Result<()> {
     if key == "use_ws" {
         ensure!(value == &json!(true), "configuration: {path}: use_ws must be true for every EPW calculation; omit it or set use_ws = true");
+        return Ok(());
+    }
+    if key == "fermi_plot" {
+        ensure!(
+            path.starts_with(&format!("stages.{FINE}.")) && value.is_boolean(),
+            "configuration: {path}: fermi_plot must be a boolean in stage 7"
+        );
         return Ok(());
     }
     let booleans = "tstress tprnfor wf_collect nosym noinv force_symmorphic use_all_frac scf_must_converge ldisp only_init lqdir recover only_wfc trans epsil lsym no_overlap lp plot_2d pawproj lwrite_overlaps diag_basis kresolveddos q_in_cryst_coord q_in_band_form dos loto_2d write_lr read_lr ep_coupling elph interpolate prtgkk elecselfen phonselfen a2f efermi_read epwread epwwrite epbread wannierize ephwrite eliashberg band_plot selecqread liso laniso mp_mesh_k mp_mesh_q tc_linear limag lreal lpade lacon imag_read fbw positive_matsu guiding_centres dis_froz_proj write_hr write_bvec bands_plot dos_adpt_smr";
