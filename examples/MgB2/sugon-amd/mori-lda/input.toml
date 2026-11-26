@@ -1,0 +1,359 @@
+# Mori Wed.9 第 16～25 页 MgB₂ FSR。集群程序和 MPI 设置须以目标机器实测为准。
+# SCF 采用讲义展示输入的 8³，NSCF 采用 6³ Γ 中心完整网格。
+# iso 段供配置检查及独立对照，默认只提交讲义中的 aniso。
+layout = "numbered"
+work_dir = "run"
+kpath = "../../KPATH.in"
+structure = "POSCAR"
+schema_version = 2
+outdir = "scratch"
+
+[plot]
+formats = ["svg", "png", "pdf"]
+electronic_energy_min_ev = -3.0
+electronic_energy_max_ev = 3.0
+
+[pseudos]
+Mg = "./pp/Mg.pz-n-vbc.UPF"
+B = "./pp/B.pz-vbc.UPF"
+
+[programs]
+launcher = ["mpirun", "-np", "48"]
+pw_x = "../../../../external/q-e/bin/pw.x"
+pw_args = ["-nk", "6"]
+ph_x = "../../../../external/q-e/bin/ph.x"
+ph_args = ["-nk", "6"]
+epw_x = "../../../../external/q-e/bin/epw.x"
+epw_args = ["-nk", "48"]
+bands_x = "../../../../external/q-e/bin/bands.x"
+bands_args = ["-pd", ".true."]
+dos_x = "../../../../external/q-e/bin/dos.x"
+dos_args = ["-pd", ".true."]
+projwfc_x = "../../../../external/q-e/bin/projwfc.x"
+projwfc_args = ["-pd", ".true."]
+q2r_x = "../../../../external/q-e/bin/q2r.x"
+q2r_args = []
+matdyn_x = "../../../../external/q-e/bin/matdyn.x"
+matdyn_args = []
+postw90_x = "../../../../external/wannier90/bin/postw90.x"
+postw90_args = []
+
+[slurm]
+header = """
+#SBATCH --partition=amd7513
+#SBATCH --nodes=1
+#SBATCH --ntasks=48
+#SBATCH --cpus-per-task=1
+ulimit -s unlimited
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+"""
+
+[baseparams]
+fermi_source = "f2"
+ATOMIC_SPECIES = [["Mg", 24.305, "Mg.pz-n-vbc.UPF"], ["B", 10.811, "B.pz-vbc.UPF"]]
+prefix = "MgB2"
+ecutwfc = 40.0
+ecutrho = 160.0
+Emin = -100.0
+Emax = 100.0
+DeltaE = 0.01
+
+[stages."1.qe-scf"]
+K_POINTS = [8, 8, 8, 0, 0, 0]
+
+calculation = "scf"
+
+occupations = "smearing"
+smearing = "mp"
+degauss = 0.05
+
+conv_thr = 1e-9
+diagonalization = "david"
+mixing_mode = "plain"
+mixing_beta = 0.7
+
+[stages."2.qe-nscf"]
+K_POINTS = [6, 6, 6]
+calculation = "nscf"
+verbosity = "high"
+occupations = "smearing"
+smearing = "mp"
+degauss = 0.05
+nbnd = 16
+nosym = false
+noinv = false
+
+conv_thr = 1e-9
+diagonalization = "david"
+mixing_mode = "plain"
+mixing_beta = 0.7
+
+[workflow."3.qe-electronic"]
+points_per_edge = 20
+
+[stages."3.qe-electronic"]
+
+calculation = "bands"
+
+occupations = "smearing"
+smearing = "mp"
+degauss = 0.05
+nbnd = 16
+nosym = true
+noinv = true
+
+conv_thr = 1e-9
+diagonalization = "david"
+mixing_mode = "plain"
+mixing_beta = 0.7
+
+[stages."3.qe-electronic".bands]
+lsym = false
+
+[stages."3.qe-electronic".dos]
+ngauss = 0
+degauss = 0.007349864435130998
+
+[stages."3.qe-electronic".projwfc]
+ngauss = 0
+degauss = 0.007349864435130998
+
+[workflow."4.qe-phonon-nosplit"]
+phonon_sigma_cm1 = 10.0
+points_per_edge = 100
+
+[stages."4.qe-phonon-nosplit"]
+tr2_ph = 1e-16
+ldisp = true
+only_init = false
+lqdir = false
+recover = false
+only_wfc = false
+fildvscf = "dvscf"
+nq = [3, 3, 3]
+
+[stages."4.qe-phonon-nosplit".q2r]
+zasr = "simple"
+
+[stages."4.qe-phonon-nosplit".dispersion]
+asr = "simple"
+q_in_cryst_coord = true
+q_in_band_form = true
+
+[stages."4.qe-phonon-nosplit".dos]
+asr = "simple"
+dos = true
+ndos = 200
+nk = [8, 8, 8]
+
+[workflow."5.epw-wannier"]
+points_per_edge = 20
+selection_mode = "energy_only"
+
+[stages."5.epw-wannier"]
+ep_coupling = true
+elph = false
+etf_mem = 0
+nbndsub = 5
+iverbosity = 2
+amass = [ 24.305, 10.811,]
+fsthick = 0.4
+degaussw = 0.1
+degaussq = 0.5
+nqstep = 500
+nqsmear = 1
+eps_acoustic = 0.1
+elecselfen = false
+phonselfen = false
+a2f = false
+ngaussw = 0
+efermi_read = false
+nk = [6, 6, 6]
+nq = [3, 3, 3]
+nkf = [40, 40, 40]
+nqf = [20, 20, 20]
+epwread = false
+epwwrite = true
+wannierize = true
+ephwrite = false
+eliashberg = false
+band_plot = false
+num_iter = 500
+
+[stages."5.epw-wannier".wannier90]
+bands_plot = true
+bands_num_points = 50
+num_wann = 5
+projections = ["B:pz", "f=0.5,1.0,0.5:s", "f=0.0,0.5,0.5:s", "f=0.5,0.5,0.5:s"]
+exclude_bands = []
+dis_froz_max = 8.8
+num_iter = 500
+conv_tol = 1e-10
+conv_window = 5
+dis_num_iter = 500
+dis_conv_tol = 1e-10
+dis_conv_window = 5
+
+[stages."5.epw-wannier".postw90]
+write_hr = false
+write_bvec = false
+bands_plot = false
+dos = true
+num_elec_per_state = 2
+dos_kmesh = [ 4, 4, 2,]
+dos_energy_step = 0.01
+dos_adpt_smr = false
+dos_smr_fixed_en_width = 0.1
+dos_smr_type = "gauss"
+
+[workflow."6.epw-coarse"]
+dos_qmesh = [12, 12, 12]
+points_per_edge = 20
+
+[stages."6.epw-coarse"]
+ep_coupling = true
+elph = true
+etf_mem = 0
+nbndsub = 5
+iverbosity = 2
+amass = [ 24.305, 10.811,]
+fsthick = 0.4
+degaussw = 0.1
+degaussq = 0.5
+nqstep = 500
+nqsmear = 1
+eps_acoustic = 0.1
+elecselfen = false
+phonselfen = false
+a2f = false
+ngaussw = 0
+efermi_read = false
+nk = [6, 6, 6]
+nq = [3, 3, 3]
+epwread = false
+interpolate = false
+epwwrite = true
+wannierize = false
+ephwrite = false
+eliashberg = false
+band_plot = false
+
+[stages."7.epw-fine"]
+ep_coupling = true
+elph = true
+etf_mem = 0
+nbndsub = 5
+iverbosity = 2
+amass = [ 24.305, 10.811,]
+fsthick = 0.4
+degaussw = 0.1
+degaussq = 0.5
+nqstep = 500
+nqsmear = 1
+eps_acoustic = 0.1
+elecselfen = false
+phonselfen = false
+a2f = false
+ngaussw = 0
+efermi_read = false
+nk = [6, 6, 6]
+nq = [3, 3, 3]
+epwread = true
+epwwrite = false
+wannierize = false
+ephwrite = true
+eliashberg = true
+liso = false
+laniso = false
+mp_mesh_k = true
+nstemp = 1
+temps = [10.0]
+nkf = [40, 40, 40]
+nqf = [20, 20, 20]
+
+[workflow."8.epw-superconductivity"]
+task = "gap"
+mode = "aniso"
+spectrum_index = 0
+
+[stages."8.epw-superconductivity".iso]
+epwread = true
+epbread = false
+epwwrite = false
+wannierize = false
+ep_coupling = false
+elph = false
+eliashberg = true
+liso = true
+laniso = false
+tc_linear_solver = "lapack"
+tc_linear = false
+limag = true
+lreal = false
+lpade = true
+npade = 90
+lacon = false
+imag_read = false
+fbw = false
+positive_matsu = true
+gridsamp = 0
+nswi = 0
+nstemp = 3
+temps = [10.0, 15.0, 20.0]
+muc = 0.05
+wscut = 0.5
+nsiter = 500
+conv_thr_iaxis = 1e-3
+broyden_beta = 0.7
+broyden_ndim = 8
+a_gap0 = 1.0
+gap_edge = 0.01
+nqstep = 500
+iverbosity = 2
+eps_acoustic = 0.1
+mp_mesh_k = true
+nkf = [40, 40, 40]
+nqf = [20, 20, 20]
+nk = [6, 6, 6]
+nq = [3, 3, 3]
+
+[stages."8.epw-superconductivity".aniso]
+epwread = true
+epbread = false
+epwwrite = false
+wannierize = false
+ep_coupling = false
+elph = false
+eliashberg = true
+liso = false
+laniso = true
+tc_linear_solver = "lapack"
+tc_linear = false
+limag = true
+lreal = false
+lpade = true
+npade = 90
+lacon = false
+imag_read = false
+fbw = false
+positive_matsu = true
+gridsamp = 0
+nswi = 0
+nstemp = 10
+temps = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0]
+muc = 0.05
+wscut = 0.5
+nsiter = 500
+conv_thr_iaxis = 1e-3
+broyden_beta = 0.7
+broyden_ndim = 8
+a_gap0 = 1.0
+gap_edge = 0.01
+nqstep = 500
+iverbosity = 2
+eps_acoustic = 0.1
+mp_mesh_k = true
+nkf = [40, 40, 40]
+nqf = [20, 20, 20]
+nk = [6, 6, 6]
+nq = [3, 3, 3]
