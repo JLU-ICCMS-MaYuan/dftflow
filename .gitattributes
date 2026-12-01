@@ -1,0 +1,2 @@
+# 参考 PDF 按二进制文件保存，避免文本差异与换行转换。
+/examples/MgB2/*.pdf binary

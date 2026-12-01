@@ -37,7 +37,15 @@ htmlcov/
 # -----------------------------------------------------------------------------
 test_manual/
 # 忽略新增算例与运行内容；已跟踪的手册、脚本和输入继续纳管。
-/examples/
+/examples/*
+!/examples/MgB2/
+/examples/MgB2/*
+# 纳管指定参考论文与讲义，其余新增算例内容仍忽略。
+!/examples/MgB2/2024 EPC-量子几何-SI.pdf
+!/examples/MgB2/2024 EPC-量子几何.pdf
+!/examples/MgB2/Tue.4.Marrazzo-wannier90.pdf
+!/examples/MgB2/Tue.6.Lafuente.pdf
+!/examples/MgB2/Wed.9.Mori.pdf
 test_auto/**/MgB2_calc/
 
 # 各 flow 的运行内容默认忽略，保留 pytest 脚本和专项验收脚本。
