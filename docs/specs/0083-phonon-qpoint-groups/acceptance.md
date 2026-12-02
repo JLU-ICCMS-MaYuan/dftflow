@@ -49,4 +49,6 @@
 
 ## 提交与发布
 
-代码测试与真机分组闭环通过；本次源代码提交、双远端推送和链接核验在收尾时记录。
+功能提交 a9d47af47b27dadc91165afa36ce4c55932b6e00 已推送至 Gitee origin/master 和 GitHub github/master，两个远端返回同一提交。
+
+以已登录 Gitee CLI 身份核验 [远程 Spec](https://gitee.com/mayuan_JLUPHY/dftflow/blob/master/docs/specs/0083-phonon-qpoint-groups/spec.md)，返回正确 Markdown 文件，blob SHA 为 9b03362a228297d781dce5c2c5ffa02c65b11fff，正文包含 Issue IKZTO8 的反向链接。核验时间：2026-12-02T19:01:51.461114+08:00。证据在 docs/local/0083-phonon-groups/link-verification.json。
