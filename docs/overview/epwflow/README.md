@@ -265,3 +265,8 @@ A：八步均可在所属程序后指定 `-c "input.toml" --stage <阶段> --plo
 - [九步骤 reuse 方案：内容、时机与终端／Slurm 输出](reuse-design.md)：九步已有来源在提交前终端报告，可提前的交接一并完成；区分动态新产物和旧排队记录兼容。
 - [绘图使用指南](epwflow-plotting.md)
 - [完整操作手册](usage.md)
+
+
+## 可选声子分组提交（0083）
+
+index／coords 可设置 `[workflow."4.qe-phonon-index"].groups`（coords 使用对应段），按指定组数均分待算 q 点，每组一个作业、组内顺序执行；缺省保持逐 q 独立作业。初始化与第一组共用分配，最后完成组承担归集；支持逐 q 保留完成结果和组失败恢复。见[配置与边界](native-stage-config.md#声子-q-点分组)、[需求与验收](../../specs/0083-phonon-qpoint-groups/spec.md)。

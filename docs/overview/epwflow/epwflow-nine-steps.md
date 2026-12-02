@@ -359,7 +359,7 @@ flowchart TD
 
 </details>
 
-`-s` 下 index／coords 为 init、逐 q、collect 独立分配，init 成功后自动提交 q 和 collect；`-r` 的分配内路径可按顺序执行。代码入口：[PH 原生执行](../../../epwflow/src/qe_data/phonon.rs)、[逐 q 调度](../../../epwflow/src/qe_data/phonon_parallel.rs)、[响应归集](../../../epwflow/src/qe_data/collect_ph.rs)、[q2r／matdyn 后处理](../../../epwflow/src/foundation/workspace_science.rs)。
+未设置 `groups` 时，`-s` 下 index／coords 为 init、逐 q、collect 独立分配，init 成功后自动提交 q 和 collect；`-r` 的分配内路径可按顺序执行。 设置 `groups` 后改为固定分组：初始化复用第一组分配，其余组独立提交，每组顺序执行 q；最后完成的组内执行归集，避免额外等待作业占用名额。详见[分组配置与恢复](native-stage-config.md#声子-q-点分组)。代码入口：[PH 原生执行](../../../epwflow/src/qe_data/phonon.rs)、[逐 q 调度](../../../epwflow/src/qe_data/phonon_parallel.rs)、[响应归集](../../../epwflow/src/qe_data/collect_ph.rs)、[q2r／matdyn 后处理](../../../epwflow/src/foundation/workspace_science.rs)。
 
 ### 文件存储与含义
 

@@ -1958,3 +1958,6 @@ mod path_coupling_0078;
 mod reuse_before_submit_0079;
 #[path = "support/path_coupling_optional_qe.rs"]
 mod path_coupling_optional_qe;
+
+#[path = "support/phonon_groups.rs"]
+mod phonon_groups;

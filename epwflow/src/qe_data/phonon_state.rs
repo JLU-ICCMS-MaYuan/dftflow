@@ -57,17 +57,37 @@ pub struct CollectState {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct GroupState {
+    pub id: usize,
+    pub qpoints: Vec<usize>,
+    pub status: TaskStatus,
+    pub job_id: Option<u64>,
+    pub attempts: Vec<u64>,
+    pub script: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PhononState {
     pub schema_version: u32,
     pub mode: String,
     pub init: InitState,
     pub qpoints: Vec<QPointState>,
     pub collect: CollectState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupState>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reused_qpoints: Vec<usize>,
 }
 
 impl PhononState {
     pub fn new(mode: &str) -> Result<Self> {
         let state = Self {
+            group_count: None,
+            groups: Vec::new(),
+            reused_qpoints: Vec::new(),
             schema_version: 1,
             mode: mode.into(),
             init: InitState {
@@ -87,10 +107,17 @@ impl PhononState {
         Ok(state)
     }
 
+    pub fn new_grouped(mode: &str, groups: usize) -> Result<Self> {
+        let mut s = Self::new(mode)?;
+        s.schema_version = 2;
+        s.group_count = Some(groups);
+        s.validate()?;
+        Ok(s)
+    }
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            self.schema_version == 1 && matches!(self.mode.as_str(), "index" | "coords"),
-            "data_invalid: unsupported phonon q-point state schema or mode"
+            matches!(self.mode.as_str(), "index" | "coords"),
+            "data_invalid: unsupported phonon mode"
         );
         ensure!(
             self.init.script == Path::new("init/ph_init.sh")
@@ -98,34 +125,127 @@ impl PhononState {
             "data_invalid: invalid phonon state script paths"
         );
         for (i, q) in self.qpoints.iter().enumerate() {
-            let index = i + 1;
+            let n = i + 1;
             ensure!(
-                q.global_index == index
-                    && q.directory == format!("q{index:04}")
-                    && q.script == PathBuf::from(format!("q/q{index:04}/ph.sh"))
-                    && q.local_index == if self.mode == "coords" { 1 } else { index }
+                q.global_index == n
+                    && q.directory == format!("q{n:04}")
+                    && q.script == PathBuf::from(format!("q/q{n:04}/ph.sh"))
+                    && q.local_index == if self.mode == "coords" { 1 } else { n }
                     && q.crystal.iter().all(|v| v.is_finite()),
-                "data_invalid: invalid phonon q-point metadata at {index}"
+                "data_invalid: invalid phonon q-point metadata at {n}"
             );
         }
         let tasks = std::iter::once((self.init.status, self.init.job_id))
             .chain(self.qpoints.iter().map(|q| (q.status, q.job_id)))
             .chain(std::iter::once((self.collect.status, self.collect.job_id)));
-        let mut jobs = std::collections::BTreeSet::new();
-        for (status, job) in tasks {
-            if let Some(job) = job {
-                ensure!(
-                    job > 0 && jobs.insert(job),
-                    "data_invalid: invalid or duplicate phonon job ID"
-                );
-            }
+        for (status, job) in tasks.clone() {
+            ensure!(
+                job.is_none_or(|j| j > 0),
+                "data_invalid: invalid phonon job ID"
+            );
             ensure!(
                 !matches!(status, TaskStatus::Running | TaskStatus::Completed) || job.is_some(),
                 "data_invalid: executed phonon task has no job ID"
             );
         }
+        if let Some(requested) = self.group_count {
+            ensure!(
+                self.schema_version == 2 && requested > 0 && self.groups.len() <= requested,
+                "data_invalid: invalid grouped phonon state"
+            );
+            let reused = self
+                .reused_qpoints
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>();
+            ensure!(
+                reused.len() == self.reused_qpoints.len(),
+                "data_invalid: duplicate reused q"
+            );
+            for &i in &reused {
+                ensure!(
+                    i > 0
+                        && self
+                            .qpoints
+                            .get(i - 1)
+                            .is_some_and(|q| q.status == TaskStatus::Completed),
+                    "data_invalid: reused q lacks completed evidence"
+                );
+            }
+            let mut members = reused;
+            let mut jobs = std::collections::BTreeSet::new();
+            for (i, g) in self.groups.iter().enumerate() {
+                ensure!(
+                    g.id == i + 1
+                        && !g.qpoints.is_empty()
+                        && g.script == PathBuf::from(format!("groups/g{:04}/group.sh", g.id)),
+                    "data_invalid: invalid group metadata"
+                );
+                ensure!(
+                    g.qpoints.windows(2).all(|w| w[0] < w[1]),
+                    "data_invalid: group q order invalid"
+                );
+                for &job in &g.attempts {
+                    ensure!(
+                        job > 0 && jobs.insert(job),
+                        "data_invalid: duplicate grouped attempt job"
+                    );
+                }
+                ensure!(
+                    g.job_id.is_none_or(|j| g.attempts.contains(&j)),
+                    "data_invalid: group job lacks attempt receipt"
+                );
+                ensure!(
+                    !matches!(g.status, TaskStatus::Running | TaskStatus::Completed)
+                        || g.job_id.is_some(),
+                    "data_invalid: executed group has no job"
+                );
+                if i > 0 {
+                    ensure!(
+                        g.attempts.iter().all(|j| Some(*j) != self.init.job_id),
+                        "data_invalid: only first group may reuse init allocation"
+                    );
+                }
+                for &n in &g.qpoints {
+                    ensure!(
+                        n > 0 && n <= self.qpoints.len() && members.insert(n),
+                        "data_invalid: duplicate or unknown grouped q"
+                    );
+                    let q = &self.qpoints[n - 1];
+                    ensure!(
+                        q.job_id.is_none_or(|j| g.attempts.contains(&j)),
+                        "data_invalid: q job does not belong to group"
+                    );
+                    if g.status == TaskStatus::Completed {
+                        ensure!(
+                            q.status == TaskStatus::Completed,
+                            "data_invalid: completed group contains unfinished q"
+                        );
+                    }
+                }
+            }
+            if self.init.status == TaskStatus::Completed {
+                ensure!(
+                    members.len() == self.qpoints.len(),
+                    "data_invalid: grouped q coverage incomplete"
+                );
+            }
+        } else {
+            ensure!(
+                self.schema_version == 1
+                    && self.groups.is_empty()
+                    && self.reused_qpoints.is_empty(),
+                "data_invalid: unsupported phonon q-point state schema"
+            );
+            let mut jobs = std::collections::BTreeSet::new();
+            for (_, job) in tasks {
+                if let Some(job) = job {
+                    ensure!(jobs.insert(job), "data_invalid: duplicate phonon job ID");
+                }
+            }
+        }
         ensure!(
-            self.collect.dependencies.iter().all(|id| *id > 0),
+            self.collect.dependencies.iter().all(|j| *j > 0),
             "data_invalid: invalid collect dependency"
         );
         ensure!(
@@ -141,6 +261,22 @@ impl PhononState {
         Ok(())
     }
 
+    pub(crate) fn claim_collect(&mut self, job: u64) -> bool {
+        if self.init.status == TaskStatus::Completed
+            && !self.qpoints.is_empty()
+            && self
+                .qpoints
+                .iter()
+                .all(|q| q.status == TaskStatus::Completed)
+            && self.collect.status == TaskStatus::Pending
+        {
+            self.collect.status = TaskStatus::Running;
+            self.collect.job_id = Some(job);
+            true
+        } else {
+            false
+        }
+    }
     pub fn load(path: &Path) -> Result<Self> {
         let state: Self = store::read(path)?;
         state.validate()?;
@@ -275,6 +411,62 @@ mod phonon_state_tests {
         let mut jobs = PhononState::load(&path).unwrap().collect.dependencies;
         jobs.sort();
         assert_eq!(jobs, (1..=12).collect::<Vec<_>>());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod grouped_claim_tests {
+    use super::*;
+    #[test]
+    fn phonon_groups_atomic_collect_claim_has_one_owner() {
+        let mut state = PhononState::new_grouped("index", 2).unwrap();
+        state.init.status = TaskStatus::Completed;
+        state.init.job_id = Some(1);
+        for n in 1..=2 {
+            state.qpoints.push(QPointState {
+                global_index: n,
+                directory: format!("q{n:04}"),
+                crystal: [0.; 3],
+                local_index: n,
+                status: TaskStatus::Completed,
+                job_id: Some(n as u64 + 10),
+                script: format!("q/q{n:04}/ph.sh").into(),
+            });
+            state.groups.push(GroupState {
+                id: n,
+                qpoints: vec![n],
+                status: TaskStatus::Running,
+                job_id: Some(n as u64 + 10),
+                attempts: vec![n as u64 + 10],
+                script: format!("groups/g{n:04}/group.sh").into(),
+            });
+        }
+        let root = std::env::temp_dir().join(format!("group-claim-{}", store::token()));
+        let path = root.join("phonon-qpoints.json");
+        state.create(&path).unwrap();
+        let claims = std::thread::scope(|scope| {
+            let a = scope.spawn(|| {
+                PhononState::update(&path, |s| {
+                    s.groups[0].status = TaskStatus::Completed;
+                    Ok(s.claim_collect(11))
+                })
+                .unwrap()
+            });
+            let b = scope.spawn(|| {
+                PhononState::update(&path, |s| {
+                    s.groups[1].status = TaskStatus::Completed;
+                    Ok(s.claim_collect(12))
+                })
+                .unwrap()
+            });
+            usize::from(a.join().unwrap()) + usize::from(b.join().unwrap())
+        });
+        assert_eq!(claims, 1);
+        assert_eq!(
+            PhononState::load(&path).unwrap().collect.status,
+            TaskStatus::Running
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -16,3 +16,5 @@ Issue 标题统一使用“四位数字编号 空格 功能标题”，与对应
 
 - [0081 声子色散与 DOS 按计算阶段交付](0081-epw-phonon-plot-stages/spec.md)：第 6 步色散、第 7 步完整细网格频率 DOS；不修改原生程序。
 - [0082 第 4 步电声耦合、Tc 与元素贡献](0082-epw-phonon-epc-tc/spec.md)：逐点 EPC 归集、三个默认 μ* 的原生 Tc 后处理与元素贡献图。
+
+- [0083 声子 q 点可选分组提交](0083-phonon-qpoint-groups/spec.md)：workflow.groups、组内顺序计算、逐 q 恢复及不额外占名额的归集。

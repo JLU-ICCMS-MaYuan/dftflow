@@ -755,6 +755,7 @@ fn validate_task_node(node: &Value, path: &str) -> Result<()> {
                         "points_per_edge",
                         "dos_qmesh",
                         "phonon_sigma_cm1",
+                        "groups",
                         "fermi_source",
                         "selection_mode",
                         "task",
@@ -767,6 +768,9 @@ fn validate_task_node(node: &Value, path: &str) -> Result<()> {
                     .contains(&name.as_str()),
                     "configuration: {path}.workflow.{name}: unknown workflow setting"
                 );
+                if name == "groups" {
+                    ensure!(path=="stages.4.qe-phonon-index" || path=="stages.4.qe-phonon-coords", "configuration: groups only belongs to index/coords phonon workflow");
+                }
                 if name == "derived" {
                     for (target, rule) in item
                         .as_object()
@@ -881,6 +885,7 @@ impl Config {
     }
     fn validate_native_impl(&self) -> Result<()> {
         ensure_version(self.schema_version)?;
+        self.phonon_groups()?;
         let v = self.stage_document()?;
         let ph = self.phonon_stage();
         let expected = [
@@ -1295,6 +1300,16 @@ impl Config {
         self.document = d;
         self.runtime = runtime;
         Ok(())
+    }
+    /// 分组是调度参数，不传给原生 PH，也不改变科学结果身份。
+    pub fn phonon_groups(&self) -> Result<Option<usize>> {
+        let values = self.stage_document()?;
+        let stage = self.phonon_stage();
+        let Some(value) = values.get(&stage).and_then(|s|s.get("workflow")).and_then(|w|w.get("groups")) else {return Ok(None)};
+        ensure!(self.phonon.mode != config::PhMode::Nosplit, "configuration: groups requires index or coords phonons");
+        let count = value.as_u64().and_then(|n|usize::try_from(n).ok()).filter(|n|*n>0)
+            .context("configuration: groups must be a positive integer")?;
+        Ok(Some(count))
     }
     pub fn phonon_stage(&self) -> String {
         format!(

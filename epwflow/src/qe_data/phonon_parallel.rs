@@ -25,14 +25,14 @@ pub fn state_path(cfg: &Config) -> PathBuf {
     Step::Phonon.directory(cfg).join("phonon-qpoints.json")
 }
 
-struct Observation {
-    state: String,
-    terminal: bool,
+pub(super) struct Observation {
+    pub(super) state: String,
+    pub(super) terminal: bool,
 }
 
 /// 未启用 accounting 时，终态仍由既有 filetxt 回退核验；
 /// 排队作业直接读取控制器，不伪造终态或计费时间。
-fn observe(job: u64) -> Result<Observation> {
+pub(super) fn observe(job: u64) -> Result<Observation> {
     match slurm::accounting(job) {
         Ok(a) => Ok(Observation {
             state: a.state,
@@ -99,7 +99,7 @@ fn active_controller_state(job: u64, text: &str) -> Result<String> {
     Ok(state.into())
 }
 
-fn script(cfg: &Config, version: &Path, batch: &str, task: &str, path: &Path) -> Result<()> {
+pub(super) fn script(cfg: &Config, version: &Path, batch: &str, task: &str, path: &Path) -> Result<()> {
     let dir = path
         .parent()
         .context("configuration: phonon script directory missing")?;
@@ -191,7 +191,7 @@ fn task_mut<'a>(
 }
 
 /// 现有工作区入口也能看到各分配，防止切换模式时遗漏活动 q 作业。
-fn record_task(cfg: &Config, task: &str) -> Result<()> {
+pub(super) fn record_task(cfg: &Config, task: &str) -> Result<()> {
     let mut state = PhononState::load(&state_path(cfg))?;
     let (status, job) = task_mut(&mut state, task)?;
     let label = format!("Phonon task · {task}");
@@ -255,7 +255,7 @@ fn submit(cfg: &Config, task: &str, script: &Path, dependencies: &[u64]) -> Resu
     Ok(job.job_id)
 }
 
-fn register_points(cfg: &Config, qe: &QeSettings) -> Result<()> {
+pub(super) fn register_points(cfg: &Config, qe: &QeSettings) -> Result<()> {
     let points = phonon::initialized_points(qe, &cfg.work_dir)?;
     PhononState::update(&state_path(cfg), |state| {
         let actual = points
@@ -297,7 +297,7 @@ fn batch(cfg: &Config) -> Result<String> {
         .context("data_invalid: parallel phonon batch record missing")
 }
 
-fn verify_config(cfg: &Config) -> Result<(String, PathBuf)> {
+pub(super) fn verify_config(cfg: &Config) -> Result<(String, PathBuf)> {
     let doc = log::read(&cfg.work_dir, Step::Phonon)?;
     let version = log::resolve(
         &cfg.work_dir,
@@ -305,6 +305,7 @@ fn verify_config(cfg: &Config) -> Result<(String, PathBuf)> {
             .context("data_invalid: parallel phonon configuration missing")?,
     );
     let old = log::load_config(&version)?;
+    ensure!(cfg.phonon_groups()?==old.phonon_groups()?, "input_conflict: groups changed within frozen phonon batch");
     ensure!(
         stages::scientific_key(&old, Step::Phonon)? == stages::scientific_key(cfg, Step::Phonon)?,
         "input_conflict: parallel phonon scientific configuration changed; use a new workspace"
@@ -335,6 +336,7 @@ pub(crate) fn check_active(cfg: &Config, own: Option<&str>) -> Result<()> {
             state.collect.status,
             state.collect.job_id,
         )));
+    let tasks = tasks.chain(state.groups.iter().map(|g|(g.status,g.job_id)));
     for (status, job) in tasks {
         if matches!(status, TaskStatus::Submitted | TaskStatus::Running) {
             let job =
@@ -363,6 +365,7 @@ pub fn status(cfg: &Config) -> Result<()> {
         state.init.job_id,
         state.qpoints.len()
     );
+    for group in &state.groups { println!("    group {}: {:?}; {} (job {:?})",group.id,group.qpoints,group.status.as_str(),group.job_id); }
     for q in state.qpoints {
         println!(
             "    {}: {} (job {:?})",
@@ -381,6 +384,7 @@ pub fn status(cfg: &Config) -> Result<()> {
 
 /// 公开入口；与 nosplit 的整阶段分配完全分离。
 pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bool) -> Result<()> {
+    if cfg.phonon_groups()?.is_some() { return super::phonon_groups::prepare(cfg,config,resume,submit_jobs); }
     let _operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
     let _reuse = crate::foundation::reuse_files::Scope::enter();
     let root = Step::Phonon.directory(cfg);
@@ -501,7 +505,7 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
 }
 
 /// scancel 可在短状态事务内终止工作进程；只恢复属于本批已结束作业的锁。
-fn recover_state_lock(cfg: &Config) -> Result<()> {
+pub(super) fn recover_state_lock(cfg: &Config) -> Result<()> {
     let path = state_path(cfg);
     let lock = path.with_file_name("phonon-qpoints.json.lock");
     if !lock.try_exists()? {
@@ -515,7 +519,8 @@ fn recover_state_lock(cfg: &Config) -> Result<()> {
     ensure!(
         state.init.job_id == Some(job)
             || state.collect.job_id == Some(job)
-            || state.qpoints.iter().any(|q| q.job_id == Some(job)),
+            || state.qpoints.iter().any(|q| q.job_id == Some(job))
+            || state.groups.iter().any(|g|g.job_id==Some(job)),
         "scheduler_unknown: phonon state lock belongs to an unknown allocation"
     );
     store::recover_finished_lock(&path, job)
@@ -607,6 +612,7 @@ fn submit_points(cfg: &Config, version: &Path, batch: &str, resume: bool) -> Res
 /// 每个分配只执行自己的叶子任务；共享锁仅覆盖状态更新。
 pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
     let cfg = log::load_config(config)?;
+    if cfg.phonon_groups()?.is_some() { return super::phonon_groups::allocated(config,task,id); }
     ensure!(
         enabled(&cfg),
         "configuration: parallel phonon allocation requires split mode"
@@ -791,7 +797,7 @@ fn expand_after_init(cfg: &Config, version: &Path, batch: &str, job: u64) -> Res
     Ok(())
 }
 
-fn prepare_ph(cfg: &Config, dir: &Path, index: Option<usize>, report: bool) -> Result<()> {
+pub(super) fn prepare_ph(cfg: &Config, dir: &Path, index: Option<usize>, report: bool) -> Result<()> {
     fresh_ph(cfg, dir, index)?;
     crate::foundation::native_jobs::scoped(cfg, "retire-ph-inputs", false, true, || {
         crate::foundation::native_jobs::retire(dir)
@@ -828,6 +834,7 @@ fn fresh_ph(cfg: &Config, dir: &Path, index: Option<usize>) -> Result<()> {
 pub fn reconcile(cfg: &Config) -> Result<PhononState> {
     let path = state_path(cfg);
     let snapshot = PhononState::load(&path)?;
+    if snapshot.group_count.is_some() { return super::phonon_groups::reconcile(cfg); }
     let tasks = std::iter::once((
         "init".to_owned(),
         snapshot.init.status,

@@ -9,6 +9,7 @@ pub mod nscf;
 pub mod phonon;
 pub mod phonon_state;
 pub mod phonon_parallel;
+pub mod phonon_groups;
 pub mod qe_acceptance;
 pub mod qe_config;
 mod qeflow;
