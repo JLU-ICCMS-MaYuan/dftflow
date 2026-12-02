@@ -54,6 +54,8 @@ impl Case {
             include_str!("fixtures/epw_native_io.py"),
         );
         c.put("epw_tc_io.py", include_str!("fixtures/epw_tc_io.py"));
+        c.put("qe_lambda_io.py",include_str!("fixtures/qe_lambda_io.py"));
+        c.script("lambda.x",&format!("#!/bin/sh\nexec /usr/bin/python3 {}\n",shell_quote(c.root.join("qe_lambda_io.py").to_str().unwrap())));
         for kind in ["pw", "ph", "q2r", "matdyn"] {
             c.script(
                 &format!("{kind}.x"),
@@ -114,6 +116,7 @@ runpy.run_path(str(root/name),run_name='__main__')
             (&mut programs.projwfc, "projwfc"),
             (&mut programs.q2r, "q2r"),
             (&mut programs.matdyn, "matdyn"),
+            (&mut programs.lambda, "lambda"),
             (&mut programs.postw90, "postw90"),
         ] {
             *program = Some(config::Program { path: c.root.join(format!("{name}.x")), args: vec![] });

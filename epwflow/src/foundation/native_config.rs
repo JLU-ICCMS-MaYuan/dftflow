@@ -178,6 +178,17 @@ fn normalize_epw_controls(d: &mut Document) -> Result<()> {
         }
         Ok(())
     }
+    for (name,node) in &mut d.stages {
+        if name.starts_with("4.qe-phonon-") {
+            for path in ["/ph/INPUTPH","/q/ph/INPUTPH"] {
+                if let Some(input)=node.pointer_mut(path).and_then(Value::as_object_mut) {
+                    input.entry("trans").or_insert(json!(true));
+                    input.entry("electron_phonon").or_insert(json!("interpolated"));
+                    ensure!(input["trans"]==json!(true) && input["electron_phonon"]==json!("interpolated"),"configuration: new stage-4 PH requires trans=true and electron_phonon='interpolated'; existing PH EPC continuation selects trans=false internally");
+                }
+            }
+        }
+    }
     for (name, node) in &mut d.stages {
         if let Err(error) = visit(node, &format!("stages.{name}"), name.starts_with(FINE)) {
             return Err(anyhow::anyhow!(flat::document_message(&format!("{error:#}"), d)));
@@ -694,6 +705,7 @@ fn decode(d: &Document) -> Result<RuntimeConfig> {
 }
 
 pub(crate) fn validate_node(node: &Value, path: &str) -> Result<()> {
+    if path.starts_with("stages.4.qe-phonon-") && path.ends_with(".tc") {crate::qe_data::tc::Settings::decode(node)?;return Ok(());}
     let object = node
         .as_object()
         .with_context(|| format!("configuration: {path}: configuration table required"))?;
@@ -716,7 +728,7 @@ fn section_parameters(section: &str) -> Option<&'static str> {
         "CONTROL"=>Some("calculation prefix outdir pseudo_dir verbosity tstress tprnfor disk_io restart_mode wf_collect nstep"),
         "SYSTEM"=>Some("ibrav nat ntyp nbnd ecutwfc ecutrho occupations smearing degauss nosym noinv force_symmorphic use_all_frac nr1 nr2 nr3 nr1s nr2s nr3s"),
         "ELECTRONS"=>Some("conv_thr electron_maxstep mixing_beta mixing_ndim mixing_mode diagonalization diago_thr_init diago_david_ndim startingpot startingwfc scf_must_converge"),
-        "INPUTPH"=>Some("prefix outdir tr2_ph ldisp only_init lqdir recover only_wfc fildyn fildvscf nq1 nq2 nq3 start_q last_q alpha_mix nmix_ph niter_ph trans epsil amass verbosity qplot q_in_band_form electron_phonon kx ky kz"),
+        "INPUTPH"=>Some("prefix outdir tr2_ph ldisp only_init lqdir recover only_wfc fildyn fildvscf nq1 nq2 nq3 start_q last_q alpha_mix nmix_ph niter_ph trans epsil amass verbosity qplot q_in_band_form electron_phonon el_ph_sigma el_ph_nsigma kx ky kz"),
         "BANDS"=>Some("prefix outdir filband lsym no_overlap lp plot_2d"),
         "DOS"=>Some("prefix outdir fildos ngauss degauss Emin Emax DeltaE bz_sum"),
         "PROJWFC"=>Some("prefix outdir filpdos filproj ngauss degauss Emin Emax DeltaE lsym pawproj lwrite_overlaps diag_basis kresolveddos"),
@@ -793,6 +805,7 @@ fn validate_task_node(node: &Value, path: &str) -> Result<()> {
                     "spectra",
                     "ph",
                     "q2r",
+                    "tc",
                     "matdyn",
                     "dos",
                     "projwfc",
@@ -840,8 +853,8 @@ fn validate_parameter(key: &str, value: &Value, path: &str) -> Result<()> {
         return Ok(());
     }
     let booleans = "tstress tprnfor wf_collect nosym noinv force_symmorphic use_all_frac scf_must_converge ldisp only_init lqdir recover only_wfc trans epsil lsym no_overlap lp plot_2d pawproj lwrite_overlaps diag_basis kresolveddos q_in_cryst_coord q_in_band_form dos loto_2d write_lr read_lr ep_coupling elph interpolate prtgkk elecselfen phonselfen a2f efermi_read epwread epwwrite epbread wannierize ephwrite eliashberg band_plot selecqread liso laniso mp_mesh_k mp_mesh_q tc_linear limag lreal lpade lacon imag_read fbw positive_matsu guiding_centres dis_froz_proj write_hr write_bvec bands_plot dos_adpt_smr";
-    let strings = "calculation prefix outdir pseudo_dir verbosity disk_io restart_mode occupations smearing mixing_mode diagonalization startingpot startingwfc fildyn fildvscf filband fildos bz_sum filpdos filproj flfrc zasr asr flfrq fldos dvscf_dir bands_skipped filkf filqf fila2f dos_smr_type tc_linear_solver";
-    let integers = "nr1 nr2 nr3 nr1s nr2s nr3s nstep ibrav nat ntyp nbnd electron_maxstep mixing_ndim diago_david_ndim nq1 nq2 nq3 start_q last_q nmix_ph niter_ph ngauss ndos nk1 nk2 nk3 etf_mem nbndsub iverbosity nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 nqstep nqsmear ngaussw num_iter nstemp gridsamp nswi nsiter npade broyden_ndim num_wann conv_window dis_num_iter dis_conv_window num_elec_per_state bands_num_points";
+    let strings = "electron_phonon calculation prefix outdir pseudo_dir verbosity disk_io restart_mode occupations smearing mixing_mode diagonalization startingpot startingwfc fildyn fildvscf filband fildos bz_sum filpdos filproj flfrc zasr asr flfrq fldos dvscf_dir bands_skipped filkf filqf fila2f dos_smr_type tc_linear_solver";
+    let integers = "nr1 nr2 nr3 nr1s nr2s nr3s nstep ibrav nat ntyp nbnd electron_maxstep mixing_ndim diago_david_ndim nq1 nq2 nq3 el_ph_nsigma start_q last_q nmix_ph niter_ph ngauss ndos nk1 nk2 nk3 etf_mem nbndsub iverbosity nkf1 nkf2 nkf3 nqf1 nqf2 nqf3 nqstep nqsmear ngaussw num_iter nstemp gridsamp nswi nsiter npade broyden_ndim num_wann conv_window dis_num_iter dis_conv_window num_elec_per_state bands_num_points";
     let is = |list: &str| list.split_whitespace().any(|s| s == key);
     let valid = if is(booleans) {
         value.is_boolean()

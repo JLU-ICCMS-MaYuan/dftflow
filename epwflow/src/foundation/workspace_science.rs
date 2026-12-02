@@ -102,6 +102,7 @@ fn save_post(cfg: &Config, step: Step, outputs: &[Identity]) -> Result<()> {
 }
 
 pub fn post_pending(cfg: &Config, target: Step) -> Result<bool> {
+    if target==Step::Phonon && qe_data::tc::pending(cfg)? {return Ok(true);}
     if target==Step::Coarse && layout::enabled(&cfg.work_dir) {
         return Ok(crate::delivery::decay::pending(cfg)? || (cfg.kpath.is_some() && !super::stage_results::root(cfg).join("6.epw-coarse/phonon.png").is_file()));
     }
@@ -167,6 +168,7 @@ pub fn refresh_post(cfg: &Config,target:Step)->Result<()> {
     result
 }
 fn refresh_post_inner(cfg: &Config, target: Step) -> Result<()> {
+    if target==Step::Phonon {qe_data::epc::complete(cfg)?;qe_data::tc::run(cfg)?;}
     if target==Step::Coarse && layout::enabled(&cfg.work_dir) {
         crate::delivery::decay::refresh(cfg)?;
         return interpolation::phonon_comparison::run(cfg);
@@ -521,6 +523,7 @@ fn collect_phonon(cfg: &Config, qe: &QeSettings) -> Result<qe_data::direct::Phon
         (points, responses)
     };
     let data=qe_data::collect_ph::collect(root,&points,&responses,&cfg.qe.prefix,&qe_data::phonon::geometry(qe,root)?)?;
+    if layout::enabled(root) {qe_data::epc::collect(cfg,&points,&responses)?;}
     Ok(qe_data::direct::PhononData{phonon_files:data.responses})
 }
 
@@ -605,6 +608,8 @@ fn run_phonon(cfg: &Config, qe: &QeSettings) -> Result<()> {
     .map(|n| dir.join(n))
     .collect::<Vec<_>>();
     super::readable_state::complete_files(cfg, Step::Phonon, "Phonon postprocessing", &outputs)?;
+    qe_data::epc::complete(cfg)?;
+    qe_data::tc::run(cfg)?;
     Ok(())
 }
 

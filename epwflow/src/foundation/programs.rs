@@ -122,6 +122,7 @@ programs! {
     projwfc: (projwfc_x, projwfc_args),
     q2r: (q2r_x, q2r_args),
     matdyn: (matdyn_x, matdyn_args),
+    lambda: (lambda_x, lambda_args),
     postw90: (postw90_x, postw90_args),
     wannier90: (wannier90_x, wannier90_args),
     pw2wannier90: (pw2wannier90_x, pw2wannier90_args),

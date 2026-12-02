@@ -2,7 +2,7 @@
 
 **Issue**：[0082 / IKZKGO](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKZKGO)，类型为 type-feature。
 **日期**：2026-12-02。
-**状态**：已授权记录并发布规格草案，待实施和验收。
+**状态**：已按本轮全部 Spec 授权实施并完成真实验收；收尾验证和仓库既有失败见 [验收记录](acceptance.md)。
 
 ## 原始需求记录
 
@@ -146,4 +146,12 @@ images:
 
 ## 草案发布和文档影响
 
-用户明确要求创建 Issue、写 Spec、提交和推送。规格本身的独立定稿与代码实现验收尚待后续评审。实现后更新 [epwflow 总览](../../overview/epwflow/README.md)、根使用说明和 MgB₂ 示例。协作状态由 Gitee Issue 维护。
+用户明确要求创建 Issue、写 Spec、提交和推送。本轮明确授权现有全部 Spec 的实现，真实验收及最终定向复测记录在 [验收记录](acceptance.md)，不再沿用历史待实施门槛。实现后更新 [epwflow 总览](../../overview/epwflow/README.md)、根使用说明和 MgB₂ 示例。协作状态由 Gitee Issue 维护。
+
+## 本轮实施授权原文
+
+> 拉去最新的代码，并且使用 [$big-project-delegater](/home/mayuan/.codex/skills/big-project-delegater/SKILL.md) 来完成 0082
+
+本轮解释：上述指令授权按已有 0082 需求实施、验证和按仓库约定本地提交。拉取基线为 `4ac439b8`；委托实现后由宿主独立验收与收尾，不自动推送或关闭远程 Issue。AI 的委托提示词和收尾指令保存在委托运行记录中，不作为用户原话。
+
+实现沿用既有显式程序路径约定：`programs.lambda_x` 必须填写，`lambda_args` 独立传递。实现与真实验证见 [验收记录](acceptance.md)。

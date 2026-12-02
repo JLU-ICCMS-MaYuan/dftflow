@@ -27,6 +27,7 @@ fn execute(
     backend: Backend,
 ) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    let a2f = if crate::foundation::layout::enabled(work) { Some(super::epc::prepare_electrons(qe,work)?) } else {None};
     let file = dir.join(format!("{name}.in"));
     if !crate::foundation::native_jobs::continuing(dir, name)? {
         if !crate::foundation::reuse_prepare::consuming(dir) && crate::foundation::native_jobs::retry_enabled() && dir.join("out").exists() {
@@ -37,6 +38,7 @@ fn execute(
         } else {save::stage_scf(work, &dir.join("out"), &qe.config.qe.prefix)?;}
         std::fs::write(&file, input)?;
     }
+    if let Some(a2f)=a2f {std::fs::copy(a2f,dir.join(format!("out/{}.a2Fsave",qe.config.qe.prefix)))?;}
     super::execution::run(
         &qe.config.programs.ph,
         &file,
@@ -61,8 +63,13 @@ fn dyn0(qe: &QeSettings, dir: &Path, geometry: &xml::Geometry) -> Result<Vec<QPo
 /// 并行任务从同一份 QE 初始化结果重建坐标，不猜测对称性和内部编号。
 pub fn initialized_points(qe: &QeSettings, work: &Path) -> Result<Vec<QPoint>> {
     let dir = crate::foundation::layout::path(work, "ph_init");
-    let mut points = dyn0(qe, &dir, &geometry(qe, work)?)?;
-    native_ph::control(&control(qe, &dir), &points)?;
+    let saved=crate::foundation::stages::Step::Phonon.directory(qe.config).join("save");
+    let (mut points,metadata)=if dir.join(format!("{}.dyn0",qe.config.qe.prefix)).is_file() {
+        (dyn0(qe,&dir,&geometry(qe,work)?)?,control(qe,&dir))
+    } else {
+        (qmap::parse_dyn0(&saved.join(format!("{}.dyn0.xml",qe.config.qe.prefix)),&geometry(qe,work)?,qe.config.phonon.q_grid,matches!(qe.config.phonon.mode,PhMode::Coords))?,saved.join(format!("{}.phsave/control_ph.xml",qe.config.qe.prefix)))
+    };
+    native_ph::control(&metadata, &points)?;
     for point in &mut points {
         point.directory = format!("q{:04}", point.global_index);
     }
@@ -138,8 +145,9 @@ pub fn run_init(
     let input = qe.phonon_init_input(dir.join("out").to_str().unwrap())?;
     execute(qe, work, &dir, &input, "ph_init", launcher, backend)?;
     let geometry = geometry(qe, work)?;
-    let points = dyn0(qe, &dir, &geometry)?;
+    let mut points = dyn0(qe, &dir, &geometry)?;
     native_ph::control(&control(qe, &dir), &points)?;
+    if crate::foundation::layout::enabled(work) {for q in &mut points {q.directory=format!("q{:04}",q.global_index);}}
     Ok(points)
 }
 

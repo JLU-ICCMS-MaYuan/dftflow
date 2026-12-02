@@ -158,6 +158,24 @@ SCF／NSCF 及 electronic 路径完成后还会生成逐带范围诊断，不等
 
 第 1／2／5 步在当前阶段分配内完成对应绘图；第 3／6 步独立分支完成后由收尾作业核验和绘图。第 4 步 index／coords 的独立 q 提交路径改由 collect 分配执行声子后处理及绘图。第 1／2 步生成逐带范围图；第 3 步生成范围图和近费米能、全能窗电子组合图，正常 DOS 面板包含元素 PDOS；第 4 步生成声子能带／DOS 组合图；第 5 步只比较电子能带／总 DOS；第 6 步比较声子能带／DOS，并生成实空间衰减图。
 
+
+### 第 4 步经典 QE EPC、Tc 与元素贡献（0082）
+
+普通第 4 步新算默认使用 `trans=true`、`electron_phonon='interpolated'`。流程先在 `epc-electrons/` 准备一次相容的电子网格和原生 `a2Fsave`，再执行 PH／EPC；这份共同输入不修改第 1／2 步。实际稠密网格、带数和输入会落盘，网格需同时容纳 PH 的 k 和 k+q，不能直接套用另一份 NSCF 的带数。
+
+逐点 `elph_dir/` 实体复制到第 4 步根目录，`coords` 的多个 `.1` 按任务清单改为全局 q 后缀；完整坐标、模式、展宽和同源投影核对通过才发布。缺点时从正式 `save/` 恢复动力学矩阵／响应势，只为缺少可复用 EPC 的点执行 `trans=false`。适用性错误保留 PH 交付，第 6 步仍能直接读取声子数据。外部声子导入维持既有只读导入边界，不隐式提交电子或 PH 补算。
+
+```toml
+[stages."4.qe-phonon-index".tc]
+mu_star = [0.1, 0.13, 0.16]
+```
+
+省略该段采用同样的三组值。必须显式配置 `programs.lambda_x`，缺失时报告对应字段；`lambda_args` 仅用于该程序，不推导同目录路径。程序串行执行，每组 `tc/mu<值>/` 的 `elph_dir -> ../../elph_dir` 为相对链接；各自保留 `lambda.in/out/dat` 与 `alpha2F.dat`，没有 `shared/`。只改 μ* 只增加相应 Tc 后处理，不重算 PH／EPC。
+
+`results/4.qe-phonon-<模式>/` 保存全部展宽的 `tc-vs-smearing`、`lambda-by-element`、`qe-epc.csv` 和重绘数据 `qe-epc.plot.json`。前图展示总 λ、ωlog 和所有请求 μ* 的原生 Tc，后图展示元素 λ 和百分比；不自动选择代表展宽。元素分量来自本次 EPC 的质量加权振动本征基，逐档核对其和与原生直接总 λ。简并基不明确时，需要 GF 的迹和元素投影算符共同证明旋转不影响贡献，否则停止推断。
+
+`epw_phonon --stage phonon --plot` 及 `--plot --results` 只读已有科学数据重绘。原版 `lambda.x` 的显著虚频、非零耦合负 w²、容量不足和无效输出明确报错。只有已被 QE 自身 20 cm⁻¹ 门置为零贡献的数值噪声，才在独立派生输入中把相应负 w² 置零；原始归集文件和模式完整保留，原因写入图参。MgB₂ 小网格可验证执行、归集和输出契约，不代表收敛的 Tc。验收证据见 [0082](../../specs/0082-epw-phonon-epc-tc/acceptance.md)。
+
 ### index／coords 独立 q 提交（0075）
 
 编号工作区的 `epw_phonon -s` 对 index／coords 提交 init、各 q 与 collect 独立 Slurm 作业，不在一个分配里顺序执行全部 q。首次由 init 生成并校验真实 dyn0 后自动展开 q 脚本与提交；这些 q 仍以 `afterok` 依赖尚未退出的 init，collect 以 `afterok` 依赖全部 q。因此首次命令返回时可能只显示 init 作业号，后续无需手动推进。单纯运行 `epw_phonon` 只生成驱动模板和状态，不提交或计算。

@@ -117,6 +117,8 @@ q2r_x = "/path/to/phonon/q2r.x"
 q2r_args = []
 matdyn_x = "/path/to/phonon/matdyn.x"
 matdyn_args = []
+lambda_x = "/path/to/epc-postprocessing/lambda.x"
+lambda_args = []
 postw90_x = "/path/to/wannier/postw90.x"
 postw90_args = []
 ```
@@ -160,3 +162,9 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 第 7 步使用自身 `nkf/nqf`，默认 `mp_mesh_k=true`、`mp_mesh_q=false`；允许显式完整 k 网格，但矩阵元交付要求完整 q 网格，`mp_mesh_q=true` 在执行前报错。两个约化开关不能同时开启；布尔字段不接受字符串或数字。
 
 本组完整原生 `freq` 用于 DOS 绘图，按第 4 步 workflow 的 `phonon_sigma_cm1`（默认 10 cm⁻¹）作 Gaussian 统计，保留负频率和零值。各组保存输入决定自身网格，不用当前配置解释历史组。第 7 步完成科学后自动绘图，显式 `--plot` 只读重绘全部已有组；失败保留科学，普通推进不自动重试。
+
+## 第 4 步的 μ* 参数组
+
+普通声子计算同时准备经典 QE EPC，共同电子输入由 `epc-electrons/` 持有。`[stages."4.qe-phonon-<模式>".tc]` 只需填写 `mu_star = [0.1, 0.13, 0.16]`；省略时采用这三项。无需重复填写网格，不能在 `tc` 中放置网格字段。原生程序必须通过 `programs.lambda_x` 显式指定，`lambda_args` 独立配置；缺少路径会报告该字段，不推导同目录程序，也不使用 MPI 启动它。
+
+每组通过 `../../elph_dir` 读取正式归集资料，各自保留四个原生输入／输出文件。修改 μ* 不改变 PH 科学身份；结果的全部展宽出图，不选代表 Tc。具体目录、数值适用性和重绘边界见 [第 4 步当前功能](README.md#第-4-步经典-qe-epctc-与元素贡献0082)。

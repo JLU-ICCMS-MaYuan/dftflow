@@ -228,6 +228,8 @@ Linux 上配置 `DFTFLOW_NATIVE_PREFIX` 时，自动设置私有 ELF interpreter
 各 flow 统一采用 `[slurm].header` 多行字符串填写 Slurm 文件头，MPI 启动参数由 launcher／现有程序启动命令指定。EPW 已删除整个 `[resources]`，不再自动补写或通过 sbatch 参数覆盖分区、节点数和任务数。旧输入须迁移，历史冻结快照不手改；示例见 [EPW 配置说明](docs/overview/epwflow/usage.md#slurm-文件头)。
 
 SCF／NSCF 的原始电荷密度和波函数不做哈希、大小、非空、存在性或文件集合核对，实际复制和原生读取保留；其他科学证据照常验证，见 [0067](docs/specs/0067-unchecked-density-wavefunctions/spec.md)。
+第 4 步普通新算现在默认同时执行经典 QE EPC；归集后的 `elph_dir/` 为独立文件，旧 PH 可从正式 `save/` 仅补缺失点 EPC。末尾串行调用原生 `lambda.x`，默认 μ* 为 0.1、0.13、0.16；可通过 `[stages."4.qe-phonon-index".tc]` 的 `mu_star` 列表修改。必须显式设置 `programs.lambda_x`；`lambda_args` 独立配置，不从其他程序推导路径或继承参数。各 `tc/mu<值>/` 使用相对链接并保留独立原生输出，新增全部展宽的 Tc 和元素 λ 图；`--stage phonon --plot` 只读重绘。其 Tc 是经典原生估算，第 8 步沿用自身求解。详见 [0082 验收和边界](docs/specs/0082-epw-phonon-epc-tc/acceptance.md)。
+
 修改当前配置后执行 `epw_wannier --stage wannier -s`，直接读取必要的既有 NSCF 数据，缺失时停止，不补算上游。第 1～4 步也在当前阶段完成后自动生成各自的 QE 图，第 3 步正常图含元素 PDOS；第 8 步 gap 的一次 `-s` 还会自动安排方法结束后的收尾，核验通过后绘图，无需再次推进；`--skip-plot` 会传入收尾。八个阶段均支持 `--stage <阶段> --plot`，例如 `epw_phonon -c "input.toml" --stage scf --plot`；使用已有数据立即重绘并覆盖当前图片，无需 Slurm 分配，不搭配 `-s`、`-r` 或 `--resume`，数据不足时报错。每次重绘覆盖该步骤全部现有图种；第 3 步包括范围诊断和两张组合图，第 5 步包括已有拟合诊断，第 6 步包括全部五张衰减图。第 7／8 步遍历全部已保存参数组；缺数据明确报告，不静默跳过。第 8 步只在细网格／方法参数子目录出图，aniso 五类（含真实 k 索引图）、iso 四类；不在阶段结果根目录生成旧图或混合温度总览，科学完成不依赖旧图片。八步命令见 [EPW 总览](docs/overview/epwflow/README.md)。独立结果目录仍支持 `--plot --results`。第 5 步在一个 Slurm 分配内自动完成拟合、核验、能带／DOS 后处理和绘图；`--stage coarse -s` 自动完成第 6 步粗模型、路径插值和 QE／EPW 声子色散对比；不再提交独立 DOS 插值。第 7 步完成细网格后，用各组完整原生 `freq` 自动绘制声子 DOS 对比，保留虚频和零值。第 7 步默认 `mp_mesh_k=true、mp_mesh_q=false`；`--stage fine --plot` 只读重绘全部已有参数组。详见 [0081](docs/specs/0081-epw-phonon-plot-stages/spec.md)。
 `--stage coarse` 到粗网格，`epw_superconductivity --stage fine` 到细网格。
 

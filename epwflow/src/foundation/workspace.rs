@@ -109,7 +109,8 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
     if target == Step::Coarse && super::layout::enabled(&cfg.work_dir) {
         return super::coarse_parallel::prepare(config, resume, submit);
     }
-    if target == Step::Phonon && crate::qe_data::phonon_parallel::enabled(&cfg) {
+    if target == Step::Phonon && crate::qe_data::phonon_parallel::enabled(&cfg)
+        && (!Step::Phonon.directory(&cfg).join("save").is_dir() || crate::qe_data::phonon_parallel::state_path(&cfg).is_file()) {
         return crate::qe_data::phonon_parallel::prepare(&cfg, config, resume, submit);
     }
     let operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;

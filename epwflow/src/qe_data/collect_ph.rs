@@ -80,20 +80,7 @@ pub fn collect(
         independent_copy(&r.dyn_file, &dyn_file)?;
         independent_copy(r.dvscf.as_ref().unwrap(), &dvscf)?;
         let patterns = phsave.join(format!("patterns.{}.xml", q.global_index));
-        let original = fs::read_to_string(&r.patterns)?;
-        let doc = roxmltree::Document::parse(&original)?;
-        let q_node = doc
-            .descendants()
-            .find(|n| n.has_tag_name("QPOINT_NUMBER"))
-            .context("data_invalid: patterns Missing Internal q")?;
-        let range = q_node.range();
-        // 只更改内部整数标签，保留每个局部计算的完整复扰动基底。
-        let normalized = format!(
-            "{}<QPOINT_NUMBER>{}</QPOINT_NUMBER>{}",
-            &original[..range.start],
-            q.global_index,
-            &original[range.end..]
-        );
+        let normalized = normalized_patterns(&r.patterns,q.global_index)?;
         if patterns.exists() {
             ensure!(
                 fs::read_to_string(&patterns)? == normalized,
@@ -146,6 +133,14 @@ pub fn collect(
         total_q: qpoints.len(),
         artifacts,
     })
+}
+
+/// 只规范化原生扰动文件的内部 q 标签，复扰动基底字节保持不变。
+pub(crate) fn normalized_patterns(source:&Path,index:usize)->Result<String> {
+    let original=fs::read_to_string(source)?;let doc=roxmltree::Document::parse(&original)?;
+    let node=doc.descendants().find(|n|n.has_tag_name("QPOINT_NUMBER")).context("data_invalid: patterns missing internal q")?;
+    let range=node.range();
+    Ok(format!("{}<QPOINT_NUMBER>{index}</QPOINT_NUMBER>{}",&original[..range.start],&original[range.end..]))
 }
 
 /// 部分导入可恢复；存在的目标必须逐字相同，不覆盖损坏或冲突证据。

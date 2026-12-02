@@ -1,7 +1,7 @@
 # 实施计划：第 4 步电声耦合与 Tc
 
 **Issue**：[0082 / IKZKGO](https://gitee.com/mayuan_JLUPHY/dftflow/issues/IKZKGO)。
-**规格**：[spec.md](spec.md)。本计划为待实施设计。
+**规格**：[spec.md](spec.md)。本计划已按本轮授权实施，结果与验证边界见 [验收记录](acceptance.md)。
 
 ## 技术上下文与质量门
 

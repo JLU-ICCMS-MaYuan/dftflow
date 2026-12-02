@@ -246,3 +246,9 @@ epw_superconductivity -c "input.toml" --stage superconductivity -s --skip-plot
 - [超导绘图入口](../../../epwflow/src/superconductivity/plot/mod.rs)及同目录的数据解析和五类图实现：方法隔离、原生列含义、缺失数据行为。
 
 本次整理遵循单一操作指南的维护方式：集中解释绘图，不复制完整阶段配置、算法实现或历史验收过程；相关当前功能继续从 [Overview](README.md) 进入。
+
+## 第 4 步的经典 QE EPC 图（0082）
+
+除原声子图外，第 4 步还输出 `tc-vs-smearing` 和 `lambda-by-element`。前者按实际电子展宽列出原生直接 λ、ωlog 与各 μ* 的 Tc，后者保留每档元素 λ 和百分比。`qe-epc.csv` 和 `qe-epc.plot.json` 支持复算和独立重绘；格式遵循 `[plot].formats` 中的 PNG／SVG／PDF 请求。
+
+`epw_phonon -c "input.toml" --stage phonon --plot` 会重绘这两类图和声子图；`epw_phonon --plot --results "run/results/4.qe-phonon-index"` 可用已保存图参离线重绘。两种入口均不运行 `lambda.x` 或任何 PW／PH。未产生有效 Tc 数据时，需先排查科学后处理，纯重绘不能补算缺失 EPC。

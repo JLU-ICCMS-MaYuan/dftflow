@@ -20,3 +20,7 @@ pub mod scheduler;
 pub mod xml;
 
 pub mod direct;
+
+pub mod epc;
+pub mod tc;
+pub mod epc_plot;

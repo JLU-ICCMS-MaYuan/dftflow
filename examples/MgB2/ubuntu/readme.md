@@ -124,3 +124,23 @@ epw_wannier -c "input.toml" --stage path-coupling --plot
 - Phys. Rev. B **87**，024505（2013），Migdal-Eliashberg 理论。
 
 第 9 步若只需要 EPW 矩阵元与费米面 nesting，从 `input.toml` 删除整个 `[stages."9.epw-path-coupling".qe_g]` 表及其参数，`qe_points_per_edge` 也可删除。保留其他第 9 步设置和现有命令即可；两项成功生成两图后阶段完成。当前示例保留 QE 对比参数用于演示，重新加入该段与合法采样即可启用 QE 对比；旧 QE 结果保留，关闭时不进入图中。
+
+## 第 4 步的 EPC、Tc 与元素 λ（0082）
+
+普通第 4 步默认同时生成 PH 和经典 QE EPC。程序在 `run/4.qe-phonon-index/epc-electrons/` 准备一次相容电子网格与 `a2Fsave`，实际网格可能比独立 NSCF 更密，输入和日志均保留。必须在 `[programs]` 显式设置 `lambda_x`，并用 `lambda_args` 配置其独立参数；程序不推导同目录路径。
+
+```toml
+[stages."4.qe-phonon-index".tc]
+mu_star = [0.1, 0.13, 0.16]
+```
+
+省略该段也采用这三组值。逐点 EPC 实体归集到根 `elph_dir/`；各 `tc/mu<值>/elph_dir` 相对链接到 `../../elph_dir`，并独立保存 `lambda.in/out/dat` 和 `alpha2F.dat`。修改 μ* 后沿用相同第 4 步命令，只执行缺少的 Tc 参数组；已有正式 `save/` 只缺 EPC 时，用 `--resume -s` 补相应点，旧声子不重算。
+
+结果目录新增 `tc-vs-smearing` 和 `lambda-by-element`，以及包含全部展宽的 CSV／JSON。第一张图展示原生直接 λ、ωlog 和各 μ* 的 Tc，第二张展示元素 λ 和占比，不选择某档代表值。
+
+```bash
+epw_phonon -c "input.toml" --stage phonon --plot
+epw_phonon --plot --results "run/results/4.qe-phonon-index"
+```
+
+两种重绘均不补算科学数据。显著虚频或无法配对的模式基会明确停止 Tc 后处理，正式声子资料保留。只有 QE 自己已置为零贡献、低于其 20 cm⁻¹ 门的负声学数值噪声才产生单独的 `lambda-input.<q>`；原始文件不改写，适配原因存入图参。小网格用于接口和流程验收，不能据此判断收敛 Tc；本轮具体网格、作业和验证边界见 [0082 验收](../../../docs/specs/0082-epw-phonon-epc-tc/acceptance.md)。

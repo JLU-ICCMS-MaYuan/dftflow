@@ -219,6 +219,9 @@ fn phonon_name(d: &Document, flat: bool) -> Result<String> {
 
 pub(super) fn expand(mut d: Document) -> Result<Document> {
     let path = crate::path_coupling::request::take_public(&mut d)?;
+    let ph_tc = phonon_name(&d, false)?;
+    let tc = d.stages.get_mut(&ph_tc).and_then(Value::as_object_mut).and_then(|o|o.remove("tc"));
+    if let Some(value) = &tc { crate::qe_data::tc::Settings::decode(value)?; }
     // 历史冻结配置仅在读取边界丢弃已删除的比较专用选项，不能恢复执行。
     for name in ["6.qe-q2r", "6.qe-matdyn"] { d.stages.remove(name); }
     if let Some(stage) = d.stages.get_mut(COARSE).and_then(Value::as_object_mut) {
@@ -234,7 +237,7 @@ pub(super) fn expand(mut d: Document) -> Result<Document> {
     let grouped = d.eight_stages;
     let ph = phonon_name(&d, false).unwrap_or_default();
     let result = if grouped { groups::ungroup(d).and_then(expand_calls) } else { expand_calls(d) };
-    let result = result.map(|mut d| { if let Some(path) = path { d.stages.insert(crate::path_coupling::STAGE.into(), path); } d });
+    let result = result.map(|mut d| { if let Some(tc) = tc { d.stages.get_mut(&ph_tc).unwrap().as_object_mut().unwrap().insert("tc".into(),tc); } if let Some(path) = path { d.stages.insert(crate::path_coupling::STAGE.into(), path); } d });
     if grouped {
         result.map_err(|e| anyhow::anyhow!(groups::message(&format!("{e:#}"), &ph)))
     } else {
@@ -342,6 +345,7 @@ fn expand_calls(mut d: Document) -> Result<Document> {
 pub(super) fn flatten(mut d: Document) -> Result<Document> {
     let path = d.stages.remove(crate::path_coupling::STAGE);
     let ph = phonon_name(&d, false)?;
+    let tc = d.stages.get_mut(&ph).and_then(Value::as_object_mut).and_then(|o|o.remove("tc"));
     let values = serde_json::to_value(&d.stages)?;
     let spectra = values[FINE]
         .get("spectra")
@@ -393,6 +397,7 @@ pub(super) fn flatten(mut d: Document) -> Result<Document> {
     d.stages = flat;
     defaults::compact(&mut d)?;
     let mut d = if d.eight_stages { groups::group(d)? } else { d };
+    if let Some(tc) = tc { d.stages.get_mut(&ph).unwrap().as_object_mut().unwrap().insert("tc".into(),tc); }
     if let Some(path) = path { crate::path_coupling::request::restore_public(&mut d, path)?; }
     Ok(d)
 }

@@ -245,7 +245,12 @@ fn external_import_rejects_duplicate_wrong_q_patterns_nan_and_missing_files() {
         ),
         (
             "import-missing-mode",
-            orig.replace("<OMEGA.6>1 100</OMEGA.6>", ""),
+            {
+                // 删除模式按 XML 标签定位，不能依赖夹具频率的显示精度。
+                let missing = regex::Regex::new(r"(?s)<OMEGA\.6>.*?</OMEGA\.6>").unwrap().replace(&orig, "").into_owned();
+                assert_ne!(missing, orig, "the negative fixture must actually remove a mode");
+                missing
+            },
         ),
     ] {
         fs::write(&dynfile, replacement).unwrap();

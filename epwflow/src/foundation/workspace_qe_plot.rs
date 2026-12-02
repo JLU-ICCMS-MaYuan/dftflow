@@ -269,6 +269,12 @@ fn phonon_mode(cfg: &Config, force: bool) -> Result<()> {
         super::combined_plot::qe_phonon(cfg,&request.dir,&qe.cell.elements,&qe.cell.counts,sigma)?;
         Ok(())
     })?;
+    let epc=request.dir.join("qe-epc.plot.json");
+    if epc.is_file() {
+        let missing=cfg.plot.formats.iter().any(|f|["tc-vs-smearing","lambda-by-element"].iter().any(|n|!request.dir.join(format!("{n}.{f}")).is_file()));
+        let outdated=["tc-vs-smearing","lambda-by-element"].iter().any(|n|cfg.plot.formats.iter().any(|f|fs::metadata(request.dir.join(format!("{n}.{f}"))).and_then(|m|m.modified()).ok()<fs::metadata(&epc).and_then(|m|m.modified()).ok()));
+        if force || missing || outdated {crate::qe_data::epc_plot::redraw(&epc,&cfg.plot.formats)?;}
+    } else if Step::Phonon.directory(cfg).join("tc/completed.json").is_file() {anyhow::bail!("plot_failed: saved stage-4 EPC plot data missing: {}",epc.display());}
     let old = Step::Phonon.directory(cfg).join("plots");
     for name in ["phband/phonon_band.png","phdos/phonon_dos.png","phonon_combined.jpg"] {
         let path=old.join(name); if path.is_file() { fs::remove_file(path)?; }

@@ -575,6 +575,12 @@ fn redraw_stage(cfg: &super::config::Config, stage: super::stages::Step) -> Resu
             draw("phonon combination",if output.join("phonon.plot.json").is_file() {
                 super::combined_plot::redraw(&output.join("phonon.plot.json"))
             } else {super::workspace_qe_plot::redraw_phonon(cfg)});
+            let epc=output.join("qe-epc.plot.json");
+            if epc.is_file() {
+                draw("QE EPC and Tc",crate::qe_data::epc_plot::redraw(&epc,&cfg.plot.formats));
+            } else if stage.directory(cfg).join("tc/completed.json").is_file() {
+                draw("QE EPC and Tc",Err(anyhow::anyhow!("required: saved QE EPC plot data missing: {}",epc.display())));
+            }
         }
         Step::Coarse => {
             draw("independent phonon data",crate::interpolation::phonon_comparison::export_existing(cfg));
