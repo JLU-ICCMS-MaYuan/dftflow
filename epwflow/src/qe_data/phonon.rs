@@ -61,11 +61,9 @@ fn dyn0(qe: &QeSettings, dir: &Path, geometry: &xml::Geometry) -> Result<Vec<QPo
 /// 并行任务从同一份 QE 初始化结果重建坐标，不猜测对称性和内部编号。
 pub fn initialized_points(qe: &QeSettings, work: &Path) -> Result<Vec<QPoint>> {
     let dir = crate::foundation::layout::path(work, "ph_init");
-    let mut points = dyn0(qe, &dir, &geometry(qe, work)?)?;
+    qf_phonon::directories::check_q_directories(&crate::foundation::layout::path(work, "ph"))?;
+    let points = dyn0(qe, &dir, &geometry(qe, work)?)?;
     native_ph::control(&control(qe, &dir), &points)?;
-    for point in &mut points {
-        point.directory = format!("q{:04}", point.global_index);
-    }
     Ok(points)
 }
 
@@ -134,6 +132,7 @@ pub fn run_init(
     launcher: &[String],
     backend: Backend,
 ) -> Result<Vec<QPoint>> {
+    qf_phonon::directories::check_q_directories(&crate::foundation::layout::path(work, "ph"))?;
     let dir = crate::foundation::layout::path(&work, "ph_init");
     let input = qe.phonon_init_input(dir.join("out").to_str().unwrap())?;
     execute(qe, work, &dir, &input, "ph_init", launcher, backend)?;
@@ -151,6 +150,8 @@ pub fn run_q(
     q: &QPoint,
     q_index: usize,
 ) -> Result<PhResponse> {
+    ensure!(q.directory == qmap::directory_of(q.global_index), "input_conflict: normalize split-q directory before execution");
+    qf_phonon::directories::check_q_directories(&crate::foundation::layout::path(work, "ph"))?;
     ensure!(q_index == q.global_index, "data_invalid: min q Global index does not match");
     let dir = crate::foundation::layout::path(&work, "ph").join(&q.directory);
     let input = qe.phonon_q_input(

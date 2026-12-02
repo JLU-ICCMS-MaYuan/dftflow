@@ -20,7 +20,7 @@ qe_merge -c input.toml
 
 默认 `[qe_phonon.scf].outdir` 为 `./tmp`，SCF 与 PH 初始化/分 q/合并共用该设置；显式设置其他目录会覆盖默认值。已有运行目录若显式使用 `./out`，继续按原配置读取，不自动搬迁或改写历史输入。
 
-读取数字目录与 q_index_map.json；新映射（含 q_cart）按实际 outdir 合并，旧映射缺少 q_cart 时仍走旧合并分支。coords 文件按映射归一为 prefix.dyn<i>，处理对应 q 目录及 patterns。完整链路 post 阶段已调用同一合并模块。
+读取`qNNNN` 目录与 q_index_map.json；新映射（含 q_cart）按实际 outdir 合并，旧映射缺少 q_cart 时仍走旧合并分支。coords 文件按映射归一为 prefix.dyn<i>，处理对应 q 目录及 patterns。完整链路 post 阶段已调用同一合并模块。
 
 ## 使用边界
 

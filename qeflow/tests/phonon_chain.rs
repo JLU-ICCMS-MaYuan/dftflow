@@ -61,7 +61,7 @@ if name=='ph.x':
  else:
   if os.environ.get('FAIL_Q')==Path.cwd().name: print('error in routine mock');sys.exit(2)
   idx=int(re.search(r'start_q\s*=\s*(\d+)',s).group(1)) if 'start_q' in s else 1
-  cart='0 0 0' if Path.cwd().name=='01' else '0.5 0.2886751345 0'
+  cart='0 0 0' if Path.cwd().name=='q0001' else '0.5 0.2886751345 0'
   dest=Path('Si.dyn'+str(idx)) if 'ldisp = .true.' in s else Path('Si.dyn')
   dest.write_text('q = ( '+cart+' )\nfreq ( 1) = 1 [THz] = 33 [cm-1]\n')
   p=save_root/'_ph0/Si.phsave';p.mkdir(parents=True,exist_ok=True);(p/('patterns.'+str(idx)+'.xml')).write_text('patterns')
@@ -151,14 +151,14 @@ fn single_submission_fanout_dependencies_and_duplicate_guard() {
     assert_eq!(calls.lines().filter(|l| l.starts_with("pw.x")).count(), 1);
     assert_eq!(calls.lines().filter(|l| l.starts_with("sbatch")).count(), 4);
     assert!(calls.contains("--dependency=afterok:101:102:103"));
-    let left = w.0.join("calc/01/out/Si.save/wfc1.dat");
+    let left = w.0.join("calc/q0001/out/Si.save/wfc1.dat");
     fs::write(&left, "changed").unwrap();
     assert_eq!(
-        fs::read_to_string(w.0.join("calc/02/out/Si.save/wfc1.dat")).unwrap(),
+        fs::read_to_string(w.0.join("calc/q0002/out/Si.save/wfc1.dat")).unwrap(),
         "wavefunction"
     );
-    assert!(!w.0.join("calc/01/scf.in").exists());
-    assert!(fs::read_to_string(w.0.join("calc/02/split_ph.in"))
+    assert!(!w.0.join("calc/q0001/scf.in").exists());
+    assert!(fs::read_to_string(w.0.join("calc/q0002/split_ph.in"))
         .unwrap()
         .contains("start_q = 2"));
 }
@@ -166,7 +166,7 @@ fn single_submission_fanout_dependencies_and_duplicate_guard() {
 fn local_coords_finishes_and_uses_cartesian_q() {
     let w = setup("coords");
     ok(cli(&w, &["-r"], &[]));
-    let ph = fs::read_to_string(w.0.join("calc/02/split_ph.in")).unwrap();
+    let ph = fs::read_to_string(w.0.join("calc/q0002/split_ph.in")).unwrap();
     assert!(ph.contains("2.886751345000000E-1") || ph.contains("2.886751345000000e-1"));
     assert!(w.0.join("calc/chain_complete.json").exists());
     assert!(w.0.join("calc/phband/phonon_band.svg").exists());
@@ -177,7 +177,7 @@ fn local_coords_finishes_and_uses_cartesian_q() {
 #[test]
 fn failed_q_blocks_all_postprocessing() {
     let w = setup("index");
-    assert!(!cli(&w, &["-r"], &[("FAIL_Q", "02")]).status.success());
+    assert!(!cli(&w, &["-r"], &[("FAIL_Q", "q0002")]).status.success());
     let calls = fs::read_to_string(w.0.join("calls")).unwrap();
     assert!(!calls.lines().any(|l| l.starts_with("q2r.x")));
     assert!(!w.0.join("calc/chain_complete.json").exists());
@@ -199,7 +199,7 @@ fn partial_submit_is_recorded_and_invalid_id_is_rejected() {
     let j: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(w.0.join("calc/chain_jobs.json")).unwrap())
             .unwrap();
-    assert_eq!(j["q:01"], "102");
+    assert_eq!(j["q:q0001"], "102");
     assert!(j.get("post").is_none());
     assert!(!cli(&w, &["-s"], &[("FAIL_QUERY", "1")]).status.success());
     fs::write(w.0.join("states"), r#"{"101":"FAILED","102":"CANCELLED"}"#).unwrap();
@@ -250,11 +250,11 @@ fn default_tmp_runs_both_modes_and_standalone_merge() {
         let config = fs::read_to_string(&path).unwrap().replace("outdir='./out'\n", "");
         fs::write(&path, config).unwrap();
         ok(cli(&w, &["-r"], &[]));
-        for input in ["scf.in", "ph_init.in", "01/split_ph.in", "02/split_ph.in"] {
+        for input in ["scf.in", "ph_init.in", "q0001/split_ph.in", "q0002/split_ph.in"] {
             assert!(fs::read_to_string(w.0.join("calc").join(input)).unwrap()
                 .contains("outdir = './tmp'"), "{mode}: {input}");
         }
-        for dir in ["tmp", "01/tmp", "02/tmp"] {
+        for dir in ["tmp", "q0001/tmp", "q0002/tmp"] {
             assert!(w.0.join("calc").join(dir).join("Si.save/wfc1.dat").exists());
         }
         assert!(!w.0.join("calc/out").exists());
@@ -308,7 +308,7 @@ fn submitted_scripts_use_frozen_config_and_original_structure_after_external_edi
         ok(command(&w).arg("--help").output().unwrap());
         ok(Command::new("bash").arg(&script).env("CHAIN_TESTROOT",&w.0).env("SLURM_JOB_ID","101").env("PATH",format!("{}:{}",w.0.join("bin").display(),std::env::var("PATH").unwrap())).output().unwrap());
         let mut children = Vec::new();
-        for q in ["01","02"] {
+        for q in ["q0001","q0002"] {
             let script=w.0.join(format!("calc/{q}/run_split.sh"));
             children.push(Command::new("bash").arg(script).env("CHAIN_TESTROOT",&w.0).env("PATH",format!("{}:{}",w.0.join("bin").display(),std::env::var("PATH").unwrap())).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap());
         }
@@ -328,5 +328,29 @@ fn submitted_scripts_use_frozen_config_and_original_structure_after_external_edi
         let bad=command(&w).args(["qe-phonon-chain-stage","-c",snapshot.to_str().unwrap(),"--mode",mode,"--stage","post"]).output().unwrap();
         assert!(!bad.status.success());
         assert!(String::from_utf8_lossy(&bad.stderr).contains("Input snapshot changed"));
+    }
+}
+
+
+#[test]
+fn legacy_layout_blocks_preparation_but_state_discovery_reads_both_names() {
+    for mode in ["index", "coords"] {
+        let w = setup(mode);
+        fs::create_dir_all(w.0.join("calc/01")).unwrap();
+        fs::write(w.0.join("calc/01/sentinel"), "keep").unwrap();
+        let out = cli(&w, &["-r"], &[]);
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("normalize split-q"));
+        assert!(!w.0.join("calc/q0001").exists());
+        assert!(!w.0.join("calc/chain_inputs.json").exists());
+        assert_eq!(fs::read_to_string(w.0.join("calc/01/sentinel")).unwrap(), "keep");
+        // No map: discovery must recognize both historical and new real directories.
+        for name in ["01", "q0002"] {
+            fs::create_dir_all(w.0.join("calc").join(name)).unwrap();
+            fs::write(w.0.join("calc").join(name).join("split_ph.out"), "JOB DONE.").unwrap();
+        }
+        let states = qf_state::refresh_split_task_status(&w.0.join("calc")).unwrap();
+        assert!(states.contains_key("01"));
+        assert!(states.contains_key("q0002"));
     }
 }

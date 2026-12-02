@@ -37,6 +37,9 @@ fn advance_mode(
     own: Option<&str>,
 ) -> Result<()> {
     let cfg = super::readable_state::load_config(config)?;
+    if target >= Step::Phonon && !matches!(cfg.phonon.mode, super::config::PhMode::Nosplit) {
+        qf_phonon::directories::check_q_directories(&super::layout::path(&cfg.work_dir, "ph"))?;
+    }
     let internal_version = own.is_some()
         && config
             .file_name()

@@ -605,8 +605,8 @@ fn scf_snapshot_and_ph_copies_are_independent() {
         work.join("scf/out").join(name),
         work.join("scf/snapshot").join(name),
         work.join("nscf/out").join(name),
-        work.join("ph/01/out").join(name),
-        work.join("ph/02/out").join(name),
+        work.join("ph/q0001/out").join(name),
+        work.join("ph/q0002/out").join(name),
     ];
     let inodes = paths
         .iter()
@@ -628,7 +628,7 @@ fn scf_snapshot_and_ph_copies_are_independent() {
     let pattern = std::fs::read_to_string(&m.phonon_files[1].patterns).unwrap();
     assert!(pattern.contains("<QPOINT_NUMBER>2</QPOINT_NUMBER>"));
     let original =
-        std::fs::read_to_string(work.join("ph/02/out/_ph0/actual_prefix.phsave/patterns.1.xml"))
+        std::fs::read_to_string(work.join("ph/q0002/out/_ph0/actual_prefix.phsave/patterns.1.xml"))
             .unwrap();
     assert!(original.contains("<QPOINT_NUMBER>1</QPOINT_NUMBER>"));
     m.verify().unwrap();
@@ -675,7 +675,7 @@ fn qe_data_coords_mode_full_pipeline() {
     );
     assert_eq!(m.qpoints.len(), 2);
     assert_eq!(m.phonon_files.len(), 2);
-    let root = case.root.join("work/ph/02/out/_ph0");
+    let root = case.root.join("work/ph/q0002/out/_ph0");
     assert!(root.join("actual_prefix.dvscf1").is_file());
     assert!(!root.join("actual_prefix.q_1").exists());
 }
@@ -783,8 +783,21 @@ fn qmap_parsing_and_periodic() {
     assert_eq!(qs.len(), 2);
     assert_eq!(qs[0].global_index, 1);
     assert_eq!(qs[1].global_index, 2);
-    assert!(qmap::directory_of(7) == "07");
-    assert!(qmap::directory_of(123) == "123");
+    assert_eq!(qs[0].directory, "q0001");
+    assert_eq!(qs[1].directory, "q0002");
+    let coords = qmap::parse_dyn0(&p, &geometry, [2; 3], true).unwrap();
+    assert_eq!(coords[1].directory, "q0002");
+    assert_eq!(coords[1].local_index, 1);
+    assert_eq!(qmap::directory_of(10000), "q10000");
+    let large = dir.join("large.dyn0");
+    let rows = (0..101).map(|i| format!("{} 0 0\n", i as f64 / 200.0)).collect::<String>();
+    std::fs::write(&large, format!("200 1 1\n101\n{rows}")).unwrap();
+    let many = qmap::parse_dyn0(&large, &geometry, [200, 1, 1], false).unwrap();
+    assert_eq!(many[0].directory, "q0001");
+    assert_eq!(many[100].directory, "q0101");
+
+    assert!(qmap::directory_of(7) == "q0007");
+    assert!(qmap::directory_of(123) == "q0123");
     assert!(qmap::same_q_modulo_periodic(
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0]

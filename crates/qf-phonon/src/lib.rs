@@ -5,6 +5,7 @@ pub mod archive;
 pub mod epw;
 pub mod band;
 pub mod index_map;
+pub mod directories;
 pub mod merge;
 pub mod plot;
 pub mod split;

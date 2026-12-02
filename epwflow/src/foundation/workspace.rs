@@ -106,6 +106,9 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         return super::native_workspace::advance(config, target, submit, resume);
     }
     let cfg = super::readable_state::load_config(config)?;
+    if target >= Step::Phonon && !matches!(cfg.phonon.mode, super::config::PhMode::Nosplit) {
+        qf_phonon::directories::check_q_directories(&super::layout::path(&cfg.work_dir, "ph"))?;
+    }
     if target == Step::Coarse && super::layout::enabled(&cfg.work_dir) {
         return super::coarse_parallel::prepare(config, resume, submit);
     }
@@ -274,6 +277,9 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
 }
 pub fn allocated(config: &Path, target: Step, resume: bool, id: &str) -> Result<()> {
     let cfg = super::readable_state::load_config(config)?;
+    if target >= Step::Phonon && !matches!(cfg.phonon.mode, super::config::PhMode::Nosplit) {
+        qf_phonon::directories::check_q_directories(&super::layout::path(&cfg.work_dir, "ph"))?;
+    }
     let job: u64 = std::env::var("SLURM_JOB_ID")
         .context("allocation: Yes Slurm Allocation")?
         .parse()?;
@@ -352,6 +358,9 @@ pub fn start(config: &Path, target: Step, submit: bool) -> Result<()> {
 }
 pub fn start_allocated(config: &Path, target: Step, resume: bool) -> Result<()> {
     let cfg = super::readable_state::load_config(config)?;
+    if target >= Step::Phonon && !matches!(cfg.phonon.mode, super::config::PhMode::Nosplit) {
+        qf_phonon::directories::check_q_directories(&super::layout::path(&cfg.work_dir, "ph"))?;
+    }
     if target == Step::PathCoupling {
         return crate::path_coupling::scheduler::run_local(config, resume);
     }

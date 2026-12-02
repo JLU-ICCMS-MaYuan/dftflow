@@ -20,7 +20,7 @@ qe_split_submit -c input.toml --mode coords
 
 ## 输入、输出与衔接
 
---chain 需要前置阶段已经完成初始化与输入物化，提交 q 点作业及依赖全部成功的 post；自动全链路内部会调用它。原独立模式根据 dyn0/映射生成数字目录与 run_split.sh。
+--chain 需要前置阶段已经完成初始化与输入物化，提交 q 点作业及依赖全部成功的 post；自动全链路内部会调用它。原独立模式根据 dyn0/映射生成`qNNNN` 目录与 run_split.sh。
 
 ## 使用边界
 

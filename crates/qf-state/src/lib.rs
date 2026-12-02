@@ -204,8 +204,10 @@ fn list_split_directories(workspace: &Path) -> Vec<String> {
             if p.is_dir() {
                 if let Some(name) = p.file_name() {
                     let name = name.to_string_lossy().into_owned();
-                    // 对齐 Python `list_split_directories`：仅两位数字目录。
-                    if name.len() == 2 && name.chars().all(|c| c.is_ascii_digit()) {
+                    // 新目录与历史数字目录均可只读发现。
+                    let canonical = name.strip_prefix('q').is_some_and(|s|
+                        s.len() >= 4 && s.bytes().all(|b| b.is_ascii_digit()));
+                    if canonical || (name.len() >= 2 && name.bytes().all(|b| b.is_ascii_digit())) {
                         v.push(name);
                     }
                 }

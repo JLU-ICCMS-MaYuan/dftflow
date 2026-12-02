@@ -92,6 +92,7 @@ fn context(config: &str, input: Option<&str>, mode: &str) -> Result<PhononCtx> {
             .as_deref()
             .unwrap_or(&format!("qe_phonon_split_{mode}")),
     );
+    qf_phonon::directories::check_q_directories(&ws)?;
     fs::create_dir_all(&ws)?;
     let ws = fs::canonicalize(ws)?;
     let target = ws.join("POSCAR");
@@ -325,7 +326,7 @@ fn load_points(ctx: &PhononCtx) -> Result<Vec<QIndexEntry>> {
             ensure!(cart.iter().all(|v| v.is_finite()), "Unlimited q Coordinates");
             let crystal = crystal_from_cart(info.bg, cart)?;
             Ok(QIndexEntry {
-                directory: format!("{:02}", p.index),
+                directory: qf_phonon::directories::q_directory_name(p.index),
                 index: p.index,
                 coords: Some(crystal),
                 q_cart: Some(cart),

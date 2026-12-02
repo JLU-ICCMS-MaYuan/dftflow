@@ -298,14 +298,8 @@ fn adopt_serial(cfg: &Config, state: &mut PhononState, resume: bool) -> Result<(
             job_id: None,
             script: format!("q/{}/ph.sh", p.directory).into(),
         };
-        let legacy = root.join("q").join(format!("{:02}", p.global_index));
         let canonical = root.join("q").join(&p.directory);
-        let source = if canonical.is_dir() {
-            canonical.clone()
-        } else {
-            legacy.clone()
-        };
-        let source_real = source.canonicalize().ok();
+        let source_real = canonical.canonicalize().ok();
         let matching = tasks
             .iter()
             .filter(|t| {
@@ -333,9 +327,6 @@ fn adopt_serial(cfg: &Config, state: &mut PhononState, resume: bool) -> Result<(
             let mut original = p.clone();
             original.directory = source.file_name().unwrap().to_string_lossy().into_owned();
             phonon::completed_response(&qe, &cfg.work_dir, &original)?;
-            if !canonical.exists() {
-                std::os::unix::fs::symlink(legacy.file_name().unwrap(), &canonical)?;
-            }
             q.status = TaskStatus::Completed;
             q.job_id = Some(job);
             state.reused_qpoints.push(p.global_index);

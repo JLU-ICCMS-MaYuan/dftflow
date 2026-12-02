@@ -128,8 +128,8 @@ impl PhononState {
             let n = i + 1;
             ensure!(
                 q.global_index == n
-                    && q.directory == format!("q{n:04}")
-                    && q.script == PathBuf::from(format!("q/q{n:04}/ph.sh"))
+                    && q.directory == crate::qe_data::qmap::directory_of(n)
+                    && q.script == PathBuf::from(format!("q/{}/ph.sh", crate::qe_data::qmap::directory_of(n)))
                     && q.local_index == if self.mode == "coords" { 1 } else { n }
                     && q.crystal.iter().all(|v| v.is_finite()),
                 "data_invalid: invalid phonon q-point metadata at {n}"
@@ -431,7 +431,7 @@ mod grouped_claim_tests {
                 local_index: n,
                 status: TaskStatus::Completed,
                 job_id: Some(n as u64 + 10),
-                script: format!("q/q{n:04}/ph.sh").into(),
+                script: format!("q/{}/ph.sh", crate::qe_data::qmap::directory_of(n)).into(),
             });
             state.groups.push(GroupState {
                 id: n,

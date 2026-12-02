@@ -26,7 +26,7 @@ qe_ph_nosplit -c input.toml -r
 
 --dyn0 需要既有 SCF 的 XML、电荷密度与波函数。生成 `ph_init.in`、`run_ph_init.sh`，执行后生成 `ph_init.out`、`prefix.dyn0` 和 `ph_init_complete.json`。默认 work_dir 为 qe_phonon，--dyn0 的相对 work_dir 按配置位置解析，outdir 按该工作目录解析。
 
-具体文件用途与底层重定向见 [dyn0 初始化文件问答](phonon-workflow.md#dyn0-初始化文件问答)：`ph_init.in` 是输入，`ph_init.out` 是日志，`prefix.dyn0` 是生成的 q 点列表；分 q 响应另用数字目录中的 `split_ph.in/out`。
+具体文件用途与底层重定向见 [dyn0 初始化文件问答](phonon-workflow.md#dyn0-初始化文件问答)：`ph_init.in` 是输入，`ph_init.out` 是日志，`prefix.dyn0` 是生成的 q 点列表；分 q 响应另用`qNNNN` 目录中的 `split_ph.in/out`。
 
 ## 使用边界
 

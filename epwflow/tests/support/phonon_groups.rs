@@ -262,16 +262,16 @@ fn phonon_groups_serial_adoption_is_reentrant_and_keeps_native_sources() {
     c.put("job-200.state", "COMPLETED");
     let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
     let root = Step::Phonon.directory(&cfg);
-    // Simulate an interrupted import after creation of the first directory alias.
-    std::os::unix::fs::symlink("01", root.join("q/q0001")).unwrap();
-    let original = fs::read(root.join("q/01/ph.out")).unwrap();
+    assert!(fs::symlink_metadata(root.join("q/q0001")).unwrap().is_dir());
+    assert!(!root.join("q/01").exists());
+    let original = fs::read(root.join("q/q0001/ph.out")).unwrap();
     let ph = count(&c, "ph");
     configure(&c, json!(4));
     success(submit(&c, true));
     assert_eq!(c.parallel_state().reused_qpoints, vec![1, 2]);
     success(execute(&c, "collect"));
     assert_eq!(count(&c, "ph"), ph);
-    assert_eq!(fs::read(root.join("q/01/ph.out")).unwrap(), original);
+    assert_eq!(fs::read(root.join("q/q0001/ph.out")).unwrap(), original);
 }
 
 #[test]
@@ -352,4 +352,58 @@ sys.exit(subprocess.call(['/usr/bin/python3',str(root/'qe_native_io.py'),'ph',*s
     });
     assert_eq!(c.parallel_state().collect.status,TaskStatus::Completed);
     assert_eq!(count(&c,"q2r"),1);assert_eq!(count(&c,"ph"),3);assert_eq!(submissions(&c),2);
+}
+
+
+#[test]
+fn split_q_serial_uses_real_canonical_directories_in_both_modes() {
+    for mode in [config::PhMode::Index, config::PhMode::Coords] {
+        let c = Case::numbered();
+        c.parallel_setup(mode);
+        success(c.numbered_cli(0, &["--stage", "phonon", "-r"], Some(200), "canonical-serial"));
+        let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+        let root = Step::Phonon.directory(&cfg).join("q");
+        for name in ["q0001", "q0002"] {
+            assert!(fs::symlink_metadata(root.join(name)).unwrap().is_dir());
+            assert!(root.join(name).join("ph.out").is_file());
+        }
+        assert!(!root.join("01").exists());
+        assert!(!root.join("02").exists());
+    }
+}
+
+#[test]
+fn split_q_legacy_layout_is_rejected_before_submission_or_science() {
+    for linked in [false, true] {
+        for execution in ["serial", "independent", "grouped"] {
+            let c = Case::numbered();
+            c.parallel_setup(config::PhMode::Index);
+            if execution == "grouped" { configure(&c, json!(4)); }
+            let cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
+            let root = Step::Phonon.directory(&cfg).join("q");
+            // A dangling alias must also fail, even without an old numeric directory.
+            if linked {
+                fs::create_dir_all(&root).unwrap();
+                std::os::unix::fs::symlink("missing", root.join("q0001")).unwrap();
+            } else {
+                fs::create_dir_all(root.join("01")).unwrap();
+                fs::write(root.join("01/science-sentinel"), "keep").unwrap();
+            }
+            let before = count(&c, "ph");
+            let jobs = submissions(&c);
+            let result = if execution == "serial" {
+                c.numbered_cli(0, &["--stage", "phonon", "-r", "--resume"], Some(200), "legacy-refusal")
+            } else { submit(&c, true) };
+            assert!(!result.status.success());
+            assert!(String::from_utf8_lossy(&result.stderr).contains("normalize split-q"), "{}", String::from_utf8_lossy(&result.stderr));
+            assert_eq!(count(&c, "ph"), before);
+            assert_eq!(submissions(&c), jobs);
+            if linked {
+                assert!(fs::symlink_metadata(root.join("q0001")).unwrap().file_type().is_symlink());
+            } else {
+                assert_eq!(fs::read_to_string(root.join("01/science-sentinel")).unwrap(), "keep");
+                assert!(!root.join("q0001").exists());
+            }
+        }
+    }
 }

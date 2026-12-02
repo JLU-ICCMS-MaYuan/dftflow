@@ -39,8 +39,8 @@ flowchart TD
     A[一次 SCF] --> B[验证收敛和保存数据并制作快照]
     B --> C[ph.x only_init 正常退出]
     C --> D[dyn0 列表与 q_index_map.json]
-    D --> E1[01 独立保存数据与 PH]
-    D --> E2[02 及其余 q 点独立 PH]
+    D --> E1[q0001 独立保存数据与 PH]
+    D --> E2[q0002 及其余 q 点独立 PH]
     E1 --> F[全部成功后合并]
     E2 --> F
     F --> G[q2r]
@@ -60,18 +60,18 @@ lqdir = .true.
 
 dyn0 首先声明网格，随后声明不可约 q 点数并列出坐标。DFTFlow 解析声明数量和对应坐标行，并检查完整性，不是简单统计文件行数。index 使用这份列表的 1 起始序号；coords 使用同序号的坐标。后者为 **QE 笛卡尔坐标，单位 2π/alat（QE 采用的晶格标度）**，不是倒格矢分数坐标。
 
-q_index_map.json 同时保存序号、数字目录、晶体坐标和笛卡尔坐标；晶体坐标由 SCF XML 的倒格矢转换得到，非正交晶胞不能把两个坐标数组直接混用。各 q 任务显式关闭 only_init 等初始化专用开关，才开始实际 PH：
+q_index_map.json 同时保存序号、`qNNNN` 目录、晶体坐标和笛卡尔坐标；晶体坐标由 SCF XML 的倒格矢转换得到，非正交晶胞不能把两个坐标数组直接混用。各 q 任务显式关闭 only_init 等初始化专用开关，才开始实际 PH：
 
 - index：ldisp=true，start_q=last_q=i。
 - coords：ldisp=false，在输入末尾写对应 q 的笛卡尔坐标。
 
-只有一套 SCF 网格；完整 outdir 的 SCF 快照复制到每个 q 的独立可写目录。新数字目录用 scf_reused.json 标记复用，不再各自执行 pw.x。
+只有一套 SCF 网格；完整 outdir 的 SCF 快照复制到每个 q 的独立可写目录。新`qNNNN` 目录用 scf_reused.json 标记复用，不再各自执行 pw.x。
 
 ## dyn0 初始化文件问答
 
 **问：你用来产生 dyn0 的那个声子计算的输入和输出文件是哪个？**
 
-**答：输入是 `ph_init.in`，运行日志是 `ph_init.out`，生成的 q 点列表是 `prefix.dyn0`（MgB2 对应 `MgB2.dyn0`）。** 三者位于本次计算的 `[qe_phonon].work_dir`，与数字 q 点目录同级。
+**答：输入是 `ph_init.in`，运行日志是 `ph_init.out`，生成的 q 点列表是 `prefix.dyn0`（MgB2 对应 `MgB2.dyn0`）。** 三者位于本次计算的 `[qe_phonon].work_dir`，与`qNNNN` q 点目录同级。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -89,7 +89,7 @@ ph.x < ph_init.in > ph_init.out 2>&1
 
 这里展示的是底层调用关系；若只需查看已经生成的列表，直接打开这些文件即可，无需重新运行。自动 split 与 `qe_ph_nosplit --dyn0` 使用同一套初始化实现与文件名。
 
-分 q 后真正计算声子响应的输入/日志则在数字目录中，例如 `02/split_ph.in`、`02/split_ph.out`。它们与根工作目录的初始化文件用途不同；`MgB2.dyn0` 是结果数据文件，`ph_init.out` 才是初始化过程的文本日志。
+分 q 后真正计算声子响应的输入/日志则在`qNNNN` 目录中，例如 `q0002/split_ph.in`、`q0002/split_ph.out`。它们与根工作目录的初始化文件用途不同；`MgB2.dyn0` 是结果数据文件，`ph_init.out` 才是初始化过程的文本日志。
 
 文件名与执行关系依据 [prepare_input / run_init](../../../qeflow/src/phonon_init.rs)，分 q 文件依据 [链路脚本生成](../../../qeflow/src/phonon_chain.rs)。
 
@@ -139,7 +139,7 @@ run/index/
     ├── ph_init.in / ph_init.out
     ├── MgB2.dyn0
     ├── q_index_map.json
-    ├── 01/、02/…
+    ├── q0001/、q0002/…
     ├── chain_jobs.json
     ├── chain_complete.json
     ├── phband/
@@ -237,3 +237,5 @@ DOS 未显式指定 qpoints 或完整 nk1/nk2/nk3 时，默认使用 PH 配置�
 ## 声子图格式
 
 上述 `.svg` 是默认输出；根级 `[plot].formats` 可选择 SVG、PNG、PDF、JPG 的任意非空组合。三类图使用相同配置，分 q 续算清单按请求格式判断完整性，不再依赖旧的 PNG/JPG 名称。旧格式文件不自动清除，详细配置见 [后处理说明](qe_process_phonon.md#图片输出格式)。
+
+分 q 目录以全局序号统一命名为 `q0001、q0002…`，至少四位，均为实体目录。旧数字目录／映射仍支持结果合并和状态读取；继续准备或计算前须规范化目录及对应记录，程序不会自动创建软链接。

@@ -1,9 +1,10 @@
-//! split 输入生成：枚举 full q 网格，逐 q 点写出 `NN/scf.in`、`NN/split_ph.in`、
-//! `NN/run_split.sh` 并登记 `q_index_map.json`（对齐 `qeflow/phonon/split_prepare.py`
+//! split 输入生成：枚举 full q 网格，逐 q 点写出 `qNNNN/scf.in`、`qNNNN/split_ph.in`、
+//! `qNNNN/run_split.sh` 并登记 `q_index_map.json`（对齐 `qeflow/phonon/split_prepare.py`
 //! 与 `q_index_map.py`）。q 点来源优先 `q_points.json`（旧目录兼容，晶体坐标），
 //! 缺失时回退解析 `<prefix>.dyn0`。
 
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
+use crate::directories::{check_q_directories, q_directory_name};
 use std::path::Path;
 
 use qf_config::Config;
@@ -20,7 +21,7 @@ pub struct SplitQEntry {
     pub q_cart: Option<[f64; 3]>,
 }
 
-/// 加载拆分所需 q 点条目：优先 `q_points.json`，回退 `<prefix>.dyn0`（目录名 `NN`）。
+/// 加载拆分所需 q 点条目：优先 `q_points.json`，回退 `<prefix>.dyn0`（目录名 `qNNNN`）。
 pub fn load_split_q_entries(workspace: &str, prefix: &str) -> Result<Vec<SplitQEntry>> {
     // 1) q_points.json（仅为已有计算目录保留读取兼容）
     let qp_path = format!("{workspace}/q_points.json");
@@ -42,7 +43,7 @@ pub fn load_split_q_entries(workspace: &str, prefix: &str) -> Result<Vec<SplitQE
                         .get("directory")
                         .and_then(|v| v.as_str())
                         .map(|s| s.to_string())
-                        .unwrap_or_else(|| format!("{index:02}"));
+                        .unwrap_or_else(|| q_directory_name(index));
                     let q_cart = p.get("q_cart").and_then(|v|v.as_array()).filter(|v|v.len()==3).and_then(|v|Some([v[0].as_f64()?,v[1].as_f64()?,v[2].as_f64()?]));
                     entries.push(SplitQEntry {
                         directory,
@@ -66,7 +67,7 @@ pub fn load_split_q_entries(workspace: &str, prefix: &str) -> Result<Vec<SplitQE
         return Ok(qs
             .into_iter()
             .map(|q| SplitQEntry {
-                directory: format!("{:02}", q.index),
+                directory: q_directory_name(q.index),
                 index: q.index,
                 q_crystal: q.q_crystal,
                 q_cart: Some(q.q_crystal),
@@ -123,7 +124,7 @@ fn write_split_run_script(
     Ok(path)
 }
 
-/// 生成 split 输入：为每个 q 点建立 `NN/` 目录，写出 `scf.in`、`split_ph.in`、
+/// 生成 split 输入：为每个 q 点建立 `qNNNN/` 目录，写出 `scf.in`、`split_ph.in`、
 /// `run_split.sh`；`q_index_map.json` 仅在缺失时写出（避免覆盖规范文件）。
 /// 返回生成的条目列表。
 pub fn generate_split_inputs(
@@ -133,6 +134,11 @@ pub fn generate_split_inputs(
     mode: &str,
     structure: &Structure,
 ) -> Result<Vec<SplitQEntry>> {
+    check_q_directories(Path::new(workspace))?;
+    for entry in crate::index_map::load_q_index_map(workspace).qpoints {
+        ensure!(entry.index > 0 && entry.directory == q_directory_name(entry.index),
+            "input_conflict: normalize split-q mapping {} before preparing inputs", entry.directory);
+    }
     let mode_key = normalize_mode(mode);
     let qpoints = load_split_q_entries(workspace, prefix)?;
     let entries: Vec<SplitQEntry> = if qpoints.is_empty() {
@@ -163,6 +169,10 @@ pub fn generate_split_inputs(
         qpoints
     };
 
+    for entry in &entries {
+        ensure!(entry.index > 0 && entry.directory == q_directory_name(entry.index),
+            "input_conflict: normalize split-q mapping {} to {} before preparing inputs", entry.directory, q_directory_name(entry.index));
+    }
     let slurm_header = config.slurm.header.clone().unwrap_or_default();
     let workflow_name = Path::new(workspace)
         .file_name()
@@ -218,7 +228,7 @@ fn entries_from_coords(coords: &[[f64; 3]]) -> Vec<SplitQEntry> {
         .iter()
         .enumerate()
         .map(|(i, q)| SplitQEntry {
-            directory: format!("{:02}", i + 1),
+            directory: q_directory_name(i + 1),
             index: i + 1,
             q_crystal: *q,
             q_cart: None,

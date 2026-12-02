@@ -33,7 +33,6 @@ pub fn parse_dyn0(
         "data_invalid: dyn0 The declared number does not match the number of coordinates"
     );
     let mut points: Vec<QPoint> = vec![];
-    let width = count.to_string().len().max(2);
     for (n, cartesian) in values.into_iter().enumerate() {
         let crystal = geometry.crystal(cartesian);
         ensure!(
@@ -52,7 +51,7 @@ pub fn parse_dyn0(
         points.push(QPoint {
             global_index: n + 1,
             local_index: if coords { 1 } else { n + 1 },
-            directory: format!("{:0width$}", n + 1),
+            directory: directory_of(n + 1),
             crystal,
             cartesian,
             alat: geometry.alat,
@@ -68,7 +67,7 @@ pub fn parse_dyn0(
 }
 
 pub fn directory_of(global_index: usize) -> String {
-    format!("{global_index:02}")
+    qf_phonon::directories::q_directory_name(global_index)
 }
 
 pub fn same_q_modulo_periodic(a: [f64; 3], b: [f64; 3]) -> bool {

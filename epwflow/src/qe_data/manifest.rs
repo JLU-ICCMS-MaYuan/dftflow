@@ -46,7 +46,7 @@ pub struct Check {
     pub detail: String,
 }
 
-/// q 点映射：全局序号、局部序号、数字目录、两种坐标、基底与 dyn0 来源。
+/// q 点映射：全局序号、局部序号、qNNNN 目录（旧清单保留原路径）、两种坐标、基底与 dyn0 来源。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QPoint {

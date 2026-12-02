@@ -43,7 +43,9 @@ fn split_generates_q_dirs_and_index_map() {
         qf_phonon::generate_split_inputs(dir.to_str().unwrap(), &cfg, "Si2", "split_assign_index", &structure)
             .unwrap();
     assert_eq!(entries.len(), 4, "2x2x1 Grid should be generated 4 One q Points");
+    assert_eq!(entries.iter().map(|e| e.directory.as_str()).collect::<Vec<_>>(), ["q0001", "q0002", "q0003", "q0004"]);
     for entry in &entries {
+        assert!(fs::symlink_metadata(dir.join(&entry.directory)).unwrap().is_dir());
         let q_dir = dir.join(&entry.directory);
         assert!(q_dir.join("split_ph.in").exists(), "Missing {}/split_ph.in", entry.directory);
         assert!(q_dir.join("scf.in").exists(), "Missing {}/scf.in", entry.directory);
@@ -119,4 +121,41 @@ fn strict_merge_uses_configured_outdir_and_prechecks_all_points() {
     assert_eq!(fs::read_to_string(dir.join("scratch/_ph0/Si.phsave/patterns.2.xml")).unwrap(),"02");
     assert!(!dir.join("scratch/_ph0/Si.phsave/Si.phsave").exists());
     fs::remove_dir_all(dir).unwrap();
+}
+
+
+#[test]
+fn split_directory_guard_preserves_legacy_and_linked_data() {
+    use qf_phonon::directories::{check_q_directories, q_directory_name};
+    let dir = temp_workspace("directory_guard");
+    for index in [1, 99, 100, 9999, 10000] {
+        fs::create_dir(dir.join(q_directory_name(index))).unwrap();
+    }
+    check_q_directories(&dir).unwrap();
+    fs::create_dir(dir.join("01")).unwrap();
+    fs::write(dir.join("01/sentinel"), "keep").unwrap();
+    assert!(check_q_directories(&dir).is_err());
+    assert_eq!(fs::read_to_string(dir.join("01/sentinel")).unwrap(), "keep");
+    fs::remove_dir_all(dir.join("01")).unwrap();
+    #[cfg(unix)] {
+        std::os::unix::fs::symlink("missing", dir.join("q0002")).unwrap();
+        assert!(check_q_directories(&dir).is_err());
+        assert!(fs::symlink_metadata(dir.join("q0002")).unwrap().file_type().is_symlink());
+    }
+}
+
+#[test]
+fn split_old_explicit_mapping_remains_readable_but_is_not_materialized() {
+    let dir = temp_workspace("old_mapping");
+    let toml = write_input_toml(&dir);
+    let cfg = qf_config::load(Some(toml.to_str().unwrap()), Some(toml.to_str().unwrap())).unwrap();
+    let poscar = dir.join("POSCAR");
+    fs::write(&poscar, "Si\n1.0\n4 0 0\n0 4 0\n0 0 4\nSi\n1\nDirect\n0 0 0\n").unwrap();
+    let structure = qf_crystal::parse_poscar(poscar.to_str().unwrap()).unwrap();
+    fs::write(dir.join("q_points.json"), r#"{"qpoints":[{"index":1,"directory":"01","q_crystal":[0,0,0]}]}"#).unwrap();
+    let entries = qf_phonon::split::load_split_q_entries(dir.to_str().unwrap(), "Si").unwrap();
+    assert_eq!(entries[0].directory, "01");
+    assert!(qf_phonon::generate_split_inputs(dir.to_str().unwrap(), &cfg, "Si", "index", &structure).is_err());
+    assert!(!dir.join("01").exists());
+    assert!(!dir.join("q0001").exists());
 }

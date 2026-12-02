@@ -743,7 +743,7 @@ pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
         "collect" => Step::Phonon.directory(&cfg).join("collect/collect.sh"),
         _ => Step::Phonon
             .directory(&cfg)
-            .join(format!("q/q{:04}/ph.sh", task.parse::<usize>()?)),
+            .join(format!("q/{}/ph.sh", super::qmap::directory_of(task.parse::<usize>()?))),
     };
     let restored = script(&cfg, &version, &batch, task, &driver);
     let result = result.and(restored);
