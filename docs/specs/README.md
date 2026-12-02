@@ -15,3 +15,4 @@ Issue 标题统一使用“四位数字编号 空格 功能标题”，与对应
 文档随当前代码发布到 Gitee 的 `master` 分支，后续修改统一在本地 `master` 进行并跟踪 Gitee 的 `origin/master`；推送仍需用户明确授权。GitHub 的原 `rust-master` 改名为 `rust-version`，原 Python 版本保留在 `python-version`。2026-10-22 的首次迁移和状态回写说明作为历史记录保留在根目录 `AGENTS.md`；当时的数量、状态和旧目录不作为当前协作状态依据。
 
 - [0081 声子色散与 DOS 按计算阶段交付](0081-epw-phonon-plot-stages/spec.md)：第 6 步色散、第 7 步完整细网格频率 DOS；不修改原生程序。
+- [0082 第 4 步电声耦合、Tc 与元素贡献](0082-epw-phonon-epc-tc/spec.md)：逐点 EPC 归集、三个默认 μ* 的原生 Tc 后处理与元素贡献图。
