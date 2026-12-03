@@ -134,7 +134,7 @@ dftflow/                              # 仓库根 = cargo 虚拟 workspace
 - **R-002 substitutionflow 隐式协议**：OUTCAR 启发式探测状态/工作流，需逐条对照 Python 行为并加集成测试。
 - **R-003 绘图替代**：`plotters` 覆盖 PNG/JPG；PDF 需经 SVG 后端与纯 Rust 转换组件验证，`spglib` 也不替代 CIF 写出。
 - **R-004 目录与依赖**：P0 不能将 `qeflow-rust/` 直接改名为已存在的 `qeflow/`；`substitutionflow` 仍导入 `qeflow.common`，多个包仍导入 `public`。只在 P5 反向依赖清零后删除并改名。
-- **R-005 基线与构建**：测试脚本当前被忽略，所引 `validate_scflow_isif4.py` 不存在；静态 OpenBLAS、spglib 与 PDF 转换须先通过 Linux musl 可行性验证。
+- **R-005 基线与构建**：静态 OpenBLAS、spglib 与 PDF 转换须通过 Linux musl 可行性验证。
 
 
 ## [2026-10-14] 缺口补齐原始需求

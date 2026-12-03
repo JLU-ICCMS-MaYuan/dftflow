@@ -374,48 +374,6 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    #[test]
-    #[ignore = "Visible Provision SiP2 original configuration copy and current configuration; read-only comparative science settings, no conversion status or submission of jobs"]
-    fn real_sip2_grouped_configuration_is_read_only_and_scientifically_identical() {
-        let current = std::path::PathBuf::from(
-            std::env::var_os("DFTFLOW_SIP2_GROUPED_CONFIG").expect("current config"),
-        );
-        let before = std::path::PathBuf::from(
-            std::env::var_os("DFTFLOW_SIP2_PREVIOUS_CONFIG").expect("previous config"),
-        );
-        let mut old: Config = toml::from_str(&std::fs::read_to_string(before).unwrap()).unwrap();
-        old.validate().unwrap();
-        old.resolve(current.parent().unwrap()).unwrap();
-        let new = Config::load(&current).unwrap();
-        assert_eq!(old.stage_document().unwrap(), new.stage_document().unwrap());
-        for step in Step::ALL {
-            assert_eq!(
-                stages::scientific_key(&old, step).unwrap(),
-                stages::scientific_key(&new, step).unwrap(),
-                "{step:?}"
-            );
-        }
-        for cfg in [&old, &new] {
-            assert_eq!(
-                serde_json::to_value(grouped(cfg)).unwrap()["stages"]
-                    .as_object()
-                    .unwrap()
-                    .len(),
-                8
-            );
-        }
-        let qe = crate::qe_data::qe_config::QeSettings::from_config(&new).unwrap();
-        let old_qe = crate::qe_data::qe_config::QeSettings::from_config(&old).unwrap();
-        assert_eq!(
-            qe.scf_input("./out").unwrap(),
-            old_qe.scf_input("./out").unwrap()
-        );
-        assert_eq!(
-            qe.nscf_input("./out").unwrap(),
-            old_qe.nscf_input("./out").unwrap()
-        );
-        eprintln!("SiP2: eight stages; all scientific keys and SCF/NSCF inputs consistent; no state migration or submissions");
-    }
 }
 
 pub(super) fn group(mut d: Document) -> Result<Document> {

@@ -5,10 +5,9 @@
 ## P0：基线与构建可行性（依赖 Epic 0004）
 
 - [x] **T001** 调整 `.gitignore` 并纳入当前 11 个被忽略的 `test_auto/MgB2/` pytest 文件；区分测试脚本与生成数据。
-  - 证据：`.gitignore` 已用 `!test_*.py` 反放行，实际跟踪 12 个脚本（6 qeflow / 2 vaspflow / 1 scflow / 1 substitutionflow / 1 wannier90flow / 1 `validate_scflow_isif4.py`）。2026-10-13 复核补充：新增 `target/` 忽略规则，清除了 23043 个误入索引的构建产物（`git reset HEAD -- target`），`git status` 由 32776 项降到 249 项，工作区构建缓存保留。
-- [x] **T002** 冻结 Python 参考提交、依赖环境、输入 SHA-256 与实际可取得的 ISIF4 验收集；删除对不存在的 `validate_scflow_isif4.py` 的引用。
+  - 证据：`.gitignore` 已用 `!test_*.py` 反放行，实际跟踪 12 个脚本。2026-10-13 复核补充：新增 `target/` 忽略规则，清除了 23043 个误入索引的构建产物（`git reset HEAD -- target`），`git status` 由 32776 项降到 249 项，工作区构建缓存保留。
+- [x] **T002** 冻结 Python 参考提交、依赖环境、输入 SHA-256 与实际可取得的验收集。
   - 证据：参考提交 `9396b3a2d255a3f1e5fcdb514ed5bfc1c8320f1d`，附注标签 `python-reference-0004`；本机 Python 3.14.7 / numpy 2.5.3；输入 SHA-256 前 16 位 `input_qe.toml 863b28e35598a27b`、`input_vasp.toml 4a4f8803c69a772e`、`input_w90.toml f0c332a4877d33a6`；12 个 pytest 脚本哈希见 `p0-evidence.md`。
-  - 更正：`validate_scflow_isif4.py` **实际存在**（`test_auto/MgB2/scflow/validate_scflow_isif4.py`），原「不存在」的描述已失效，见 `p0-evidence.md`。
 - [x] **T003** 将 `qeflow-rust/crates/*` 抽到根 `crates/`，迁走 `qeflow-rust/Cargo.toml` 的嵌套 `[workspace]` 与公共依赖，根虚拟 workspace 暂以 `qeflow-rust/` 为成员；确认 Python `qeflow/` 仍可运行。
   - 证据：根 `Cargo.toml` 为虚拟 workspace，members 已含 `vaspflow`/`wannier90flow-rust`/`substitutionflow-rust`/`scflow`/`crates/*`/`qeflow`；`cargo build --workspace` 通过（2026-10-13 复核，dev profile，0.16s 增量）。
 - [x] **T004** 用真实矩阵路径验证 `ndarray-linalg` + 静态 OpenBLAS、spglib 的 Linux musl 静态构建和离线运行。

@@ -642,7 +642,7 @@ mod tests {
     fn custom_titled_header_preserves_bare_path_and_source_lines() {
         let bare = path_file("0 0 0 G\n0.5 0 0 X\n");
         let expected = wdata(&bare, true, 20, &RECIPROCAL).unwrap();
-        for title in ["SiP2 Pbam; historical Wannier path", "Custom path title", "0 0 0 G"] {
+        for title in ["Reciprocal path; custom title", "Custom path title", "0 0 0 G"] {
             let text = format!("# preamble\n\n{title} # title\n 20\n line-mode\n reciprocal # coordinates\n\n0 0 0 G\n0.5 0 0 X\n");
             let path = path_file(&text);
             assert_eq!(wdata(&path, true, 20, &RECIPROCAL).unwrap(), expected);
@@ -653,15 +653,15 @@ mod tests {
         fs::remove_dir_all(bare.parent().unwrap()).unwrap();
     }
     #[test]
-    fn sip2_original_path_generates_twelve_real_edges() {
-        let text = include_str!("../../tests/fixtures/sip2-kpath.txt");
+    fn disconnected_path_generates_twelve_real_edges() {
+        let text = include_str!("../../tests/fixtures/custom-titled-kpath.txt");
         let path = path_file(text);
         let data = wdata(&path, true, 1, &RECIPROCAL).unwrap();
         assert_eq!(data.len(), 17);
-        assert_eq!(data[4], "G 0 0 0 X 0.5 0 0");
-        assert_eq!(data[13], "Y 0 0.5 0 T 0 0.5 0.5");
-        assert_eq!(data[14], "U 0.5 0 0.5 X 0.5 0 0");
-        assert_eq!(data[15], "S 0.5 0.5 0 R 0.5 0.5 0.5");
+        assert_eq!(data[4], "G 0 0 0 X 0.25 0 0");
+        assert_eq!(data[13], "Y 0 0.25 0 T 0 0.25 0.25");
+        assert_eq!(data[14], "U 0.25 0 0.25 X 0.25 0 0");
+        assert_eq!(data[15], "S 0.25 0.25 0 R 0.25 0.25 0.25");
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }

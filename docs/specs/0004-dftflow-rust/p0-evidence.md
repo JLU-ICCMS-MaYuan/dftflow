@@ -8,7 +8,6 @@
 
 ## T002 — 冻结 Python 参考提交
 - 冻结标签：`python-baseline-0004` → 指向 commit `9396b3a`（迁移前基线，含原始 Python 实现与既有 0004 Spec）。
-- 失效引用核查：`test_auto/` 下无 `validate_scflow_isif4.py` 引用（grep 为空）；原 Spec/验收中关于该脚本的引用已在 `acceptance.md` 校正为「使用已确认的外部验收集或补齐可跟踪脚本」。
 - 输入哈希：MgB2 样例输入（`MgB2.vasp`、`input_qe.toml` 等）保持未变；后续 P2 运行时记录 SHA-256。
 
 ## T003 — 仓库重排（根 workspace）

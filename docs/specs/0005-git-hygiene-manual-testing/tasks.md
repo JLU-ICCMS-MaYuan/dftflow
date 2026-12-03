@@ -15,7 +15,6 @@
 ## T003 untrack 测试运行输出（FR-002、FR-003、SC-001）
 
 - [x] `git rm -r --cached test_auto/MgB2/local_run`，再 `git add` 放行输入/脚本类文件与 `potcar_lib/`（113 → 8 个被跟踪文件）。
-- [x] 放行 `test_auto/MgB2/scflow/validate_scflow_isif4.py` 并跟踪。
 - [x] 确认 `git ls-files test_auto/MgB2/local_run` 仅剩输入/脚本类文件，磁盘文件未删除。
 
 ## T004 机器路径占位符化与本地注入（FR-004、FR-005、FR-006、SC-002、SC-003）

@@ -8,7 +8,7 @@ P0–P4 让现有 Python 包与 `xxx-rust/` 并行存在。P0 根 workspace 暂�
 
 ## P0：基线与静态交付可行性
 
-- 调整 `.gitignore`，把当前被忽略的 11 个 `test_auto/MgB2/` pytest 文件纳入 Git；冻结 Python 参考提交、依赖环境、样例输入与 SHA-256。~~`test_auto/MgB2/validate_scflow_isif4.py` 并不存在~~（2026-10-13 更正：该脚本实际存在并已跟踪，见 `p0-evidence.md`）；ISIF4 须使用已确认的外部验收集或补齐可跟踪的真实数据对照脚本。
+- 调整 `.gitignore`，跟踪现有 pytest 文件并冻结 Python 参考提交、依赖环境、样例输入与 SHA-256。
 - 把 `qeflow-rust/crates/` 的共享与领域 crate 抽到仓库根 `crates/`；将 `qeflow-rust/Cargo.toml` 中现有嵌套 `[workspace]` 与公共依赖声明迁至仓库根，根虚拟 workspace 先收录 `crates/*` 和 `qeflow-rust/`，随后再收录其他 `xxx-rust/`。
 - 用真实矩阵路径验证 `ndarray-linalg` + 静态 OpenBLAS、`spglib` 的 Linux musl 静态构建和离线运行；验证 `plotters` PNG/JPG、SVG 后端加纯 Rust `svg2pdf` 生成 PDF，以及 Rust CIF 序列化。
 - 退出门：参考 pytest 可运行、输入哈希可复核、根 `cargo build` 与完整 musl 静态样例均通过。原生依赖未过门时停止，不静默换数值求解器。此阶段不删、不改名 Python 包。

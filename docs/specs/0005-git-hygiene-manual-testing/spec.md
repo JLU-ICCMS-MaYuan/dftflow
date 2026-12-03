@@ -93,7 +93,6 @@
 - **FR-002**：`git rm --cached` 移出 `test_auto/MgB2/local_run/` 全部运行输出，文件保留磁盘；
   输入/脚本类文件（`input_vasp_local.toml`、`input_vasp_cohp_local.toml`、`input_vasp_smoke.toml`、
   `run_vasp_scf.sh`、`run_vasp_cohp_uniform.sh`、`MgB2.vasp`、`potcar_lib/`）保留跟踪。
-- **FR-003**：显式放行并跟踪 `test_auto/MgB2/scflow/validate_scflow_isif4.py`（测试脚本）。
 - **FR-004**：`input_qe.toml`、`input_vasp.toml`、`input_w90.toml` 及 local_run 下本地变体输入
   中的机器路径改为 `@NAME@` 占位符；占位符清单集中定义。
 - **FR-005**：新建 `docs/local/paths.toml`（不入 Git）保存真实路径；`conftest.py` 在拷贝输入

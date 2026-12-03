@@ -477,18 +477,18 @@ fn sparse_high_symmetry_path_preserves_unequal_native_sampling_and_dos() {
 }
 
 #[test]
-fn sip2_titled_path_survives_wannier_resume_without_recomputing_references() {
+fn custom_titled_path_survives_wannier_resume_without_recomputing_references() {
     let c = Case::numbered();
     c.stage_setup();
-    c.put("KPATH.in", include_str!("../fixtures/sip2-kpath.txt"));
+    c.put("KPATH.in", include_str!("../fixtures/custom-titled-kpath.txt"));
     let path = c.root.join("KPATH.in");
     let path_hash = store::hash_file(&path).unwrap();
     success(c.stage_submit("wannier", false));
     success(c.stage_execute());
     let input = fs::read_to_string(c.root.join("run/5.epw-wannier/epw_wannier.in")).unwrap();
-    assert!(input.contains("Y 0 0.5 0 T 0 0.5 0.5"));
-    assert!(input.contains("U 0.5 0 0.5 X 0.5 0 0"));
-    assert!(input.contains("S 0.5 0.5 0 R 0.5 0.5 0.5"));
+    assert!(input.contains("Y 0 0.25 0 T 0 0.25 0.25"));
+    assert!(input.contains("U 0.25 0 0.25 X 0.25 0 0"));
+    assert!(input.contains("S 0.25 0.25 0 R 0.25 0.25 0.25"));
     let references = c.calls().0;
     let electronic = c.root.join("run/3.qe-electronic/qe_eband/eband.out");
     let electronic_hash = store::hash_file(&electronic).unwrap();

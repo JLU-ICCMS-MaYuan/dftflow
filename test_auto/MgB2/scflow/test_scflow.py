@@ -105,13 +105,13 @@ def test_native_qe_files_are_discovered_without_matdyn_outputs(tmp_path):
     epc.mkdir()
     for name in ("elph.inp_lambda.1", "elph.inp_lambda.2", "elph.inp_lambda.1.bak"):
         (epc / name).touch()
-    for name in ("Si8P16.dyn0", "Si8P16.dyn1", "Si8P16.dyn2", "matdyn.out",
+    for name in ("sample.dyn0", "sample.dyn1", "sample.dyn2", "matdyn.out",
                  "split_ph.out.1", "split_ph.out.2", "phonodos.out"):
         (tmp_path / name).touch()
     (tmp_path / "old.dyn3").mkdir()
 
     folder = Folder(str(tmp_path))
-    assert {Path(p).name for p in folder.dyn_paths} == {"Si8P16.dyn1", "Si8P16.dyn2"}
+    assert {Path(p).name for p in folder.dyn_paths} == {"sample.dyn1", "sample.dyn2"}
     assert {Path(p).name for p in folder.dyn_elph_paths} == {"elph.inp_lambda.1", "elph.inp_lambda.2"}
     assert {Path(p).name for p in folder.ph_outs_paths} == {"split_ph.out.1", "split_ph.out.2"}
 

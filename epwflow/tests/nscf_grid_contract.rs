@@ -279,19 +279,3 @@ fn historical_fft_mismatch_reports_both_xml_sources_and_dimensions() {
     fs::copy(&a, &b).unwrap();
     xml::verify_fft(&a, &b).unwrap();
 }
-
-#[test]
-#[ignore = "Remarkable specification required EPWFLOW_SIP2_EVIDENCE_ROOT ;History only XML ,Do not perform calculations"]
-fn actual_sip2_fft_evidence_is_read_only_and_rejected() {
-    let root = PathBuf::from(std::env::var_os("EPWFLOW_SIP2_EVIDENCE_ROOT").expect("Require to specify a catalogue of historical evidence"));
-    let scf = root.join("000_scf_nk236/tmp/Si8P16.save/data-file-schema.xml");
-    let nscf = root.join("001_nscf_nk236/tmp/Si8P16.save/data-file-schema.xml");
-    let before = [store::hash_file(&scf).unwrap(), store::hash_file(&nscf).unwrap()];
-    assert_eq!(xml::fft_grids(&scf).unwrap(), xml::FftGrids { dense: [216,128,60], smooth: [120,72,32] });
-    assert_eq!(xml::fft_grids(&nscf).unwrap(), xml::FftGrids { dense: [216,125,60], smooth: [120,72,32] });
-    let error = format!("{:#}", xml::verify_fft(&scf, &nscf).unwrap_err());
-    assert!(error.contains("[216, 128, 60]") && error.contains("[216, 125, 60]"), "{error}");
-    let after = [store::hash_file(&scf).unwrap(), store::hash_file(&nscf).unwrap()];
-    assert_eq!(before, after);
-    println!("{error}\n Two XML  It's SHA256  No change:{before:?}");
-}

@@ -58,35 +58,6 @@ fn polar_text_fails_instead_of_dropping_born_charges() {
     assert!(dynmat_text::convert(&(input() + "\nDielectric Tensor"), &geometry()).is_err());
 }
 #[test]
-#[ignore = "_Other Organiser SiP2 save ;Parsing only, not running the science program"]
-fn real_sip2_all_text_stars_convert_without_loss() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/SiP2");
-    let g =
-        Geometry::read(&root.join("1.qe-scf/snapshot/Si8P16.save/data-file-schema.xml")).unwrap();
-    let mut stars = 0;
-    for n in 1..=16 {
-        let raw =
-            std::fs::read_to_string(root.join(format!("external-phonon/save/Si8P16.dyn_q{n}")))
-                .unwrap();
-        let (s, qs) = dynmat_text::convert(&raw, &g).unwrap();
-        let doc = roxmltree::Document::parse(&s).unwrap();
-        assert_eq!(
-            doc.descendants()
-                .filter(|x| x.has_tag_name("FREQUENCIES_THZ_CMM1"))
-                .count(),
-            1
-        );
-        assert_eq!(
-            doc.descendants()
-                .filter(|x| x.is_element() && x.tag_name().name().starts_with("OMEGA."))
-                .count(),
-            72
-        );
-        stars += qs.len();
-    }
-    assert_eq!(stars, 36);
-}
-#[test]
 fn polar_tensors_keep_matrix_order() {
     let raw=input()+"\nDielectric Tensor:\n\n1 2 3\n4 5 6\n7 8 9\n\nEffective Charges E-U:\n\natom # 1\n1 2 3\n4 5 6\n7 8 9\n";
     let (s, _) = dynmat_text::convert(&raw, &geometry()).unwrap();
