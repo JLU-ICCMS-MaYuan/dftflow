@@ -167,7 +167,7 @@ pub fn build_mode_commands(mode: &str, vasp_execmd: &str) -> Vec<String> {
             "while true;do".to_string(),
             "        let num+=1".to_string(),
             "        echo \"run fine vasp opt-$num\"".to_string(),
-            format!("        if timeout 14400s {vasp_execmd}; then :; else status=$?; exit \"$status\"; fi"),
+            format!("        if {vasp_execmd}; then :; else status=$?; exit \"$status\"; fi"),
             "        cp -f CONTCAR CONTCAR-fine &&  cp -f CONTCAR POSCAR".to_string(),
             "        rows=`sed -n '/F\\=/p' OSZICAR | wc -l`".to_string(),
             "        echo \"rows-$rows\"".to_string(),

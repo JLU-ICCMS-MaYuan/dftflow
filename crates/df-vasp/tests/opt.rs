@@ -35,6 +35,37 @@ fn base_vopt() -> SectionMap {
     m.into_iter().collect()
 }
 
+#[cfg(unix)]
+#[test]
+fn vasp_fine_optimization_has_no_time_limiter_and_preserves_exit_status() {
+    use std::{fs, os::unix::fs::PermissionsExt, process::Command};
+    let root = std::env::temp_dir().join(format!("vasp-rvf-no-time-limit-{}", std::process::id()));
+    fs::create_dir_all(root.join("bin")).unwrap();
+    write_temp_poscar(&root);
+    for (name, body) in [
+        ("timeout", "#!/bin/bash\necho invoked > limiter-called\nexit 124\n"),
+        ("science", "#!/bin/bash\necho invoked >> science-calls\nif [[ ${SCIENCE_EXIT:-0} != 0 ]]; then exit \"$SCIENCE_EXIT\"; fi\ncp POSCAR CONTCAR\nprintf ' 1 F= -1.0\\n' > OSZICAR\n"),
+    ] {
+        let file = root.join("bin").join(name);
+        fs::write(&file, body).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let commands = df_vasp::opt::build_mode_commands("rvf", "science");
+    let script = root.join("fopt.sh");
+    fs::write(&script, format!("#!/bin/bash\n{}\n", commands.join("\n"))).unwrap();
+    let run = |code| Command::new("/bin/bash").arg(&script).current_dir(&root)
+        .env("PATH", format!("{}:/usr/bin:/bin", root.join("bin").display()))
+        .env("SCIENCE_EXIT", code).output().unwrap();
+    assert!(run("0").status.success());
+    assert_eq!(read(&root.join("science-calls")).lines().count(), 1);
+    assert!(!root.join("limiter-called").exists());
+    fs::remove_file(root.join("science-calls")).unwrap();
+    assert_eq!(run("17").status.code(), Some(17));
+    assert_eq!(read(&root.join("science-calls")).lines().count(), 1);
+    assert!(!root.join("limiter-called").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn vasp_four_step_script_uses_environment_mpi_and_preserves_failure() {
     use std::{fs, os::unix::fs::PermissionsExt, process::Command};

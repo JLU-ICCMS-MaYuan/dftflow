@@ -145,7 +145,7 @@ def prepare(root, source, modes):
         local["programs"]["ph_args"] = ["-nk", "1"]
         local["slurm"]["header"] = (
             "#SBATCH --partition=local\n#SBATCH --nodes=1\n#SBATCH --ntasks=12\n"
-            "#SBATCH --cpus-per-task=1\n#SBATCH --mem=6G\n#SBATCH --time=00:15:00\n"
+            "#SBATCH --cpus-per-task=1\n#SBATCH --mem=6G\n"
             f"export TMPDIR={case / 'tmp'}\nexport OMP_NUM_THREADS=1\nexport MKL_NUM_THREADS=1\n"
         )
         local["programs"]["launcher"] = ["mpirun", "-np", "12"]

@@ -53,7 +53,6 @@ header = """
 #SBATCH --nodes=1
 #SBATCH --ntasks=56
 #SBATCH --cpus-per-task=1
-#SBATCH --time=00:30:00
 export LC_ALL=C LANG=C
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 """
