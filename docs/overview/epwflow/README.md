@@ -27,6 +27,7 @@
 - [完整流程图](workflow.md)
 - [开算前检查](preflight-and-reuse.md)
 - [EPW 参数、运行经验与问题处理记录](epw_experience.md)：按 EPW、QE、Wannier90、DFTFlow 和调度层区分已核实设置与历史问题。
+- [MgB₂ Wannier 局域化不收敛：冻结窗口排查与有效对照](epw_experience.md#mgb2-wannier-localization)：20000 步不收敛，降低冻结窗后 67 步收敛的实际输入、证据与操作边界。
 - [5 分钟快速开始：MgB₂ Ubuntu 示例](../../../examples/MgB2/ubuntu/readme.md)
 
 ### 核心概念

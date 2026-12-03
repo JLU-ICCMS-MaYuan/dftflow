@@ -2,6 +2,10 @@
 
 [返回 EPW 文档目录](README.md)
 
+本文按核验批次保存经验，各节的日期、主机和算例分别适用，不把历史 Ubuntu 结果与后续曙光计算混为一套结果。
+
+最新案例：[W90-001：MgB₂ 局域化 20000 步不收敛，降低冻结窗后 67 步收敛](#mgb2-wannier-localization)。
+
 ## 核验范围
 
 本文把用户讨论记录、当前源码、实际输入和运行日志分开说明。历史对话来自已保存的任务摘要，不等同于完整逐轮转录；不能从摘要确认的细节标为待核验。源码用于确认程序行为，只有本次运行的原生输入和日志能证明该次实际生效的参数及结果。配置文件本身不证明运行采用了该值。
@@ -152,6 +156,8 @@
 - 状态：4. 部分有效，仍有限制
 - 当前结论与限制：复现论文 LDA Method I 需要另建 LDA 链，重新做 SCF、NSCF、PH、Wannier 并重新选择绝对能量窗。当前 PBE 五 Wannier 结果不是 LDA 论文复现。
 - 可复现步骤：只读比较 `input.toml`、stage-5 冻结配置和 `MgB2.win`／`epw_wannier.out`。另建计算链是历史分析建议，本轮未建立或提交。
+
+同类问题的后续实测：[W90-001](#mgb2-wannier-localization) 记录了曙光 PseudoDojo PBE 算例中，冻结态数量合法但轨道选择不合适、降低冻结窗后恢复收敛的对照；其数值不替换本条 Ubuntu 历史设置。
 
 ## 条目 10：超导绘图、qdos 归一化和 Mori 图对应
 
@@ -1166,3 +1172,141 @@ S = R/docs/local/2026-11-19-epw-coarse-repair
 3. 当前分支仍由 DFTFlow 预写 `selecq.fmt` 的旧说明；生产者应按代码版本区分。
 4. 把声子频率插值说成物理上依赖 EPC 矩阵元；当前执行路线一起做，不等于两者物理依赖。
 5. 把删除阶段日志当作正常续算命令，或者用重提成功证明旧任务已结束。
+
+---
+
+<a id="mgb2-wannier-localization"></a>
+
+## W90-001：MgB₂ 局域化 20000 步不收敛，降低冻结窗后 67 步收敛
+
+- 核实日期：2026-12-03。
+- 类型：数值收敛与选窗经验；另记录 DFTFlow 参数入口限制，不将本例归为已证实的 QE／EPW 求解器代码缺陷。
+- 所属对象：QE 电子态／投影、EPW 内嵌 Wannier90、DFTFlow 结果核验。
+- 状态：**3. 已实际验证有效，范围为本算例的原生 Wannier 收敛。**
+- 对话来源：用户要求复现 MgB₂，依次授权将局域化上限增至 5000、20000，随后手动减小试探步长，再认可降低冻结窗的单变量对照。最终要求将报错与解决方案写入使用经验。
+
+### 适用算例和证据位置
+
+主机为 `sugon-amd`，调度经 `login01`，实际作业在 `amd7513` 的 `node16` 运行，单节点 48 MPI，EPW 使用 48 pools。算例根目录为：
+
+```text
+/data/home/mayuan/code/dftflow/examples/MgB2/sugon-amd/quantum-geometry-method-i-pseudodojo-pbe-pdos
+```
+
+采用 PseudoDojo PBE 模守恒 Mg／B 赝势，晶格参数 a=b=3.03 Å、c=3.47 Å，80／320 Ry 截断能。NSCF 为完整 12³ 网格、20 条带、16 个电子；排除 Mg 半芯态对应的第 1–4 带。模型为 5 个 Wannier 函数，初始投影是两个 B-pz 加三个键中心 s。已完成的 6³ index 声子结果不参与本次重算。
+
+实际 EPW 日志记录版本 6.1；程序路径为 `/data/home/mayuan/soft/q-e-EPW-6.1-amd-oneAPI2024/EPW/bin/epw.x`。局域化由它调用的内嵌 Wannier90 库执行。调查读取了该安装树的 EPW 和 Wannier90 源码，并与本地对应文件逐字节核对；不能用另一份独立 `wannier90.x` 的版本代替内嵌库证据。
+
+关键文件均相对于上述算例根目录：
+
+- `run/5.epw-wannier/epw_wannier.in`、`MgB2.win`：实际传入 EPW 和 Wannier90 的参数。
+- `run/5.epw-wannier/MgB2.wout`、`epw_wannier.out`：收敛、迭代和程序结束记录。
+- `run/5.epw-wannier/MgB2.chk`：当时模型的子空间和重叠矩阵；按源码 `param_write_chkpt` 的记录格式只读解析。
+- `run/2.qe-nscf/out/MgB2.save/data-file-schema.xml`：完整 NSCF 本征值和费米能。
+- `run/3.qe-electronic/qe_eledos/projwfc.out`：Γ 点能带的原子轨道成分。
+- Slurm 作业号见下表。旧计算在同一目录覆盖运行，部分早期输出已被覆盖；500／5000 步结果依据当时的原生日志与调度实查记录。后面的 checkpoint 诊断数值属于改窗前的 0.5 步长模型，不能用后来覆盖的成功模型冒充同一份证据。
+
+### 报错现象与失败尝试
+
+DFTFlow 第 5 步曾报：
+
+```text
+data_invalid: data_invalid: Lack of native Wannier Evidence of localization
+```
+
+其直接原因是 `.wout` 没有 `Wannierisation convergence criteria satisfied`。解纠缠已经收敛，局域化却达到迭代上限；即使出现 `Final State`、`All done: wannier90 exiting`，也不能判定局域化收敛。原生 EPW 正常退出，与工作流核验失败可以同时发生。
+
+各轮保持 `conv_tol=1e-10`、`conv_window=5`，解纠缠上限 500、`dis_conv_tol=1e-10`、`dis_conv_window=5`。下表的冻结上限均相对同一个 NSCF 费米能：
+
+| 作业号 | 局域化上限 | trial_step | 冻结上限 | 实际局域化结果 | Slurm 结果／耗时 |
+| --- | ---: | ---: | ---: | --- | --- |
+| 1595094 | 500 | 2.0 | E_F + 2 eV | 500 步未收敛，末次变化约 8.25×10⁻⁴ Å² | FAILED，3分59秒；原生 EPW 退出 0，工作流核验失败 |
+| 1595447 | 5000 | 2.0 | E_F + 2 eV | 5000 步未收敛，末次变化约 3.68×10⁻⁵ Å² | FAILED，9分44秒；原生 EPW 退出 0，工作流核验失败 |
+| 1600861 | 20000 | 2.0 | E_F + 2 eV | 20000 步未收敛，总展宽 8.688825043 Å² | FAILED，28分23秒；工作流核验失败 |
+| 1601005 | 20000 | 0.5 | E_F + 2 eV | 20000 步仍未收敛，总展宽 8.688544338 Å² | COMPLETED，27分50秒；直接提交原生脚本，退出 0 不代表收敛 |
+| 1601409 | 20000 | 0.5 | E_F + 1 eV | **67 步收敛，总展宽 7.750020307 Å²** | **COMPLETED，3分22秒，0:0** |
+
+将 `trial_step` 从 2.0 减至 0.5 已经实际生效，但不能单独解决问题。分开统计两次 20000 步运行，展宽单步上升超过 0.05 Å² 的次数分别为 288 和 282；后一轮其中 280 次主要来自对角展宽 Ω_D。展宽大幅突跳主要集中在前两个 B-pz 初始投影对应的函数。
+
+### 根因证据：冻结态数量合法，仍可能锁住不合适的态
+
+NSCF 费米能为 **9.691363314198822 eV**。原冻结窗绝对范围为 `[-3.0054613969240656, 11.691363314198822] eV`，相对费米能为约 `[-12.6968, +2] eV`。原先只核对了每个 k 点冻结 4–5 个态，没有超过 `num_wann=5`；这个条件不足以保证选中的轨道适合目标模型。
+
+Γ 点的 QE 投影给出了进一步证据。下面的权重直接采用 `projwfc.out` 输出，没有将不完整投影归一为 100%：
+
+| Γ 点原始能带 | 绝对能量（eV） | E − E_F（eV） | 主要轨道成分 |
+| --- | ---: | ---: | --- |
+| 6 | 6.676751 | −3.014612 | 两个 B-pz 各约 49.3% |
+| 9 | 11.507656 | +1.816292 | Mg-s 约 48.5%，两个 B-s 各约 18.5% |
+| 13 | 20.124400 | +10.433037 | 两个 B-pz 各约 49.5% |
+
+原冻结窗在 Γ 点锁定第 **5–9 带**，正好占满五个名额。这样第 9 带的 s 成分态被强制保留，而另一条目标 B-pz 带——第 13 带——虽然位于外窗内，也没有剩余名额进入五维子空间。初始投影不会覆盖冻结窗的强制约束。
+
+这与源码一致：[`disentangle.F90`](../../../external/q-e/external/wannier90/src/disentangle.F90) 的 `dis_proj_froz` 将冻结态直接放入 `u_matrix_opt`，解纠缠更新只在 `num_wann > ndimfroz(nkp)` 时优化剩余方向。[`wannier_lib.F90`](../../../external/q-e/external/wannier90/src/wannier_lib.F90) 先执行 `dis_main`，再执行 `wann_main`；局域化只在已经选好的空间内换基，不会重新选择被排除的能带。
+
+改窗前 checkpoint 的进一步只读分析显示：Γ 点与相邻 k 点的五维重叠矩阵，四个奇异值接近 1，最小值约 **2.85×10⁻⁴**；整个网格最小值约 **9.44×10⁻⁵**。直观上，五个方向中有一个几乎接不上。局域化内部的酉变换不能改变这些奇异值。`U` 的酉性最大偏差约 9.14×10⁻¹³，`U_opt` 正交性最大偏差约 2.78×10⁻¹⁵，未发现明显的矩阵正交性破坏。
+
+第一个函数的对角重叠最小模约为 0.00856；[`wannierise.F90`](../../../external/q-e/external/wannier90/src/wannierise.F90) 的 `wann_domega` 含 `M(:,n)/M_nn`，小重叠会使优化更敏感。线搜索使用抛物线估计实际步长，`trial_step` 不是实际步长上限。这解释了为什么“减小试探步长”有必要检查，却不能替代正确的子空间选择。
+
+**最终单变量对照强烈支持：本算例的主要问题是冻结窗与目标五轨道模型不匹配。**没有据此认定所有局域化不收敛都由窗口导致，也没有证实某个 QE／EPW 源码错误。
+
+### 实际有效的修改与提交方式
+
+只把原生 `epw_wannier.in` 中的冻结上限由 `11.691363314198822` 改为：
+
+```fortran
+ dis_froz_max = 1.0691363314198822e1
+```
+
+这是 **E_F + 1 eV 的绝对能量**，不是在原生输入中填写 `1.0`。外窗、冻结下限、5 个投影、排除带、网格、`trial_step=0.5`、20000 步上限和两个收敛阈值均保持不变；两次原生输入逐行对照只有这一项改变。修改后 Γ 点冻结第 **5–8 带**，腾出一个可由解纠缠选择的方向。
+
+同时在既有 `input.toml` 的 `[stages."5.epw-wannier".wannier90]` 段记录 `dis_froz_max = 10.691363314198822`，本地与远端配置一致。
+
+本案例使用的 DFTFlow 版本为 `cd66653`，其 CLI 白名单不接受 `trial_step`。因此实际步长通过原生输入中的 `wdata(21) = 'trial_step = 0.5'` 传入，并核对运行生成的 `MgB2.win` 和 `.wout` 均显示 0.5。这里的 21 是本案例未占用的编号，其他输入不能覆盖已有 `wdata` 条目。
+
+在曙光 `login01` 上进入上述算例的 `run/5.epw-wannier`，提交已有原生脚本：
+
+```bash
+sbatch --parsable epw_wannier.sh
+```
+
+该脚本在计算节点加载 `/data/home/mayuan/intel-2024/oneapi/intel2024_setvars.sh`，以 48 MPI、`-nk 48` 运行 EPW，时限 4 小时。沿用原目录，没有新建计算目录，也没有重算 SCF、NSCF 或声子。
+
+`wannier.sh` 是 DFTFlow 工作流包装入口，会按绑定配置重新生成输入，不能用它代替上述原生提交而假定手工 `wdata` 会被保留。仅修改 `MgB2.win` 也不可靠：EPW 的 [`write_winfil`](../../../external/q-e/EPW/src/wannierization.f90) 会重新写出该文件。后续 CLI 若增加了参数支持，应重新核对当时版本的配置和生成链路，不把本案例限制视为永久规则。
+
+### 成功判据、追加日志与后续边界
+
+作业 1601409 的最新运行段同时包含：
+
+```text
+<<< Disentanglement convergence criteria satisfied >>>
+<<< Wannierisation convergence criteria satisfied >>>
+Final Spread (Ang^2)       Omega Total  =     7.750020307
+```
+
+局域化在第 67 步结束；第 63–67 步的展宽变化绝对值分别约为 `3.01e-12、1.22e-11、1.13e-12、1.63e-12、4.42e-11 Å²`，连续五步均低于 `1e-10`。这是原生 `internal_test_convergence` 使用的判据，不是另加的梯度阈值；局域化部分耗时约 4.61 秒，整个 Slurm 作业耗时 3 分 22 秒。
+
+本次 `MgB2.wout` 追加保留了三轮运行，不能搜索整份文件，只要找到一次成功语句就认定当前轮次成功。下面的只读命令针对本案例已核实的日志格式，提取最后一个 Wannier90 标题后的运行段；还应与作业时间和当前输入核对：
+
+```bash
+python3 - <<'PY'
+from pathlib import Path
+import re
+text = Path('MgB2.wout').read_text()
+headers = list(re.finditer(r'(?m)^\s*\|\s*WANNIER90\s*\|\s*$', text))
+if not headers:
+    raise SystemExit('未找到运行标题，请人工检查日志格式')
+latest = text[headers[-1].start():]
+keys = ('Trial step length', 'Outer:', 'Inner:',
+        'convergence criteria satisfied', 'Final Spread')
+for line in latest.splitlines():
+    if any(key in line for key in keys):
+        print(line)
+cycles = re.findall(r'(?m)^\s*Cycle:\s*(\d+)\s*$', latest)
+print('本轮最后局域化步数：', cycles[-1] if cycles else '尚无迭代记录')
+PY
+```
+
+此次直接提交原生脚本，成功结论来自最新原生日志和 Slurm 回执；不会自动把旧的 DFTFlow 阶段失败记录改成完成。进入后续步骤前还需按实际参数核对模型、QE／Wannier 能带对比和工作流交接，不应手工把状态写成成功。
+
+这里已经验证的是**该 PseudoDojo PBE 五轨道模型的数值收敛恢复**。尚未据此验收能带插值精度、粗网格 EPC、细网格 α²F／λ、超导能隙或 Tc，也不代表严格复现论文 LDA 参数。其他材料或另一套赝势应依据自己的能带、投影和费米能选窗，不能直接照搬 `E_F+1 eV`。
