@@ -20,12 +20,7 @@ CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --test
 
 ## 自定义文件头修复后的恢复
 
-上文“不切换安装”是初次实施的边界。本次修复的验证及正式 CLI 发布另见 [验收记录](acceptance.md)。完整文件头的标题可以自定义，不要为绕过解析错误修改 `examples/SiP2/KPATH.in`，否则电子参考的来源哈希也会改变。
-
-从 SiP₂ 目录加载正式入口后，使用当前 `s,p`、500 次上限配置显式恢复拟合：
-
 ```bash
-cd "/data/home/mayuan/code/dftflow/examples/SiP2"
 source "/data/home/mayuan/code/dftflow/scripts/env.sh"
 epw_wannier --config "epwinput.toml" --stage wannier --resume -s
 ```
@@ -53,5 +48,3 @@ CLI 的 `--resume` 需要执行选项；本轮维护验收通过生产 API 的 `
 ```bash
 epw_wannier --config "epwinput.toml" --stage wannier -s
 ```
-
-本次真实 SiP₂ 已通过生产恢复准备，当前任务为 `prepared`，输入和脚本位于 `5.epw-wannier/`；可以使用上面的普通 `-s` 命令提交。配置仍为 `Si:s,p`／`P:s,p`、96 个函数、500 次上限和原有路径密度。正式入口及源码／制品身份的实测结果见 [验收记录](acceptance.md)。准备成功只证明恢复和提交前输入可用，不代表新的拟合已经运行或收敛。

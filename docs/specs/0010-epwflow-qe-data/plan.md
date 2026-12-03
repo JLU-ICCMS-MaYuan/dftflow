@@ -113,11 +113,7 @@ spec.md、plan.md、research.md、data-model.md、contracts/interface.md、tasks
 
 T102 的实际输入使用共同 pseudo_dir 加短相对文件名，保留引号与来源身份；单独引用超长绝对名仍会被 QE atom_pfile 截断。原生字段长度检查及不同子目录／超长名拒绝纳入契约回归，不调整赝势物理内容或默认选择。
 
-
 ## 2026-10-27 外部声子导入
-
-本轮已批准需求、澄清与实施边界见 [完整补充](external-phonon-request.md)。沿用 0010，整合 0048、0060、0061；真实验证及发布证据在本轮完成后追加。
-
 
 ### 原始声子导入的实现与恢复
 
@@ -130,5 +126,3 @@ T102 的实际输入使用共同 pseudo_dir 加短相对文件名，保留引号
 事务日志 `epw-state/imports/config-upgrade.json` 保存所有待写文件的前后内容；每个文件只能等于其中之一。先检查电子文件和迁移报告身份，再原子替换配置、回执、请求、进度；旧版本存于 `epw-state/history/flat-import-*`。完成后的新回执绑定新的参数表示与迁移报告，电子输出列表完全不变。该兼容仅在显式导入开放，不放宽普通 Config::load。
 
 来源清单位于 `epw-state/imports/phonon-source.json`，参与 PH 科学键；报告 `epw-state/qe-data/external-source.json` 加入 QE manifest。存在任一导入标记都禁止掉回 PH 分支。部分复制允许复用内容相同的已有目标，冲突或损坏拒绝；后处理恢复及补图沿用既有阶段证据。状态查询保持只读。
-
-对应 FR-013～017、SC-009～011，技术任务为 T103～07，验证由文本转换测试、公开 CLI 进程回归、0060/0061 回归及 SiP₂ 正式安装实测共同提供，不把替身执行当作科学验收。

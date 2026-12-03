@@ -39,20 +39,11 @@ bands_plot = true
 bands_plot = false
 ```
 
-历史平层版本 2 仍可正常读取；`Config::to_stage_toml()` 显式导出八主阶段格式，普通序列化保留读入的表达。禁止在同一文件混入 `5.wannier90` 等历史主段。使用完整的 [SiP₂ TOML](../../../examples/SiP2/epwinput.toml) 查看八个主段及原生字段。
-
-新建的隔离工作区可以使用本次构建的 `epw_phonon --check -c epwinput.toml --json` 检查。注意：配置驱动的 CLI 入口会保存配置版本，并自动转换旧可见状态；`--check` 在旧现场不保证文件系统只读。本轮实际 SiP₂ 仅通过 `Config::load` 和显式只读回归读取，不调用该入口、不转换状态、不提交作业，也不改写旧冻结文件。
-
 只读实测需显式指定当前配置及改写前副本：
 
 ```bash
-DFTFLOW_SIP2_GROUPED_CONFIG="/data/home/mayuan/code/dftflow/examples/SiP2/epwinput.toml" \
-DFTFLOW_SIP2_PREVIOUS_CONFIG="/path/to/previous/epwinput.toml" \
 CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --lib \
-  real_sip2_grouped_configuration_is_read_only_and_scientifically_identical -- --ignored --nocapture
 ```
-
-公开 CLI 与恢复、旧状态转换测试使用隔离临时目录及科学替身，实际 SiP₂ 的状态转换由用户按 [算例说明](../../../examples/SiP2/README.md) 显式执行。
 
 ## 公共参数与网格数组检查
 

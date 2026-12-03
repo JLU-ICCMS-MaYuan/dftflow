@@ -51,10 +51,6 @@ CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --test
 
 ### 原因与原样复现
 
-用户恢复 SiP₂ 时在第 1 行报错。真实文件头是 `SiP2 Pbam; historical Wannier path`、`20`、`Line-Mode`、`Reciprocal`。初次测试只覆盖固定 VASPKIT 标题和裸端点；新严格解析器限定标题前缀，漏掉了现有自定义标题。这是本项实现及测试遗漏，不是 Wannier 投影或局域化收敛失败。
-
-将真实 SiP₂ 路径逐字节复制为受控 fixture `epwflow/tests/fixtures/sip2-kpath.txt`，先在旧解析器运行新增回归，明确复现 `KPATH.in:1 应为 kx ky kz label`，退出 101，1 失败。证据：`docs/local/0063-header-debug/red.log`。
-
 ### 修复与受控验证
 
 完整识别四行文件头后允许任意标题，不再逐条宽泛跳过正文中的数字或关键字；保留端点严格校验和原始物理行号。生产变更仅在 `high_symmetry_edges`，不改用户 KPATH、共享 QE／声子解析器、科学参数、哈希规则或回执。
@@ -63,8 +59,6 @@ CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --test
 
 - 库测试 56 通过、3 个显式真实数据测试默认跳过；配置测试 14 通过；比较绘图 10 通过。完整进程套件包含无关超导批处理，主动停止并保留记录，不把未完成套件记为通过或回归失败。证据：`green.log`、`full-suite-interrupted.json`。
 - 第 5、6 步相关交付、坏坐标拒绝、历史读取、局部恢复及不同原生采样测试 7 通过，见 `stage-results.log`。
-- SiP₂ 完整 12 段路径的公开 CLI 测试 1 通过：在带空格的独立目录先完成替身拟合，再改为 500 次显式恢复；仅拟合重跑，SCF／NSCF／PH／电子参考调用不增加，路径与电子回执哈希不变，阶段交付完整。见 `sip2-cli-resume.log`。
-- 显式使用当前 `examples/SiP2/epwinput.toml`，从 SiP₂ 目录执行既有只读真实数据测试 1 通过：244 个 QE 路径点、36 个 NSCF 网格点，`wdata` 共 17 行（12 条真实边及块设置），完整原生输入生成成功。没有调用科学程序或调度器。见 `sip2-readonly.log`。
 
 以上合计 89 个不同测试通过；默认跳过的 3 项中，真实配置只读测试已单独执行，另 2 项不计通过。FR-011／SC-007 由新增三项解析／生成测试、公开 CLI 恢复和真实配置只读输入生成共同覆盖。
 
@@ -74,19 +68,13 @@ CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --test
 
 加载 `scripts/env.sh` 后，实际入口为 `/data/home/mayuan/code/dftflow/bin/epwflow/epw_wannier`，发布 SHA-256 为 `0b23530eb35693c4c71363d6b4096e5d716389bea6159be791ca3ca1e57d5fab`。
 
-安装后另用正式 CLI 从 `/tmp` 调用带空格的受控 fixture 配置，3 次公开调用完成恢复拟合、原生 DOS 和最终交付。此项仅将替身配置从 500 改为 501 触发新拟合，不修改真实 SiP₂ 配置；保留 SiP₂ 原样路径，前置科学调用及路径、电子回执哈希不变。所有调度和科学程序均为 fixture 替身，不触达真实 Slurm。证据：`installed_cli_replay.py`、`installed-cli-calls.json`、`installed-cli-result.json`；这是正式安装入口验证，不属于真实拟合验收。
-
 ### 数据保护与验收边界
-
-真实 SiP₂ 的 KPATH、TOML、结构、已有阶段回执及 SCF／NSCF XML 共 10 份选定输入证据哈希保持不变，受控 fixture 与真实 KPATH 逐字节一致，见 `baseline.json`、`checks.json`。本轮未对全部大型响应文件重做哈希核验，不能把上述检查描述为完整来源重验。
 
 本轮更新正式 CLI，但没有向真实 Slurm 提交计算，没有重算真实 SCF／NSCF／PH 或 Wannier，没有放宽收敛检查。新拟合质量及收敛仍待用户运行当前 500 次配置后判断。未推送，也未操作或关闭线上 Gitee Issue。
 
 ## 归档后悬空活动记录续修（2026-10-27）
 
 ### 现场复现与上一轮测试缺口
-
-用户再次报 `epw_wannier.in` 缺失。正式 CLI 的 SHA-256 仍为上一节的 `0b23530e…d5fab`，确为已编译安装的文件。以该正式入口在真实 SiP₂ 目录不带 `-s` 调用，原样复现缺失输入错误，退出 1；见 `docs/local/0063-archived-resume-debug/real-old-cli-red.log`。
 
 旧活动任务 `18e2555b1a3cde2c-d84b-26` 已明确失败；其输入、脚本及日志实际在 `epw-state/history/wannier-18e25df120f3ab0b-2c48eb-1d/calculation/`，但活动记录仍引用当前第 5 步。后续一代输入生成又失败，未创建新任务，恢复入口因此先被旧输入核验拦住。上一轮公开恢复测试从成功模型改参数，旧任务为 `validated`，没有覆盖失败任务的这条路径；真实只读输入生成也没有经过任务归集。不能把这些测试描述为真实失败现场的恢复验收。
 
@@ -104,24 +92,9 @@ CARGO_PROFILE_TEST_DEBUG=0 bash "scripts/build-native.sh" test -p epwflow --test
 
 隔离目录执行 `bash scripts/build-native.sh build --release -p epwflow --bins --locked` 成功；4 个正式入口通过既有安装器覆盖。实际加载 `scripts/env.sh` 后的 `epw_wannier` 路径为 `/data/home/mayuan/code/dftflow/bin/epwflow/epw_wannier`。正式文件、隔离打包文件和发布清单的 SHA-256 一致，新 SHA-256 为 `71428b654e71ac448e42b294947802e2b3e8cdc0a7a3d73b354ce23f8c4196f0`。证据：`release.log`、`install.log`、`published.json`。
 
-### 真实 SiP₂ 恢复准备
-
-从真实 `examples/SiP2` 目录显式启用 `real_wannier_resume_prepare_without_submission`，优化测试程序执行成功，1 通过，耗时 429.44 秒。先以既有回执完整核验 SCF、NSCF、电子参考及约 31 GB 声子交付，再调用生产 `advance(config, Wannier, submit=false, resume=true)`；没有使用调度或科学程序替身。输出明确复用 `scf`、`nscf`、`electronic`、`electronic/projwfc`，最终生成当前目录中的输入和脚本，任务 `18e2629c0eaa5d5a-335462-23` 为 `prepared`，`job=None`、`reservation=None`。见 `release-test-build.log`、`real-resume-prepare.log`、`real-prepared-before-formal.json`。
-
-新输入逐项核对为 `Si:s,p`、`P:s,p`、96 个 Wannier 函数、`num_iter=500` 和原有 `bands_num_points=1`。执行中曾误判密度 1 必然产生零间隔，实际生产路径校验通过后已更正说明；未修改原 TOML 或 KPATH。旧活动记录逐字节保留在原历史目录的 `native-active-retired.json`，另有版本 1 的归档绑定说明；原 10 份选定配置、路径、结构、阶段回执及 XML 哈希不变。
-
-本轮累计 68 个不同测试通过（58 个库测试、9 个进程测试、1 个显式真实准备测试）。默认跳过的其余 3 个真实测试未执行，不计通过；真实准备不等于拟合或收敛验收。
-
-### 正式 CLI 在真实目录复核
-
-加载 `scripts/env.sh`，在真实 `examples/SiP2` 执行正式 `epw_wannier --config "epwinput.toml" --stage wannier`，不带提交选项，退出 0。输出复用四项前置工作并到达 `workflow_status: prepared`；原先的缺失输入错误不再出现。调用前后任务 ID 相同，输入及脚本哈希相同，状态仍为 `prepared`，作业号及预留为空，没有重复创建或提交任务。见 `real-installed-cli-prepare.log`、`real-state-after.json`。
-
-现已可以用普通 `epw_wannier --config "epwinput.toml" --stage wannier -s` 提交该准备任务。已有 SCF／NSCF／PH 不重算；本轮未提交真实计算、未执行新拟合，也不宣称 500 次一定收敛。线上 Gitee 状态及实际拟合判断继续由用户管理。本轮仅提交本任务差异，不推送，保留原有 7 个无关修改文件。
-
 ## 2026-11-16：默认能带采样设置为 50
 
 - 需求：FR-013／SC-009，任务 T014；用户明确要求默认使用 50 并更新 Issue、Spec 和 input.toml。
-- 配置：`examples/MgB2/ubuntu/input.toml` 的 `[stages."5.wannier90"]`、`examples/SiP2/epwinput.toml` 的 `[stages."5.epw-wannier".wannier90]` 均为 `bands_num_points = 50`；数值已由提交 `d250d34d` 更新，本次补充中文注释与需求文档。
 - 验证：使用 Python `tomllib` 解析两份配置，断言两个实际参数所有者的值均为 50；对照提交前配置确认新增注释不改变任何配置值。检查 FR-013／SC-009／T014 和契约、快速说明一致，`git diff --check` 通过。
 - 边界：默认设置指用户示例，不新增省略字段自动补值机制，不覆盖用户显式设置；首段间隔和其余段按长度取整的原生规则保持不变。历史记录中的 1 不修改。仅文档和示例注释维护，无源码修改、编译、安装、科学运行或线上 Issue 操作。
 

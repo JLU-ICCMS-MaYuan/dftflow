@@ -6,7 +6,6 @@
 
 > 当前第 5、6 步以文末“2026-11-16”修订为准；此前纯原生脚本／手动推进条款仅作为历史保留，第 7、8 步仍适用。
 
-
 **Issue**：[GitHub Issue #26](https://github.com/JLU-ICCMS-MaYuan/dftflow/issues/26)。线上 Gitee 由用户管理，远程链接待验证。
 
 **创建日期**：2026-10-21。
@@ -38,7 +37,6 @@
 ### 2026-10-27 再次明确原生脚本与执行权限
 
 ```text
-1. 我记得我之前下过命令\*.sh里面不能包含任何epw_wannier, epw_superconductivity的命令，\*sh的里面就是单纯的调用 epw\.x 的相关可执行文件，而不是我执行epw_wannier，epw_superconductivity然后又在\*sh里面嵌套epw_wannier，epw_superconductivity。这是不对的！！！！！你似乎在第 5，6，7，8步都违背了我的这个命令。而且第 5 步也很奇怪：/data/home/mayuan/code/dftflow/examples/SiP2/5.epw-wannier的wannier.sh的逻辑就是我说的错误的内容，/data/home/mayuan/code/dftflow/examples/MgB2/sugon-amd/run/epwflow/5.epw-wannier/epw_wannier.sh就是满足我要求的。你到底改没改。更准确的说：/data/home/mayuan/code/dftflow/examples/MgB2/sugon-amd/run/epwflow里面的脚本基本都满足我的要求。但是 SiP2里面的都不满足。
 2. 所有的\*.sh都需要变成绿色的可执行文件的权限的颜色。你要给他们产生文件的时候就有可执行的权限。不然我无法区分他们和普通文件。
 ```
 
@@ -232,7 +230,6 @@ AI 理解与复审方案：用户需要看到实际执行的科学命令，而�
 
 第 3／4 步保留各自已确认的电子／声子目标自动链，此次撤回针对用户明确指出的第 5～8 步；不把该边界描述成全部阶段都无需再次公开调用。
 
-
 ## 2026-11-16 第 5、6 步自动后处理修订（当前有效）
 
 ### 原始需求记录（追加）
@@ -260,8 +257,6 @@ AI 理解与复审方案：用户需要看到实际执行的科学命令，而�
 修复版本误判时，我只准备了 DOS 脚本，没有替你提交。随后执行 coarse，程序发现第 5 步后处理尚未完成，就先提交了它。
 
 **这确实没有完整落实你要求的“第 5 步计算结束后自动完成后处理和绘图”。** 当前只是提供了上游补齐机制，缺少阶段内的自动推进。进度却显示 `6.epw-coarse.log`，也容易让人误以为这是 coarse 的任务。
-
-
 
 这样的话，我还是徐呀哦你恢复Slurm 从一开始就调用阶段 CLI，由它执行科学程序、核验和绘图。把第 5、6 步恢复
 

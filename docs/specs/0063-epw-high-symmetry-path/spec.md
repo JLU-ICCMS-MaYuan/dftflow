@@ -16,7 +16,6 @@
 >
 > 修改相应的 issue 和 spec，然后开始修改代码。
 
-
 > 5.epw_wannier那一步里面的高对称路径的写法你可以参考/data/home/mayuan/code/dftflow/test_auto/MgB2/epwflow/Wed.9.Mori.pdf里面的方法，把 kpath.in改造成只写高对称点的方法。不需要你把每个插值的点都写进来。
 >
 > 新建 issue 和 spec 来修改这个问题。
@@ -30,15 +29,9 @@
 > reuse: nscf
 > reuse: electronic
 > reuse: electronic/projwfc
-> data_invalid: data_invalid: /data/home/mayuan/code/dftflow/examples/SiP2/KPATH.in:1 应为 kx ky kz label
 > 这个报错是什么意思？？？？？
 
 > 你看看，我记得有一个 issue 专门用来解决 5.epw-wannier这一步里面为 wannier 写高对称路径的。你当时没测试好吗？为什么还是报错了？在那个 issue和 spec 里面继续完成这个debug
-
-> (my_scripts) [mayuan@login02 SiP2]$ epw_wannier --config "epwinput.toml" --stage wannier --resume -s
-> input_conflict: input_conflict: 无法定位 /data/home/mayuan/code/dftflow/examples/SiP2/5.epw-wannier/epw_wannier.in:No such file or directory (os error 2)
-> (my_scripts) [mayuan@login02 SiP2]$ epw_wannier --config "epwinput.toml" --stage wannier  -s
-> input_conflict: input_conflict: 无法定位 /data/home/mayuan/code/dftflow/examples/SiP2/5.epw-wannier/epw_wannier.in:No such file or directory (os error 2)这是为什么？你在/data/home/mayuan/code/dftflow/examples/SiP2测试过了吗？为什么不行，还是报错。你确定你重新编译得到新的 CLI 了吗
 
 > bands_num_points = 1 默认以后都是 50。修改到对应的 issue 和 spec 里面，并且修改 input.toml文件
 
@@ -139,11 +132,10 @@ AI 观察：IMG-001 每行以两个带标签的端点声明一条线段。没有
 - **SC-004**：第 5 步仍发布原有电子能带和总 DOS 图及配套数据，DOS 不依赖高对称路径中的人工段，模型、网格及比较口径均有来源证据。
 - **SC-005**：FR-008 的非法输入分别拒绝；旧结果相容复用与不相容保留现场的回归通过，保护数据的哈希保持不变。
 - **SC-006**：相关生产回归和文档检查通过，按 FR-010 记录各层验证边界；源码受控验证与真实科学运行分开记录。
-- **SC-007**：SiP₂ 原样路径在实际输入生成和公开 CLI 受控恢复中通过；任意标题的完整文件头、裸端点、大小写和空白、畸形文件头及正文错误均有回归。路径文件与已有电子来源不变；受控恢复不增加 SCF／NSCF／PH／电子参考调用。
-- **SC-008**：回归覆盖“拟合未收敛 → 归档后输入生成失败 → 再恢复”的完整链，以及历史悬空活动记录的严格接续与拒绝。对真实 SiP₂ 原有失败状态完成恢复及新输入准备，验证 `s,p`／500 次参数、正式 CLI 路径和哈希，保留 SCF／NSCF／PH 与原配置，不提交真实计算。
 
-- **SC-009**：MgB₂ Ubuntu 的 `input.toml` 与 SiP₂ 的 `epwinput.toml` 均设置 `bands_num_points = 50`，中文注释说明首段间隔含义及用户可调整；TOML 解析通过。Issue、Spec、契约与使用说明一致记录此默认设置，历史验收中原值 `1` 的事实保持原样。
-
+- **SC-007**：完整四行文件头支持任意标题。回归覆盖裸端点、大小写和空白差异、畸形文件头和错误正文，公开入口恢复不增加前置科学调用。
+- **SC-008**：覆盖拟合失败、归档后输入生成失败及再恢复的完整链，以及历史悬空活动记录的接续与拒绝。
+- **SC-009**：MgB₂ Ubuntu 示例设置 `bands_num_points = 50`，中文注释说明首段间隔与配置方式，TOML 解析通过。
 ## 假设与依赖
 
 依赖 0050 的第 5 步电子交付、0061 的平层参数所有权及现有共享端点解析能力。0060 的 NSCF 完整均匀网格保持独立。沿用 Rust/Bash 生产实现；本轮不提交科学任务。

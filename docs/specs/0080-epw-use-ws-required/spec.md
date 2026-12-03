@@ -6,50 +6,7 @@
 
 **实施依据**：用户已明确要求“新建一个 issue 和 spec，然后落地代码。完成重新编译。然后 git push 到远程。”本次直接执行该完整授权，不虚构单独的草案确认。
 
-## 原始需求记录
-
-**`use_ws=.true.` 明显改善了 SiP₂ 的 Γ–X 声子谱。** 粗模型作业 `1529594` 和 Γ–X 插值作业 `1529599` 都正常结束。我用原始频率重新核对了 101 个 q 点的坐标，并在每个点对 72 个频率排序后比较。 [计算日志 (line 116)](/data/home/mayuan/code/dftflow/examples/SiP2/test/use-ws/path/epw.out:116) · [对照数据](/Volumes/edisk/4.my_coorperation/2026.3_SiP2_Gouhuiyang/workspace4AI/SiP2/use-ws-review/comparison.json)
-
-| 与 QE `asr='crystal'` 比较 | `use_ws=false` | `use_ws=true`   |
-| ----------------------- | -------------- | --------------- |
-| Γ–X 全部频率的均方根差           | 3.300 cm⁻¹     | **0.344 cm⁻¹**  |
-| `q=(0.22,0,0)` 的第三低频率   | 65.384 cm⁻¹    | **39.835 cm⁻¹** |
-| 上述频率与 QE 的差值幅度          | 25.546 cm⁻¹    | **0.003 cm⁻¹**  |
-
-
-
-**衰减图上的远距离大点需要按插值实际使用的矩阵元判断。** 我追到了 `25.70 Å` 处的一个例子：原始 `decay.H` 显示最大值为 `1.030 Ry`，恰好等于 `R=0` 的值。但这个最大值对应的轨道对在 `wigner.fmt` 中标为零权重，插值时被剔除。只看该晶格向量上有非零权重的元素，最大值在进一步除以简并度之前已降到 `0.171 Ry`。因此，原生衰减图上的这个峰会夸大实际使用的远距离项。电声矩阵尾部还需按同样的权重规则单独检查。 [原生衰减对照图](/Volumes/edisk/4.my_coorperation/2026.3_SiP2_Gouhuiyang/workspace4AI/SiP2/use-ws-review/decay-use-ws.png) · [EPW 衰减输出源码 (line 217)](/data/home/mayuan/soft/qe-7.4.1-amd-oneAPI2024/EPW/src/bloch2wannier.f90:217)
-
-我建议**复用新粗模型，先补完整高对称路径和同网格的声子态密度对照**。目前验证覆盖 Γ–X，已经足以解释先前最明显的偏差。新 `epmatwp` 从 **39.24 GiB** 增到 **252.43 GiB**，后续提交前要按新文件体积核对内存和 I/O。本次完成的是结果核查，正式模型与作业沿用原有设置。
-
-
-
-所以我建议：&#x628A;**`use_ws=.true.`设为默认的参数，在 epw 的计算过程中，一定要开启这个参数。**
-
-
-
-新建一个 issue 和 spec，然后落地代码。完成重新编译。然后 git push 到远程。
-
-## 附件与推断来源
-
-原文中的日志、JSON、源码及 PNG 是其他主机的本地链接，本机未取得文件；表格数值为用户提供的核查结果，不记为本轮科学复测。没有新增上传图片。
-
-```yaml
-images:
-  - id: IMG-001
-    upload_order: 1
-    original_name: decay-use-ws.png
-    locator: /Volumes/edisk/4.my_coorperation/2026.3_SiP2_Gouhuiyang/workspace4AI/SiP2/use-ws-review/decay-use-ws.png
-    status: unavailable
-    user_context: 原生衰减对照图
-    related: [US1]
-    sha256: null
-    media_type: image/png
-    dimensions_px: null
-    verification: 2026-11-24，本机无该外部主机文件，未声称归档或读取。
-```
-
-AI 实施解释：将“一定要开启”落实为省略时自动开启、显式关闭时报错；只改变 DFTFlow 生成的 EPW 输入，不宣称所有材料插值均已收敛。
+用户要求所有 EPW 计算开启 `use_ws=.true.`。
 
 ## 背景与目标
 
@@ -98,4 +55,4 @@ AI 实施解释：将“一定要开启”落实为省略时自动开启、显�
 
 ## 范围外事项
 
-SiP₂ 新科学作业、完整路径和 DOS 数值验收、加权衰减重绘、旧模型迁移及科学收敛证明。252.43 GiB 是用户报告的该材料模型体积，不作为通用资源值。
+完整路径与 DOS 的数值验证、加权衰减重绘、旧模型迁移和科学收敛验证属于独立工作。

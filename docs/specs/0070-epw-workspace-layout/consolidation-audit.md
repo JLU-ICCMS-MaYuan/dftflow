@@ -62,11 +62,7 @@
 - `docs/specs/0055-electronic-plot-windows-pdos/contracts/electronic-results.md`：第 3 行 目录与文件
 - `docs/specs/0056-epw-stable-workdir/issue-draft.md`：第 1 行 0056：EPW 重算归档保留阶段工作目录
 - `docs/specs/0056-epw-stable-workdir/spec.md`：第 1 行 0056：EPW 重算归档保留阶段工作目录；第 25 行 US1：在原目录查看重算结果（P1）
-- `docs/specs/0064-epw-readable-state-logs/acceptance.md`：第 129 行 SiP₂ 旧能带赝势目录兼容修复（2026-10-28）
-- `docs/specs/0064-epw-readable-state-logs/issue-draft.md`：第 1 行 0064：EPW 八阶段可读日志与状态目录简化；第 182 行 原始需求记录追加：SiP₂ 旧赝势目录接续（2026-10-28）；第 190 行 原始需求记录追加：编号配置统一存入状态目录
 - `docs/specs/0064-epw-readable-state-logs/research.md`：第 23 行 配置版本目录变更
-- `docs/specs/0064-epw-readable-state-logs/spec.md`：包含目录树。第 1 行 0064：EPW 八阶段可读日志与状态目录简化规格；第 244 行 文件布局；第 407 行 原始需求记录追加：SiP₂ 旧赝势目录接续（2026-10-28）；第 417 行 原始需求记录追加：编号配置统一存入状态目录
-- `docs/specs/0064-epw-readable-state-logs/tasks.md`：第 33 行 追加 SiP₂ 旧赝势目录兼容修复
 - `epwflow/README.md`：包含目录树。第 37 行 编号工作区：原生任务与阶段交付；第 87 行 在其他目录指定工作区：；第 95 行 输入与布局；第 288 行 旧工作区导入
 
 ## 2026-11-17 已开始的逐项归并

@@ -17,10 +17,6 @@
 - external/q-e/PW/src/setup.f90：lbands 为真跳过 irreducible_BZ，但仍保留晶体对称性处理，因此无需通过 nosym 关闭全部对称性才能保持输入点表。
 - [QE 官方输入说明](https://www.quantum-espresso.org/Doc/INPUT_PW.html)：nr1/2/3 为密度网格，nr1s/2s/3s 为光滑网格；实际生成仍需输出验证。上一轮网页工具失败，已通过只读 HTTP 获取官方页面。
 
-## 历史 SiP₂ 数据事实
-
-只读来源：用户指定 SiP2_22.2GPa/epw_2x3x6_sugon_amd 中 000_scf_nk236 和 001_nscf_nk236 的输入、日志及 XML。
-
 - 设置均为 2×3×6；SCF 16 个不可约点，NSCF 36 个完整点，所以不能要求两者实际点数相等。
 - SCF nosym=false、8 个对称操作、密度 FFT 216×128×60；NSCF nosym=true、1 个对称操作、密度 FFT 216×125×60。
 - 两者平滑 FFT 均为 120×72×32；SCF 对称操作中有第一和第二方向半格平移。

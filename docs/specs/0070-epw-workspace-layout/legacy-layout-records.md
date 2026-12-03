@@ -40,6 +40,7 @@ run/
 - **第 7、8 步**：分别负责细网格 EPC／α²F／λ，以及超导求解。此前暂缓的严格元素／轨道投影仍保持暂缓。
 
 编号帮助阅读；实际执行依赖由程序管理。
+- **SC-016**：覆盖旧版本迁移、按字节比较、并发、冲突重试、相对路径、跨目录配置及排队后改输入。迁移须保留已有阶段状态和科学产物。
 `````
 
 ## 原位置：`docs/specs/0018-epwflow-stage-workspaces/original-request.md`
@@ -443,7 +444,6 @@ run/
 `````markdown
 - **FR-031**：编号原文配置统一位于 `<work_dir>/epw-state/NNNN-config.toml`；每次配置驱动 CLI 比较指定输入与最后编号，相同不新增，不同新增下一编号，A/A/B/A 保存三份，保留全部原文字节。
 - **FR-032**：移动快照后，相对路径仍按该版本原输入目录解析；排队任务继续使用冻结版本。旧版本迁移须核对冲突和任务终态，更新阶段／子任务配置引用后再移除旧副本；中断可恢复，不覆写科学文件或重算。
-- **SC-016**：覆盖按字节比较、并发、旧版本迁移／冲突／重试、相对路径与跨目录配置、排队后改输入；SiP₂ 根目录的旧快照迁入状态目录，已有阶段状态与科学产物不变。
 `````
 
 ## 原位置：`epwflow/README.md`
@@ -787,9 +787,6 @@ outdir 是保存目录基址，缺省配置值 ./tmp；按运行和阶段派生�
 
 > 我希望你能把0000-config.toml ，0001-config.toml都放在 epw-state目录里面，每次执行之前都对比 --config 指定的和最后一个编号的 toml 是不是相同，如果不同就保留到 epw-state里面一个新的。使用 issue 和 spec 完成。
 
-
-
-本条追加需求已实现并完成本地回归、正式 CLI 覆盖发布及 SiP₂ 无计算迁移验收；两份快照编号与字节不变，八日志绑定迁入后保持科学状态，重复调用不新增版本。Documentation Impact：Spec／Plan／Tasks／模型／契约／Quickstart／验收、相关 Overview、根及模块 README 和 SiP₂ README 均同步；详见 [本项验收](acceptance.md)。不操作线上 Issue，不推送。
 `````
 
 ## 原位置：`docs/specs/0064-epw-readable-state-logs/issue-draft.md`
