@@ -184,7 +184,10 @@ printf '%s\n' "$((200+n))"
         assert_eq!(c.parallel_calls("ph"), 3);
         assert_eq!(c.parallel_calls("q2r"), 1);
         assert_eq!(c.parallel_calls("matdyn"), 2);
-        assert_eq!(c.parallel_calls("pw"), 1);
+        assert_eq!(c.parallel_calls("pw"), 2, "one SCF and one shared EPC electronic task; q retry must not repeat either");
+        let common = Step::Phonon.directory(&cfg).join("epc-electrons");
+        assert!(common.join("completed.json").is_file());
+        assert!(regex::Regex::new(r"(?i)la2F\s*=\s*\.true\.").unwrap().is_match(&fs::read_to_string(common.join("epc_electrons.in")).unwrap()));
         let stage = Step::Phonon.directory(&cfg);
         for relative in ["init/ph_init.sh", "q/q0001/ph.sh", "q/q0002/ph.sh"] {
             assert!(fs::read_to_string(stage.join(relative))

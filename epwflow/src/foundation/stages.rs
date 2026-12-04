@@ -150,6 +150,14 @@ pub fn parameters(cfg: &Config, step: Step) -> Result<Value> {
         Step::PathCoupling => crate::path_coupling::STAGE.to_owned(),
     };
     let mut native: Value = if step == Step::PathCoupling && !step.configured(cfg) { json!(null) } else { cfg.native_value(&[&name])? };
+    if step == Step::Phonon {
+        native.as_object_mut().unwrap().remove("tc");
+        for path in [vec!["ph","INPUTPH"],vec!["q","ph","INPUTPH"]] {
+            let mut value=&mut native;
+            for key in path {value=&mut value[key];}
+            if let Some(input)=value.as_object_mut() {for key in ["electron_phonon","el_ph_sigma","el_ph_nsigma","trans"] {input.remove(key);}}
+        }
+    }
     if step == Step::Wannier {
         native.as_object_mut().unwrap().remove("electron_dos");
     }

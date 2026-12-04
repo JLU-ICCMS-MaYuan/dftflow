@@ -631,6 +631,24 @@ pub fn failed(work: &Path) -> Result<bool> {
             .any(|t| t.generation == s.generation && t.directory == work && t.state == "failed"))
     })
 }
+/// 派生任务已由调用方判定输入改变时，只撤销可安全重建的单个任务记录。
+/// 活动／未知回执拒绝撤销；失败仍要求显式恢复并保留原记录。
+pub(crate) fn forget_finished_task(cfg: &Config, work: &Path, stem: &str) -> Result<()> {
+    for task in tasks(cfg)?.into_iter().filter(|t|t.directory==work && matches_stem(t,stem)) {
+        if task.state=="failed" {
+            ensure!(retry_enabled(),"execution_failed: {stem} previously failed; preserve evidence and use --resume -s");
+            continue;
+        }
+        ensure!(matches!(task.state.as_str(),"validated"|"awaiting_validation")
+            || (task.state=="prepared" && task.job.is_none()),
+            "scheduler_unknown: {stem} has an active or unknown task; refusing refresh");
+        let step=task_step(cfg,&task.directory)?;let label=task_label(cfg,&task);
+        super::readable_state::set_job(&cfg.work_dir,step,&label,None)?;
+        super::readable_state::update(&cfg.work_dir,step,|d|{d.remove(&label);Ok(())})?;
+    }
+    Ok(())
+}
+
 pub fn retire(work: &Path) -> Result<()> {
     SESSION.with(|s| {
         let s = s.borrow();

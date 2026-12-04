@@ -401,7 +401,7 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
         existing || !resume,
         "data_invalid: --resume requires phonon-qpoints.json"
     );
-    let (id, version) = if existing {
+    let (id, mut version) = if existing {
         PhononState::load(&path)?;
         verify_config(cfg)?
     } else {
@@ -498,6 +498,12 @@ pub(crate) fn prepare(cfg: &Config, config: &Path, resume: bool, submit_jobs: bo
     if state.init.status != TaskStatus::Completed {
         println!("init is active; no duplicate submission");
         return Ok(());
+    }
+    if state.collect.status==TaskStatus::Completed && super::tc::pending(cfg)? {
+        version=log::backup_config(config)?;
+        log::register_config(cfg,config,&version)?;
+        log::update(&cfg.work_dir,Step::Phonon,|d|{d.set("Parallel phonon","Configuration",log::relative(&cfg.work_dir,&version));Ok(())})?;
+        PhononState::update(&path,|s|{s.collect.status=TaskStatus::Pending;s.collect.job_id=None;Ok(())})?;
     }
     log::report_reuse(cfg, Step::Phonon, Some("init"));
     register_points(cfg, &QeSettings::from_config(cfg)?)?;
@@ -682,7 +688,7 @@ pub fn allocated(config: &Path, task: &str, id: &str) -> Result<()> {
                             .all(|q| q.status == TaskStatus::Completed),
                     "execution_failed: collect requires all phonon q points completed"
                 );
-                super::scheduler::collect_parallel(&cfg, &qe)?;
+                if !Step::Phonon.directory(&cfg).join("save").is_dir() {super::scheduler::collect_parallel(&cfg, &qe)?;}
                 crate::foundation::workspace_science::run(&cfg, Step::Phonon)?;
                 stages::finish(&cfg, Step::Phonon)?;
                 crate::foundation::workspace_science::refresh_post(&cfg, Step::Phonon)?;

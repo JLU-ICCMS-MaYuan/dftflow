@@ -113,7 +113,13 @@ pub(crate) fn prepare_stage(config: &Path, target: Step, resume: bool, submit: b
         return super::coarse_parallel::prepare(config, resume, submit);
     }
     if target == Step::Phonon && crate::qe_data::phonon_parallel::enabled(&cfg) {
-        return crate::qe_data::phonon_parallel::prepare(&cfg, config, resume, submit);
+        let saved = Step::Phonon.directory(&cfg).join("save").is_dir();
+        let existing = crate::qe_data::phonon_parallel::state_path(&cfg).is_file();
+        let adopt_serial = resume && cfg.phonon_groups()?.is_some()
+            && super::layout::path(&cfg.work_dir, "ph_init").join(format!("{}.dyn0", cfg.qe.prefix)).is_file();
+        if !saved || existing || adopt_serial {
+            return crate::qe_data::phonon_parallel::prepare(&cfg, config, resume, submit);
+        }
     }
     let operation = log::DirectoryGuard::acquire(&cfg.work_dir)?;
     let electronic = super::electronic_reuse::Scope::enter(&cfg)?;

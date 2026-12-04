@@ -5,7 +5,7 @@ use super::*;
 fn explicit_programs_in_separate_directories_receive_only_their_own_args() {
     let c = Case::numbered();
     let mut cfg = config::Config::load(&c.root.join("input.toml")).unwrap();
-    for (index, name) in ["pw", "ph", "epw", "bands", "dos", "projwfc", "q2r", "matdyn", "postw90"].into_iter().enumerate() {
+    for (index, name) in ["pw", "ph", "epw", "bands", "dos", "projwfc", "q2r", "matdyn", "postw90", "lambda"].into_iter().enumerate() {
         let dir = c.root.join(format!("external programs/{name}"));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("{name}.x"));
@@ -36,16 +36,20 @@ os.execv(original,[original]+rest)
             "q2r" => cfg.programs.q2r = Some(program),
             "matdyn" => cfg.programs.matdyn = Some(program),
             "postw90" => cfg.programs.postw90 = Some(program),
+            "lambda" => cfg.programs.lambda = Some(program),
             _ => unreachable!(),
         }
     }
     c.put("input.toml", &toml::to_string_pretty(&cfg).unwrap());
-    for (bin, stage, job) in [(0, "phonon", 201), (1, "wannier", 202), (1, "coarse", 203), (2, "fine", 204)] {
+    for (bin, stage, job) in [
+        (0, "scf", 201), (0, "nscf", 202), (0, "electronic", 203), (0, "phonon", 204),
+        (1, "wannier", 205), (1, "coarse", 206), (2, "fine", 207),
+    ] {
         c.accounting(Some(job));
         success(c.numbered_cli(bin, &["--stage", stage, "--resume", "-r"], Some(job), &format!("explicit-{stage}")));
     }
     let rows = fs::read_to_string(c.root.join("explicit-argv.jsonl")).unwrap();
-    for name in ["pw", "ph", "epw", "bands", "dos", "projwfc", "q2r", "matdyn", "postw90"] {
+    for name in ["pw", "ph", "epw", "bands", "dos", "projwfc", "q2r", "matdyn", "postw90", "lambda"] {
         assert!(rows.lines().any(|line| serde_json::from_str::<Value>(line).unwrap()[0] == name), "missing execution: {name}");
     }
 }

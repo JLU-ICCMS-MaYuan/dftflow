@@ -63,7 +63,7 @@ conv_thr = 1e-6 # Ry
 
 QE 的 ecutwfc/ecutrho/degauss/conv_thr 使用 Ry；DOS/PROJWFC 的 Emin/Emax/DeltaE 使用 eV，其 degauss 仍为 Ry。EPW fsthick/degaussw/wscut/gap_edge 为 eV，degaussq 为 meV，eps_acoustic 为 cm⁻¹，temps 为 K。Wannier90 能窗为绝对 eV，conv_tol 为 Å²。单位写在注释，不加字段别名。
 
-amass、temps 等数组保持原生名字，输入生成 Fortran 下标；nstemp 必须与自身 temps 长度一致。ATOMIC_SPECIES 支持卡片正文或上述物种二维数组；SCF 的 K_POINTS 支持三正整数网格或六整数网格与偏移数组，后三项只能为 0/1。旧 SCF 卡片继续读取，automatic 卡片序列化为数组，crystal 卡片保持原类型。NSCF 沿用 0060 三整数网格，由 Rust 展开，完整 EPW 工作流仍要求与 SCF 同维度且零位移，完成及复用时核对实际输入和输出，详见 [NSCF 网格与 FFT](nscf-grid.md)。独立 QE 声子工作流的 `[qe_phonon.scf].kpoints` 使用同样的三／六元素数组并允许非零偏移；独立 k_shift 字段明确报错并提示迁移。
+amass、temps 等数组保持原生名字，输入生成 Fortran 下标；nstemp 必须与自身 temps 长度一致。ATOMIC_SPECIES 支持卡片正文或上述物种二维数组；SCF 的 K_POINTS 支持三正整数网格或六整数网格与偏移数组，后三项只能为 0/1。旧 SCF 卡片继续读取，automatic 卡片序列化为数组，crystal 卡片保持原类型。NSCF 沿用 0060 三整数网格，由 Rust 展开，EPW 工作流中 SCF 与 NSCF 可使用不同网格维度，两者都使用零位移，完成及复用时核对实际输入和输出，详见 [NSCF 网格与 FFT](nscf-grid.md)。独立 QE 声子工作流的 `[qe_phonon.scf].kpoints` 使用同样的三／六元素数组并允许非零偏移；独立 k_shift 字段明确报错并提示迁移。
 
 ## 工作流与自动绑定
 
@@ -117,6 +117,8 @@ q2r_x = "/path/to/phonon/q2r.x"
 q2r_args = []
 matdyn_x = "/path/to/phonon/matdyn.x"
 matdyn_args = []
+lambda_x = "/path/to/epc-postprocessing/lambda.x"
+lambda_args = []
 postw90_x = "/path/to/wannier/postw90.x"
 postw90_args = []
 ```
@@ -181,3 +183,9 @@ groups = 4
 分组批次建立后，组数和启动设置冻结；组成员生成后不再重排。组内失败只恢复未完成 q；已完成 q 不因组后续失败而重算。收尾失败可单独恢复 collect。明确的配额拒绝保留已接收组并允许问题解决后续算；不明确回执仍停止，避免重复提交。
 
 新程序兼容旧未分组状态；新分组状态不能交给旧程序读取。显式 `--resume` 可核验接续同物理配置、已停止的串行 `-r` 结果；已有未分组独立 q 批次仍沿用原状态，不原地改组数。实现与验收见 [0083](../../specs/0083-phonon-qpoint-groups/spec.md)。
+
+## 第 4 步的 μ* 参数组
+
+普通声子计算同时准备经典 QE EPC，共同电子输入由 `epc-electrons/` 持有。`[stages."4.qe-phonon-<模式>".tc]` 只需填写 `mu_star = [0.1, 0.13, 0.16]`；省略时采用这三项。无需重复填写网格，不能在 `tc` 中放置网格字段。原生程序必须通过 `programs.lambda_x` 显式指定，`lambda_args` 独立配置；缺少路径会报告该字段，不推导同目录程序，也不使用 MPI 启动它。
+
+每组通过 `../../elph_dir` 读取正式归集资料，各自保留四个原生输入／输出文件。修改 μ* 不改变 PH 科学身份；结果的全部展宽出图，不选代表 Tc。具体目录、数值适用性和重绘边界见 [第 4 步当前功能](README.md#第-4-步经典-qe-epctc-与元素贡献0082)。

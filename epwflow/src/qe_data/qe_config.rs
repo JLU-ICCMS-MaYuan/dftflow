@@ -124,6 +124,8 @@ impl<'a> QeSettings<'a> {
         let mut params = SectionMap::new();
         for (key, value) in [
             ("tr2_ph", json!(p.tr2_ph)),
+            ("trans",json!(true)),
+            ("electron_phonon",json!("interpolated")),
             ("ldisp", json!(true)),
             ("only_init", json!(init)),
             ("lqdir", json!(true)),

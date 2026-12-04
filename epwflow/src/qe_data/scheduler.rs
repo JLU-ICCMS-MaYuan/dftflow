@@ -15,6 +15,7 @@ pub fn collect_parallel(cfg: &config::Config, qe: &QeSettings) -> Result<()> {
     let points = phonon::initialized_points(qe, &cfg.work_dir)?;
     let responses = points.iter().map(|q| phonon::completed_response(qe, &cfg.work_dir, q)).collect::<Result<Vec<_>>>()?;
     collect_ph::collect(&cfg.work_dir, &points, &responses, &cfg.qe.prefix, &phonon::geometry(qe, &cfg.work_dir)?)?;
+    super::epc::collect(cfg,&points,&responses)?;
     Ok(())
 }
 

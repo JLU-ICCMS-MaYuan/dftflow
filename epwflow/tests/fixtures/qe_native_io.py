@@ -102,10 +102,15 @@ if kind=='pw':
         name,*xyz=line.split();xyz=list(map(float,xyz[:3])); atoms.append((name,[sum(xyz[i]*lattice[i][j] for i in range(3)) for j in range(3)]))
     nscf=value('calculation') in ('nscf','bands')
     points=[[0.,0.,0.,1.]];bands=2
+    epc_dense=value('la2F')=='.true.'
     if nscf:
         assert (save/'charge-density.dat').read_bytes()==b'fixture-density', 'NSCF 未收到 SCF 电荷'
         block=re.search(r'K_POINTS\s+crystal\s*\n\s*(\d+)\s*\n(.*)',text,re.S|re.I)
-        points=[list(map(float,l.split())) for l in block.group(2).splitlines()[:int(block.group(1))]]
+        if epc_dense:
+            grid=list(map(int,re.search(r'K_POINTS\s+automatic\s*\n([^\n]+)',text,re.I).group(1).split()[:3]))
+            points=[[i/grid[0],j/grid[1],k/grid[2],1/math.prod(grid)] for i in range(grid[0]) for j in range(grid[1]) for k in range(grid[2])]
+        else:
+            points=[list(map(float,l.split())) for l in block.group(2).splitlines()[:int(block.group(1))]]
         bands=int(value('nbnd'))
         if mode=='duplicate_k':points[-1]=points[0]
         if mode=='extra_k':points += [[.125,.125,i/16,points[0][3]] for i in range(4)]
@@ -123,6 +128,7 @@ if kind=='pw':
         pseudo=pseudo.strip("'").replace("''", "'")
         entry=ET.SubElement(atomic_species,'species',name=name)
         ET.SubElement(entry,'pseudo_file').text=pseudo
+        ET.SubElement(entry,'mass').text=mass
         shutil.copyfile(Path(value('pseudo_dir', './'))/pseudo, save/pseudo)
     conv=ET.SubElement(output,'convergence_info');ET.SubElement(conv,'convergence_achieved').text='true'
     structure=ET.SubElement(output,'atomic_structure',nat=str(len(atoms)),alat=str(alat))
@@ -147,6 +153,9 @@ if kind=='pw':
         (save/('wfc'+str(i)+'.dat')).write_bytes(b'fixture-wfc')
     if mode=='missing_wfc' and nscf:(save/('wfc'+str(len(points))+'.dat')).unlink()
     ET.ElementTree(root).write(save/'data-file-schema.xml')
+    if epc_dense:
+        # 第 4 步共同电子输入的原生格式替身；数值仅供进程/I/O 契约。
+        (out/(prefix+'.a2Fsave')).write_text(' '.join(map(str,[bands,len(points)]+[.1]*(bands*len(points))+[0.]*(3*len(points))+[1/len(points)]*len(points)+grid+[1])))
     (save/'charge-density.dat').write_bytes(b'fixture-density')
     if not nscf:(out/'outside-save.wfc').write_bytes(b'fixture-outside-save-wfc')
     print('convergence has been achieved\n! total energy = -10.0 Ry\nJOB DONE.')
@@ -173,13 +182,19 @@ else:
         for index in indices:
             q=points[index-1]
             root=ET.Element('Root');geo=ET.SubElement(root,'GEOMETRY_INFO');ET.SubElement(geo,'NUMBER_OF_ATOMS').text=str(len(atoms));ET.SubElement(geo,'AT').text=s([v/alat for row in lattice for v in row])
-            for i,(name,xyz) in enumerate(atoms,1):ET.SubElement(geo,'ATOM.'+str(i),SPECIES=name,TAU=s([v/alat for v in xyz]))
+            species_list=list(xml.find('atomic_species'))
+            for t,entry in enumerate(species_list,1):
+                ET.SubElement(geo,'MASS.'+str(t)).text=entry.findtext('mass','28.0855')
+            for i,(name,xyz) in enumerate(atoms,1):ET.SubElement(geo,'ATOM.'+str(i),SPECIES=name,INDEX=str(next(t for t,e in enumerate(species_list,1) if e.attrib['name']==name)),TAU=s([v/alat for v in xyz]))
             ET.SubElement(root,'NUMBER_OF_Q').text='1'
             dyn=ET.SubElement(root,'DYNAMICAL_MAT_.1');ET.SubElement(dyn,'Q_POINT').text=s([.1,0,0] if mode=='wrong_q' else q)
             for i in range(1,len(atoms)+1):
                 for j in range(1,len(atoms)+1):ET.SubElement(dyn,'PHI.'+str(i)+'.'+str(j)).text='\n'+''.join('  0.0 0.0\n' for _ in range(9))+'    '
             freq=ET.SubElement(root,'FREQUENCIES_THZ_CMM1')
-            for i in range(1,modes+1):ET.SubElement(freq,'OMEGA.'+str(i)).text='1 100'
+            for i in range(1,modes+1):
+                ET.SubElement(freq,'OMEGA.'+str(i)).text=f'{100*.0299792458:.17e} 100'
+                vec=[0.]*(2*modes);vec[2*(i-1)]=1.
+                ET.SubElement(freq,'DISPLACEMENT.'+str(i)).text=s(vec)
             ET.ElementTree(root).write(prefix+'.dyn'+('' if is_coords else str(index))+'.xml')
             pat=ET.Element('Root');info=ET.SubElement(pat,'IRREPS_INFO');ET.SubElement(info,'QPOINT_NUMBER').text=str(index);ET.SubElement(info,'NUMBER_IRR_REP').text=str(modes)
             for m in range(modes):
@@ -192,6 +207,34 @@ else:
             data=struct.pack('<d',.001)*(8*modes*2)
             if mode=='truncated_dvscf':data=data[:-8]
             (dv_dir/(prefix+'.dvscf1')).write_bytes(data)
+            if value('electron_phonon')=='interpolated':
+                elph=Path('elph_dir');elph.mkdir(exist_ok=True)
+                ns=10;w2=(100/109737.3156816)**2;sigmas=[.02*(i+1) for i in range(ns)]
+                records=[f'{q[0]:14.6f}{q[1]:14.6f}{q[2]:14.6f}{ns:6d}{modes:6d}',s([w2]*modes)]
+                for sigma in sigmas:
+                    records += [f'     Gaussian Broadening: {sigma:7.3f} Ry, ngauss={0:4d}',f'     DOS ={1.:10.6f} states/spin/Ry/Unit Cell at Ef={1.:10.6f} eV']
+                    records += [f'     lambda({i:5d})={.2:8.4f}   gamma={1.:8.2f} GHz' for i in range(1,modes+1)]
+                (elph/f'elph.inp_lambda.{index}').write_text('\n'.join(records)+'\n')
+                masses={sp.attrib['name']:float(sp.findtext('mass','28.0855')) for sp in xml.find('atomic_species')}
+                # 这里只构造自洽的 I/O 矩阵；真实物理验收使用原生 MgB2。
+                atomic_masses=[]
+                for name,_ in atoms:
+                    atomic_masses.append(masses[name])
+                stars=1 if all(abs(v)<1e-9 for v in q) else math.prod(grid if not is_coords else [2,2,2])-1
+                for isig,sigma in enumerate(sigmas,51):
+                    rows=[f'{sigma} {1/13.605693122994} 1.0',str(stars)]
+                    for _ in range(stars):
+                        rows += ['', 'Dynamical Matrix in cartesian axes','',f'q = ( {q[0]} {q[1]} {q[2]} )','']
+                        for a in range(len(atoms)):
+                            for b in range(len(atoms)):
+                                rows.append(f'{a+1} {b+1}')
+                                for i in range(3):
+                                    values=[]
+                                    for j in range(3):
+                                        g=2*.2*w2*atomic_masses[a]*(1.66053906660e-27/9.1093837015e-31/2) if a==b and i==j else 0.
+                                        values += [g,0.]
+                                    rows.append(' '.join(f'{v:.8f}' for v in values))
+                    (elph/f'a2Fq2r.{isig}.{index}').write_text('\n'.join(rows)+'\n')
     # 修改独立副本，测试必须证明快照与其他任务保存树没有被更改。
     (save/'stage-local-marker').write_text(str(Path.cwd()))
     print('JOB DONE.')

@@ -19,7 +19,7 @@ flowchart TD
         S1["1 SCF：自洽电子结构"] --> S2["2 NSCF：完整均匀电子网格"]
         S1 --> S3["3 QE 电子参考：路径能带、DOS 与元素投影"]
         S2 --> S3
-        S1 --> S4["4 PH：响应数据、q2r、matdyn 与 QE 声子图"]
+        S1 --> S4["4 PH／QE EPC：响应、声子图、原生 Tc 与元素贡献"]
     end
     subgraph W["epw_wannier：第 5～6 阶段"]
         S5["5 Wannier：拟合、电子能带与 DOS 对比"]
@@ -36,6 +36,8 @@ flowchart TD
     S6 --> S7
 ```
 
+第 4 步的共同电子任务属于本阶段，不要求先执行独立第 2 步。新算 PH 和 EPC 同次执行，正式 `save/` 与 EPC 归集分别持有交付；旧 PH 从正式资料仅补缺失 EPC。Tc 或元素投影的适用性错误保留声子交付，第 6 步继续只依赖既有 PH 资料。μ* 参数组及其重绘不改变 PH 科学身份，详见 [第 4 步当前功能](README.md#第-4-步经典-qe-epctc-与元素贡献0082)。
+
 第 5 步不依赖声子；第 6 步不读取第 5 步电子曲线，也不生成电子声子四面板总览。
 第 8 步 iso 谱路线可以仅取已有 α²F，不要求回查第 1～6 步；各向异性需要细矩阵。
 图中箭头表达数据依赖，不代表自动提交或自动补齐前序阶段。
@@ -45,7 +47,7 @@ flowchart TD
 | 1 SCF | 无前序阶段 | 电子自洽、保存 XML 与逐带范围诊断 | 单原生任务 |
 | 2 NSCF | 1 | 完整均匀点表、电子态与逐带范围诊断 | 单原生任务 |
 | 3 QE 电子参考 | 1（路径 PW）、2（DOS／投影） | PW 路径、bands、DOS／PDOS、电子组合图 | 单阶段分配自动后处理与出图 |
-| 4 PH | 1 | 所选 nosplit／coords／index 响应、save、力常数与声子图 | 单阶段分配推进本阶段子任务 |
+| 4 PH／QE EPC | 1 | 所选模式的响应、save、实体 EPC、原生 Tc 与元素贡献图 | nosplit 单阶段；index／coords 独立 q 与 collect |
 | 5 Wannier | 2；电子对比另取 3 | 原生拟合、内嵌能带与 postw90 DOS、电子对比图 | 单阶段分配自动核验与出图 |
 | 6 粗网格 EPC | 2、4、5 | 粗耦合模型、实空间衰减、声子谱与 TDOS 对比 | 单阶段分配自动核验与出图 |
 | 7 细网格 EPC | 6 | 按参数组输出矩阵、α²F 和 λ | 原生任务，结束后公开命令核验推进 |
@@ -67,7 +69,10 @@ flowchart TD
     ├── 2.qe-nscf/
     ├── 3.qe-electronic/
     ├── 4.qe-phonon-<模式>/          # nosplit、coords、index 三选一
-    │   └── save/                   # 归集给 EPW 的声子响应数据
+    │   ├── save/                   # 归集给 EPW 的声子响应数据
+    │   ├── epc-electrons/          # 一次共同电子输入和 a2Fsave
+    │   ├── elph_dir/               # 独立逐点 EPC 与元素权重
+    │   └── tc/mu<值>/              # 相对链接和各自原生 λ／Tc 输出
     ├── 5.epw-wannier/
     ├── 6.epw-coarse/
     │   ├── comparison-native/      # 现有模型的声子插值比较
@@ -96,6 +101,10 @@ graph LR
     A --> C["3 路径 PW／能带"]
     B --> D["3 DOS／元素 PDOS"]
     A --> E["4 PH 响应与 save"]
+    A --> DE["4 共同电子输入与 a2Fsave"]
+    DE --> EPC["4 逐点 EPC 与同源元素权重"]
+    E --> EPC
+    EPC --> TC["4 原生 lambda.x 各 μ* 与元素图"]
     E --> Q["4 q2r／matdyn 频率与 DOS"]
     B --> W["5 ukk／mmn／bvec 与 Wannier 模型"]
     C -. "电子图" .-> P["5 内嵌能带／postw90 DOS 对比"]

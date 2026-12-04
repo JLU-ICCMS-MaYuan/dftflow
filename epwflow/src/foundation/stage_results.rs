@@ -396,7 +396,8 @@ pub fn redraw(results: &Path) -> Result<PathBuf> {
                 count+=1;
             } else if path.to_string_lossy().ends_with(".plot.json") {
                 let data:Value=store::read(&path)?;
-                if data["kind"]=="Decay" {crate::delivery::decay::redraw(path.parent().unwrap())?;}
+                if path.file_name().is_some_and(|n|n=="qe-epc.plot.json") {crate::qe_data::epc_plot::redraw(&path,&["png".into(),"svg".into(),"pdf".into()])?;}
+                else if data["kind"]=="Decay" {crate::delivery::decay::redraw(path.parent().unwrap())?;}
                 else if data["kind"]=="Combined" {super::combined_plot::redraw(&path)?;}
                 else if data["kind"]=="PhononDispersion" {crate::interpolation::phonon_comparison::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
                 else if data["kind"]=="PhononDos" {crate::interpolation::fine_phdos::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
@@ -479,7 +480,8 @@ pub fn redraw(results: &Path) -> Result<PathBuf> {
             if f.relative_path.to_string_lossy().ends_with(".plot.json") {
                 let path = dir.join(f.relative_path);
                 let data: Value = store::read(&path)?;
-                if data["kind"] == "Combined" { super::combined_plot::redraw(&path)?; }
+                if path.file_name().is_some_and(|n|n=="qe-epc.plot.json") {crate::qe_data::epc_plot::redraw(&path,&["png".into(),"svg".into(),"pdf".into()])?;}
+                else if data["kind"] == "Combined" { super::combined_plot::redraw(&path)?; }
                 else if data["kind"]=="PhononDispersion" {crate::interpolation::phonon_comparison::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
                 else if data["kind"]=="PhononDos" {crate::interpolation::fine_phdos::redraw_saved(&path,&[qf_config::PlotFormat::Png,qf_config::PlotFormat::Svg,qf_config::PlotFormat::Pdf])?;}
                 else { super::workspace_plot::redraw(&path)?; }
