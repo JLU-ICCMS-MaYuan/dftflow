@@ -57,7 +57,9 @@ reuse: 6.epw-coarse
 
 编号只扫描参数目录，日志／任务号文件不参与。新增不同参数组保留旧组数据；同组重复查找返回同一目录，不新增自动参数扫描。
 
-细矩阵归集兼容旧顶层 `restart.fmt`／`npool` 和 EPW 6.1 单 image 的 `<prefix>.ephmat/restart_0.fmt`。新格式从原生重启记录读取池数，无需伪造旧文件；两者都保留选择 q 点、分片覆盖、写入计数、字节数和非有限数检查。
+细网格归集检查原生计算日志，并读取实际用于结果的电子态、声子频率和谱。超导准备按目录中的分片路径建立链接。旧版实际存在的 npool 照常交接。Rust 不读取重启计数，也不检查分片集合、文件头、大小和正文数值。
+
+粗网格 epmatwp、声子 dvscf 及 Wannier 的 mmn、bvec 等原生交接文件按 [0067](../../specs/0067-unchecked-density-wavefunctions/spec.md) 处理。除实际复制、建立链接和原生程序读取外，这些载荷不参与额外完整性核验。
 
 当前第 8 步以 `ep_coupling=false`、`elph=false` 直接执行 Eliashberg 求解，不进入粗模型的 WS 重启检查，因此无需 `wigner.fmt`。
 

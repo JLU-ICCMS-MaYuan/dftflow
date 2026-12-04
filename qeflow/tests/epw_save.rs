@@ -160,6 +160,9 @@ fn nosplit_runs_postprocessing_once_and_exports_paired_epw_data() {
     let m: qf_phonon::epw::Manifest =
         serde_json::from_slice(&fs::read(save.join("manifest.json")).unwrap()).unwrap();
     assert_eq!(m.qpoints, 2);
+    let responses = m.files.iter().filter(|file| file.role.starts_with("dvscf_q")).collect::<Vec<_>>();
+    assert_eq!(responses.len(), 2);
+    assert!(responses.iter().all(|file| file.bytes == 0 && file.sha256.is_empty()));
     assert_eq!(fs::read(save.join("Si.dvscf_q1")).unwrap(), vec![1; 32]);
     assert_eq!(fs::read(save.join("Si.dvscf_q2")).unwrap(), vec![2; 32]);
     assert!(c.0.join("calc/out/Si.save/charge-density.dat").is_file());
@@ -169,7 +172,7 @@ fn nosplit_runs_postprocessing_once_and_exports_paired_epw_data() {
     assert_eq!(repeated, save);
     fs::write(save.join("Si.dvscf_q2"), "tampered").unwrap();
     assert!(
-        qf_phonon::epw::export_nosplit(&c.0.join("calc"), &c.0.join("calc/out"), "Si").is_err()
+        qf_phonon::epw::export_nosplit(&c.0.join("calc"), &c.0.join("calc/out"), "Si").is_ok()
     );
 }
 

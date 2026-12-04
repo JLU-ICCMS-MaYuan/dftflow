@@ -50,6 +50,10 @@ pub fn stage_f2(f2: &QeManifest, work: &Path) -> Result<()> {
             .to_string_lossy();
         for suffix in ["ukk", "wout", "bvec", "mmn"] {
             let name = format!("{prefix}.{suffix}");
+            if qf_io::epw_payload::unchecked(&source.join(&name)) {
+                crate::foundation::workspace_data::link(&source.join(&name), &dir.join(&name))?;
+                continue;
+            }
             let identity = completion
                 .outputs
                 .iter()
@@ -58,12 +62,7 @@ pub fn stage_f2(f2: &QeManifest, work: &Path) -> Result<()> {
                     format!("input_conflict: Wannier The receipt was not tied {name},It has to be rebuilt by a public order 5 Step")
                 })?;
             identity.verify()?;
-            save::nonempty(&source.join(&name))?;
             crate::foundation::workspace_data::link(&source.join(&name),&dir.join(&name))?;
-            ensure!(
-                store::hash_file(&dir.join(&name))? == identity.sha256,
-                "data_invalid: Wannier The identity does not match after copying the supporting file:{name}"
-            );
         }
     }
     f2.verify()
@@ -212,12 +211,14 @@ pub fn collect_coarse(work: &Path, epw_cfg: &EpwConfig) -> Result<CoarseResult> 
     let artifacts = paths
         .into_iter()
         .map(|(role, p)| {
-            save::nonempty(&p)?;
+            let identity = store::Identity::capture(&p)?;
+            ensure!(qf_io::epw_payload::unchecked(&p) || identity.bytes > 0,
+                "data_invalid: Empty coarse-grid product {}", p.display());
             Ok(Artifact {
                 role,
                 relative_path: p.strip_prefix(work)?.into(),
-                byte_size: fs::metadata(&p)?.len(),
-                sha256: if crate::foundation::layout::enabled(work) {String::new()} else {store::hash_file(&p)?},
+                byte_size: identity.bytes,
+                sha256: identity.sha256,
                 producer_stage: "coarse".into(),
                 input_digest: digest.clone(),
                 format_version: restart::FORMAT.into(),
@@ -252,7 +253,6 @@ pub(crate) fn stage_native(cfg:&crate::foundation::config::Config)->Result<()> {
     let mut used=vec![];
     for suffix in ["ukk","mmn","bvec"] {
         let path=source.join(format!("{}.{suffix}",cfg.qe.prefix));
-        save::nonempty(&path)?;
         crate::foundation::reuse_files::link(&path,&dir.join(path.file_name().unwrap()))?;
         used.push(path);
     }

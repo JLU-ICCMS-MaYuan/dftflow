@@ -210,7 +210,7 @@ pub fn phonon_inputs(cfg: &super::config::Config) -> Result<Vec<PathBuf>> {
             point.global_index
         )));
     }
-    for path in &paths {
+    for path in paths.iter().filter(|path| !qf_io::epw_payload::unchecked(path)) {
         crate::qe_data::save::nonempty(path)?;
     }
     Ok(paths)
@@ -233,19 +233,8 @@ pub fn check_inputs(cfg: &super::config::Config, step: super::stages::Step) -> R
         Step::Electronic => vec![scf(), nscf()],
         Step::Wannier => vec![nscf()],
         Step::Coarse => {
-            let mut files = vec![nscf()];
-            for suffix in ["ukk", "mmn", "bvec"] {
-                files.push(
-                    Step::Wannier
-                        .directory(cfg)
-                        .join(format!("{}.{suffix}", cfg.qe.prefix)),
-                );
-            }
-            for path in &files {
-                crate::qe_data::save::nonempty(path)?;
-            }
-            files.extend(phonon_inputs(cfg)?);
-            files
+            phonon_inputs(cfg)?;
+            vec![nscf()]
         }
         Step::Fine | Step::Superconductivity | Step::PathCoupling => Vec::new(),
     };

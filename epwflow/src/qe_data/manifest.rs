@@ -162,7 +162,7 @@ impl QeManifest {
             ensure!(!a.relative_path.is_absolute()
                 && a.relative_path.components().all(|c| matches!(c, std::path::Component::Normal(_))),
                 "data_invalid: QE Path Invalid");
-            if qf_io::qe_payload::unchecked(&a.relative_path) { continue; }
+            if qf_io::qe_payload::unchecked(&a.relative_path) || qf_io::epw_payload::unchecked(&a.relative_path) { continue; }
             ensure!(roles.insert(&a.role), "data_invalid: QE Repetition");
             let p = root.join(&a.relative_path);
             ensure!(
@@ -182,7 +182,7 @@ impl QeManifest {
             );
         }
         for q in &self.qpoints {
-            for role in ["dyn", "patterns", "dvscf"] {
+            for role in ["dyn", "patterns"] {
                 ensure!(
                     roles.contains(&format!("{role}_q{}", q.global_index)),
                     "data_invalid: QE Missing q Role"

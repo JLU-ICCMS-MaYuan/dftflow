@@ -646,13 +646,6 @@ fn run_wannier(cfg: &Config, qe: &QeSettings) -> Result<()> {
         )?;
         epw.check_native_windows(&fs::read_to_string(dir.join(format!("{prefix}.wout")))?)?;
         validate_ukk(&dir.join(format!("{prefix}.ukk")), cfg)?;
-        interpolation::restart::velocity_files(
-            &dir,
-            prefix,
-            s.kpoints.len(),
-            cfg.qe.nscf.nbnd as usize - cfg.wannier.exclude_bands.len(),
-        )?;
-
         super::workspace_data::release_electronic_work(cfg,&dir)?;
         Ok(())
     });
@@ -665,45 +658,14 @@ fn run_wannier(cfg: &Config, qe: &QeSettings) -> Result<()> {
 }
 
 pub fn validate_ukk(path: &Path, cfg: &Config) -> Result<()> {
-    let (points, kept) =
-        interpolation::restart::manifold_dimensions(path, cfg.wannier.num_wann as usize)?;
-    ensure!(
-        points
-            == cfg
-                .qe
-                .nscf
-                .k_grid
-                .iter()
-                .map(|&n| n as usize)
-                .product::<usize>(),
-        "input_conflict: ukk k Points and Current NSCF It's incompatible"
-    );
+    let (excluded, kept) = interpolation::restart::manifold_mapping(path)?;
+
     let expected = (1..=cfg.qe.nscf.nbnd as usize)
         .filter(|n| !cfg.wannier.exclude_bands.contains(&(*n as u32)))
         .collect::<Vec<_>>();
-    ensure!(
-        kept == expected,
-        "input_conflict: ukk Disclose Belt is incompatible with the current configuration"
-    );
-    let raw = fs::read_to_string(path)?;
-    let first = raw
-        .lines()
-        .next()
-        .context("data_invalid: Empty ukk")?
-        .split_whitespace()
-        .map(str::parse::<usize>)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    ensure!(
-        first.len() == 2
-            && first[0] > 0
-            && first[0] <= cfg.qe.nscf.nbnd as usize
-            && first[1] <= cfg.qe.nscf.nbnd as usize,
-        "data_invalid: ukk It's not compatible with space"
-    );
-    ensure!(
-        raw.lines().count() > cfg.wannier.num_wann as usize,
-        "data_invalid: ukk Data incomplete"
-    );
+    ensure!(kept == expected && excluded <= cfg.qe.nscf.nbnd as usize
+        && kept.len() >= cfg.wannier.num_wann as usize,
+        "input_conflict: ukk band mapping is incompatible with the current configuration");
     Ok(())
 }
 
@@ -1017,14 +979,6 @@ pub fn validate(cfg: &Config, step: Step) -> Result<()> {
             ensure!(result.converged, "data_invalid: Wannier Unrecovered");
             validate_ukk(&dir.join(format!("{}.ukk", cfg.qe.prefix)), cfg)
                 .context("data_invalid: Wannier UKK Format Invalid")?;
-            save::nonempty(&dir.join(format!("{}.chk", cfg.qe.prefix)))?;
-            let (points,_)=interpolation::restart::manifold_dimensions(&dir.join(format!("{}.ukk",cfg.qe.prefix)),cfg.wannier.num_wann as usize)?;
-            interpolation::restart::velocity_files(
-                &dir,
-                &cfg.qe.prefix,
-                points,
-                cfg.qe.nscf.nbnd as usize - cfg.wannier.exclude_bands.len(),
-            )?;
         }
         Step::Coarse => {
             interpolation::scheduler::verify_coarse(cfg, &cfg.work_dir)?;

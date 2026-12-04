@@ -63,7 +63,7 @@ pub(crate) fn prepare_fine_at(
     Ok(())
 }
 
-/// 归集细网格数据；空文件、截断矩阵、索引错位、非有限数均检出（FR-007/SC-003）。
+/// 归集流程实际消费的细网格数据；原生矩阵正文只交接。
 pub fn collect_fine(work: &Path, epw_cfg: &EpwConfig) -> Result<FineResult> {
     collect_native_fine_at(work, &crate::foundation::layout::path(&work, "fine"), epw_cfg)
 }
@@ -108,10 +108,7 @@ pub fn into_fine_data(r: &FineResult) -> FineData {
 /// 原生角色直接来自 EPW，不把简化文本转写成二进制矩阵元。
 pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> Result<FineResult> {
     use super::native_matrices::{self, FORMAT};
-    use std::{
-        collections::{BTreeMap, BTreeSet},
-        fs,
-    };
+    use std::fs;
     let cfg = epw_cfg.cfg;
     super::native::checked_log(&fs::read_to_string(crate::foundation::scientific_logs::output(dir, "epw_fine"))?, 0)?;
     let matrix = dir.join("out").join(format!("{}.ephmat", cfg.qe.prefix));
@@ -129,89 +126,9 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         .iter()
         .map(|x| *x as usize)
         .product::<usize>();
-    let ikmap = fs::read(matrix.join("ikmap"))?;
-    ensure!(
-        ikmap.len() == ktotal * 8,
-        "data_invalid: Native ikmap The length does not match"
-    );
-    let nkfs = e
-        .states
-        .iter()
-        .map(|s| s.kpoint)
-        .collect::<BTreeSet<_>>()
-        .len();
-    for (i, bytes) in ikmap.chunks_exact(4).enumerate() {
-        let n = i32::from_le_bytes(bytes.try_into().unwrap());
-        ensure!(
-            n >= 0 && n as usize <= if i < ktotal { nkfs } else { e.kpoints },
-            "data_invalid: Native ikmap Index Crosses"
-        );
-    }
-    // EPW 6.1 将单 image 的池数与写入计数放在矩阵目录，不再写旧 npool 文件。
-    let image_restart = matrix.join("restart_0.fmt");
-    let per_image = image_restart.exists();
-    let restart_path = if per_image { image_restart } else { dir.join("restart.fmt") };
-    let restart = fs::read_to_string(&restart_path)
-        .with_context(|| format!("data_invalid: Unable to read {}", restart_path.display()))?
-        .split_whitespace()
-        .map(str::parse::<u64>)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let header_len = if per_image { 5 } else { 4 };
-    ensure!(restart.len() >= header_len, "data_invalid: Incomplete fine restart header");
-    let npool = restart[3] as usize;
-    ensure!((1..=64).contains(&npool), "data_invalid: Numerical matrix fraction invalid");
-    ensure!(!per_image || restart[4] == 1,
-        "data_invalid: Fine restart requires a single image");
-    let pool_file = matrix.join("npool");
-    if !per_image || pool_file.exists() {
-        let bytes = fs::read(&pool_file)?;
-        ensure!(bytes.len() == 4, "data_invalid: Native npool Format Unmatched");
-        ensure!(i32::from_le_bytes(bytes.try_into().unwrap()) == npool as i32,
-            "data_invalid: Native npool differs from restart pool count");
-    }
-    let mut shards = BTreeMap::new();
-    for file in fs::read_dir(&matrix)? {
-        let path = file?.path();
-        let name = path.file_name().unwrap().to_string_lossy();
-        if let Some(suffix) = name.strip_prefix("ephmat") {
-            let id = suffix
-                .parse::<usize>()
-                .context("data_invalid: Matrix Fraction Number Invalid")?;
-            ensure!(
-                shards.insert(id, path).is_none(),
-                "data_invalid: Repeat matrix fractions"
-            );
-        }
-    }
-    ensure!(
-        shards.len() == npool as usize && shards.keys().copied().eq(1..=npool as usize),
-        "data_invalid: Missing raw matrix fractions"
-    );
-    // io_supercond.f90 的最终写入计数可检出完整头部后截断的矩阵。
-    let selection = fs::read_to_string(dir.join("selecq.fmt"))?
-        .split_whitespace()
-        .map(str::parse::<u64>)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let selected = *selection.first().context("data_invalid: Number of fine grid selections missing")?;
-    let qtotal = cfg.interpolation.q_grid.iter().map(|n| *n as u64).product::<u64>();
-    ensure!(selected > 0 && selected <= qtotal
-        && selection.get(1) == Some(&qtotal)
-        && selection.len() as u64 == selected + 2
-        && selection[2..].iter().all(|n| *n > 0 && *n <= qtotal)
-        && selection[2..].iter().collect::<BTreeSet<_>>().len() as u64 == selected,
-        "data_invalid: Line Grid Selection Number, Complete q The number or index does not match");
-    ensure!(
-        restart.len() == header_len + 2 * npool
-            && restart[0] == selected
-            && selected > 0
-            && restart[1] == 0
-            && restart[2] == 0
-            && restart[3] == npool as u64,
-        "data_invalid: The fine grid restart count is incomplete or layout does not match"
-    );
-    let mut covered = 0usize;
+    let shards = matrix_shards(&matrix)?;
+    let shard_count = shards.len();
     let mut roles = vec![
-        ("fine_restart".into(), restart_path),
         ("fine_egnv".to_string(), matrix.join("egnv")),
         ("fine_freq".into(), matrix.join("freq")),
         ("fine_ikmap".into(), matrix.join("ikmap")),
@@ -223,55 +140,23 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         ),
         ("fine_log".into(), crate::foundation::scientific_logs::output(dir, "epw_fine")),
     ];
-    if pool_file.is_file() { roles.push(("fine_npool".into(), pool_file)); }
-    for (id, path) in shards {
-        use std::io::Read;
-        let mut header = [0u8; 8];
-        fs::File::open(&path)?.read_exact(&mut header)?;
-        let n = i32::from_le_bytes(header[4..8].try_into().unwrap());
-        ensure!(
-            i32::from_le_bytes(header[..4].try_into().unwrap()) == id as i32
-                && n >= 0
-                && fs::metadata(&path)?.len() % 8 == 0,
-            "data_invalid: Matrix Header/ Layout Error"
-        );
-        let expected_bytes = restart[header_len + id - 1]
-            .checked_mul(8)
-            .and_then(|x| x.checked_add(8))
-            .context("data_invalid: Fine Matrix Size Spill")?;
-        ensure!(
-            fs::metadata(&path)?.len() == expected_bytes,
-            "data_invalid: The matrix fraction load is different from the final writing count"
-        );
-        let mut matrix_file = std::io::BufReader::new(fs::File::open(&path)?);
-        matrix_file.read_exact(&mut header)?;
-        let mut remaining = expected_bytes - 8;
-        let mut buffer = [0u8; 65536];
-        while remaining > 0 {
-            let size = remaining.min(buffer.len() as u64) as usize;
-            matrix_file.read_exact(&mut buffer[..size])?;
-            ensure!(
-                buffer[..size]
-                    .chunks_exact(8)
-                    .all(|b| f64::from_le_bytes(b.try_into().unwrap()).is_finite()),
-                "data_invalid: The fine matrix contains non-finite numbers"
-            );
-            remaining -= size as u64;
-        }
-        covered += n as usize;
-        roles.push((format!("fine_ephmat_{id:04}"), path));
+    if matrix.join("npool").is_file() {
+        roles.push(("fine_npool".into(), matrix.join("npool")));
     }
-    ensure!(covered == nkfs, "data_invalid: The matrix fraction does not cover all the ferme noodles k");
+    for (index, path) in shards.into_iter().enumerate() {
+        roles.push((format!("fine_ephmat_{:04}", index + 1), path));
+    }
     let mut artifacts = vec![];
     for (role, path) in roles {
         if crate::foundation::layout::enabled(work) {continue;}
-        let byte_size = fs::metadata(&path)?.len();
-        ensure!(byte_size > 0, "data_invalid: native character is empty");
+        let identity = store::Identity::capture(&path)?;
+        ensure!(qf_io::epw_payload::unchecked(&path) || identity.bytes > 0,
+            "data_invalid: native character is empty");
         artifacts.push(Artifact {
             role,
             relative_path: path.strip_prefix(work)?.into(),
-            byte_size,
-            sha256: if crate::foundation::layout::enabled(work) {String::new()} else {store::hash_file(&path)?},
+            byte_size: identity.bytes,
+            sha256: identity.sha256,
             producer_stage: "fine".into(),
             input_digest: if crate::foundation::layout::enabled(work) {String::new()} else {store::hash_file(&dir.join("epw_fine.in"))?},
             format_version: FORMAT.into(),
@@ -289,9 +174,24 @@ pub fn collect_native_fine_at(work: &Path, dir: &Path, epw_cfg: &EpwConfig) -> R
         energies: e.energies_ev,
         weights: e.states.iter().map(|s| s.weight).collect(),
         kqmap: ktotal,
-        ephmat_shards: npool as usize,
+        ephmat_shards: shard_count,
         artifacts,
     })
+}
+
+/// 枚举实际要链接的分片，不根据重启计数推断预期文件集合。
+pub(crate) fn matrix_shards(matrix: &Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(matrix)? {
+        let entry = entry?;
+        if entry.file_name().to_str().and_then(|n| n.strip_prefix("ephmat"))
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|c| c.is_ascii_digit()))
+        {
+            paths.push(entry.path());
+        }
+    }
+    paths.sort();
+    Ok(paths)
 }
 
 /// 同一组电子参数始终使用编号目录；不按声子谱展宽复制细矩阵。

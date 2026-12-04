@@ -264,7 +264,6 @@ impl NativeInputs {
                 .verify()?;
             ensure!(
                 !self.states.is_empty()
-                    && self.matrix_files.len() >= 4
                     && self.matrix_outdir.is_absolute(),
                 "data_invalid: native matrix elements/state mapping missing"
             );

@@ -23,11 +23,12 @@ pub fn load(cfg: &Config) -> Result<QeManifest> {
     native_ph::control(&control, &qpoints)?;
     let mut artifacts = Vec::new();
     let mut add = |role: String, path: std::path::PathBuf, stage: &str| -> Result<()> {
+        let identity = store::Identity::capture(&path)?;
         artifacts.push(Artifact {
             role,
             relative_path: path.strip_prefix(root)?.into(),
-            byte_size: std::fs::metadata(&path)?.len(),
-            sha256: store::hash_file(&path)?,
+            byte_size: identity.bytes,
+            sha256: identity.sha256,
             producer_stage: stage.into(),
             input_digest: String::new(),
             format_version: native_ph::FORMAT.into(),

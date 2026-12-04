@@ -52,7 +52,6 @@ pub fn collect(
             &r.dyn_file,
             &r.patterns,
             &r.control_metadata,
-            r.dvscf.as_ref().unwrap(),
         ] {
             if !crate::foundation::layout::enabled(work) {source_checks.insert(p.clone(), store::hash_file(p)?);}
         }
@@ -125,11 +124,12 @@ pub fn collect(
     let mut unique = BTreeSet::new();
     for (role, p) in paths {
         ensure!(unique.insert(p.clone()), "data_invalid: PH Role Path Conflict");
+        let identity = store::Identity::capture(&p)?;
         artifacts.push(Artifact {
             role,
             relative_path: p.strip_prefix(work)?.into(),
-            byte_size: fs::metadata(&p)?.len(),
-            sha256: store::hash_file(&p)?,
+            byte_size: identity.bytes,
+            sha256: identity.sha256,
             producer_stage: "phonon".into(),
             input_digest: String::new(),
             format_version: native_ph::FORMAT.into(),
@@ -150,7 +150,7 @@ pub fn collect(
 
 /// 部分导入可恢复；存在的目标必须逐字相同，不覆盖损坏或冲突证据。
 pub(crate) fn independent_copy(source: &Path, target: &Path) -> Result<()> {
-    if target.ancestors().any(crate::foundation::layout::enabled) {
+    if qf_io::epw_payload::unchecked(source) || target.ancestors().any(crate::foundation::layout::enabled) {
         ensure!(!fs::symlink_metadata(target).is_ok_and(|m|m.file_type().is_symlink()),"input_conflict: PH destination must be independent, not a link {}",target.display());
         if source!=target {fs::copy(source,target).with_context(||format!("execution_failed: copy {}",source.display()))?;}
         return Ok(());

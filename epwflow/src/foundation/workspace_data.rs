@@ -14,6 +14,9 @@ pub fn relative(from: &Path, target: &Path) -> Result<PathBuf> {
     Ok(result)
 }
 pub fn link(source: &Path, target: &Path) -> Result<()> {
+    if qf_io::epw_payload::unchecked(source) {
+        return super::reuse_files::link(source, target);
+    }
     let source = fs::canonicalize(source).with_context(||format!("data_invalid: missing shared source {}",source.display()))?;
     let parent = target.parent().context("configuration: link needs parent")?;
     fs::create_dir_all(parent)?;

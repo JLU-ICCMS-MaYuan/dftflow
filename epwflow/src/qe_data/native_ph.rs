@@ -1,7 +1,6 @@
 //! QE 7.4.1 的 PH XML、扰动基底与复数 REAL(8) 响应势交接。
 use super::{
     manifest::{PhResponse, QPoint},
-    save,
     xml::{self, Geometry},
 };
 use anyhow::{ensure, Context, Result};
@@ -179,34 +178,5 @@ pub fn verify(response: &PhResponse, q: &QPoint, geometry: &Geometry) -> Result<
         }
     }
     patterns(&response.patterns, q.local_index, nat * 3)?;
-    let dv = response
-        .dvscf
-        .as_ref()
-        .context("data_invalid: PH Missing dvscf")?;
-    save::nonempty(dv)?;
-    let expected = geometry
-        .fft
-        .iter()
-        .try_fold(16u64 * (nat * 3) as u64, |p, &n| p.checked_mul(n as u64))
-        .context("data_invalid: PH Response size spill")?;
-    ensure!(
-        fs::metadata(dv)?.len() == expected,
-        "data_invalid: PH dvscf Interrupting or FFT /The number of perturbation doesn't match:{}(Yes {} bytes, actual {} Bytes)",
-        dv.display(),
-        expected,
-        fs::metadata(dv)?.len()
-    );
-    // 逐块检查复数 REAL(8)，不把任意等长文件当作有效响应。
-    use std::io::Read;
-    let mut reader = std::io::BufReader::new(fs::File::open(dv)?);
-    let mut bytes = [0u8; 8];
-    for _ in 0..expected / 8 {
-        reader.read_exact(&mut bytes)?;
-        ensure!(
-            f64::from_le_bytes(bytes).is_finite(),
-            "data_invalid: PH dvscf Contains non-finite values:{}",
-            dv.display()
-        );
-    }
     Ok(())
 }

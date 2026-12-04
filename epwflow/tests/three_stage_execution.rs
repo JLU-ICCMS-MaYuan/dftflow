@@ -1735,20 +1735,25 @@ fn reuse_0052_fine_without_wigner_supports_older_native_reader() {
 }
 
 #[test]
-fn reuse_0052_fine_accepts_epw_61_restart_and_rejects_invalid_layouts() {
-    for (mode, valid) in [("fine-61",true),("fine-61-truncated",false),("fine-61-pools",false),("fine-61-images",false)] {
+fn reuse_0052_fine_hands_off_epw_61_without_inspecting_restart_or_payload() {
+    for mode in ["fine-61", "fine-61-truncated", "fine-61-pools", "fine-61-images", "fine-61-missing"] {
         let c=Case::numbered();reuse_0052_seed_coarse(&c);c.accounting(Some(201));
         c.numbered_change(|cfg| {cfg.superconductivity.task=config::SuperconductivityTask::Gap;cfg.superconductivity.mode=config::Mode::Aniso;cfg.superconductivity.iso=None;cfg.superconductivity.aniso=None;});
         fs::write(c.root.join("epw-failure"),mode).unwrap();
         let out=c.numbered_cli(2,&["--stage","fine","--skip-plot","-r"],Some(201),mode);
-        if valid {
-            success(out);
+        success(out);
+        {
             let cfg=config::Config::load(&c.root.join("input.toml")).unwrap();
             let source=epwflow::superconductivity::source::selected(&cfg).unwrap();
-            assert_eq!(source.matrix_files.len(),4);
+            source.verify(config::Mode::Aniso).unwrap();
+            assert_eq!(source.matrix_files.len(), if mode == "fine-61-missing" { 3 } else { 4 });
             assert!(source.matrix_files.iter().all(|f| f.path.file_name().unwrap()!="npool"));
             let fine=epwflow::interpolation::fine::directory(&cfg).unwrap();
             assert!(!fine.join("scf.dos").exists() && !fine.join("out/scf.dos").exists());
+            if mode == "fine-61-missing" {
+                assert!(!fine.join("out/scf.ephmat/ephmat1").exists());
+                continue;
+            }
             let before=c.calls().1;
             success(c.numbered_cli(2,&["--stage","superconductivity","-r"],Some(201),"fine-61-solver"));
             assert_eq!(before,c.calls().1,"solver must reuse fine matrices");
@@ -1757,9 +1762,6 @@ fn reuse_0052_fine_accepts_epw_61_restart_and_rejects_invalid_layouts() {
                 .join(epwflow::superconductivity::batch::directory_name(&cfg,config::Mode::Aniso));
             assert!(!dir.join("out/scf.ephmat/npool").exists());
             assert!(!dir.join("wigner.fmt").exists());
-        } else {
-            assert!(!out.status.success(),"{mode} must reject incomplete or incompatible matrices");
-            assert!(String::from_utf8_lossy(&out.stderr).contains("data_invalid:"),"{mode}");
         }
         assert!(c.calls().0.is_empty(),"must not recalculate QE upstream");
     }

@@ -315,27 +315,31 @@ fn native_windows_require_bound_fermi_and_reject_fortran_truncation() {
 }
 
 #[test]
-fn native_velocity_dependencies_validate_grid_overlap_and_finite_records() {
-    use epwflow::{foundation::store, interpolation::restart};
-    let dir = std::env::temp_dir().join(format!("velocity-{}", store::token()));
-    fs::create_dir(&dir).unwrap();
-    let bvec = dir.join("seed.bvec");
-    let mmn = dir.join("seed.mmn");
-    fs::write(&bvec, "native header\n2 1\n1 0 0 1\n1 0 0 1\n").unwrap();
-    fs::write(&mmn, "(0,0)\n".repeat(8)).unwrap();
-    restart::velocity_files(&dir, "seed", 2, 2).unwrap();
-    assert!(restart::velocity_files(&dir, "seed", 3, 2).is_err());
-    assert!(restart::velocity_files(&dir, "seed", 2, 3).is_err());
-    fs::write(&mmn, "(0,0)\n".repeat(7)).unwrap();
-    assert!(restart::velocity_files(&dir, "seed", 2, 2).is_err());
-    fs::write(&mmn, "(0,0)\n".repeat(9)).unwrap();
-    assert!(restart::velocity_files(&dir, "seed", 2, 2).is_err());
-    fs::write(&mmn, "(NaN,0)\n".repeat(8)).unwrap();
-    assert!(restart::velocity_files(&dir, "seed", 2, 2).is_err());
-    fs::write(&mmn, "(0,0)\n".repeat(8)).unwrap();
-    fs::write(&bvec, "native header\n2 1\n1 0 0 1\n").unwrap();
-    assert!(restart::velocity_files(&dir, "seed", 2, 2).is_err());
-    fs::remove_dir_all(dir).unwrap();
+fn intermediate_data_identities_never_open_handoff_payloads() {
+    use epwflow::foundation::store::{self, Identity};
+    use std::path::Path;
+
+    for path in [
+        "fine/out/MgB2.ephmat/ephmat8",
+        "fine/out/MgB2.ephmat/ikmap",
+        "fine/out/MgB2.ephmat/npool",
+        "fine/restart.fmt",
+        "fine/selecq.fmt",
+        "coarse/out/MgB2.epmatwp",
+        "phonon/save/MgB2.dvscf_q17",
+        "wannier/MgB2.mmn",
+        "wannier/MgB2.bvec",
+    ] {
+        let path = Path::new(path);
+        let mut recorded = Identity::capture(path).unwrap();
+        assert!(recorded.sha256.is_empty() && recorded.bytes == 0);
+        recorded.sha256 = "historical digest".into();
+        recorded.bytes = 1234;
+        recorded.verify().unwrap();
+        assert!(store::identity_available(&recorded).unwrap());
+    }
+    let spectrum = Identity::reference(Path::new("fine/MgB2.a2f"));
+    assert!(spectrum.verify().is_err());
 }
 
 #[test]

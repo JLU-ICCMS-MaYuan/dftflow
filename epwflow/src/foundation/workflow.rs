@@ -482,7 +482,9 @@ fn start_bound_with_mpi(work: &Path, until: Boundary, submit: bool, retry: bool,
 }
 
 fn files(path: &Path, identities: &mut Vec<store::Identity>) -> Result<()> {
-    if qf_io::qe_payload::unchecked(path) { return Ok(()); }
+    if qf_io::qe_payload::unchecked(path) || qf_io::epw_payload::unchecked(path) {
+        return Ok(());
+    }
     if path.is_dir() {
         for entry in fs::read_dir(path)? {
             files(&entry?.path(), identities)?;

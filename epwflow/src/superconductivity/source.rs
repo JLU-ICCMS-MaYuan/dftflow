@@ -47,6 +47,12 @@ pub fn artifact_path(work: &Path, a: &Artifact) -> Result<std::path::PathBuf> {
         "data_invalid: artifact path escapes its root"
     );
     let path = work.join(&a.relative_path);
+    if qf_io::epw_payload::unchecked(&path) {
+        let parent = path.parent().context("data_invalid: artifact parent missing")?;
+        ensure!(fs::canonicalize(parent)?.starts_with(fs::canonicalize(work)?),
+            "data_invalid: artifact parent escapes its root");
+        return Ok(path);
+    }
     let target = fs::canonicalize(&path)?;
     ensure!(
         target.starts_with(fs::canonicalize(work)?),
@@ -166,8 +172,8 @@ pub fn bind_native_roles(
         }
     }
     ensure!(
-        files.len() >= 4 && files.iter().all(|p| p.parent() == Some(matrix_dir)),
-        "data_invalid: native matrix shards missing or directories mixed"
+        files.iter().all(|p| p.parent() == Some(matrix_dir)),
+        "data_invalid: native matrix directories mixed"
     );
     let ids = files
         .iter()
@@ -218,21 +224,18 @@ pub fn selected(cfg:&Config)->Result<NativeInputs> {
 /// 原生矩阵按实际名称读取并交接，不构建 F2/F3 产物登记。
 fn native_selected(cfg:&Config)->Result<NativeInputs> {
     let dir=crate::interpolation::fine::directory(cfg)?;
-    let qe=crate::qe_data::qe_config::QeSettings::from_config(cfg)?;
-    let epw=crate::interpolation::epw_config::EpwConfig::from_config(cfg)?.with_species(&qe.cell.elements)?;
-    let result=crate::interpolation::fine::collect_native_fine_at(&cfg.work_dir,&dir,&epw)?;
     let out=dir.join("out");let matrix=out.join(format!("{}.ephmat",cfg.qe.prefix));
     let mut data=eigenvalues(&fs::read(matrix.join("egnv"))?)?;
     ensure!((data.fsthick_ev-cfg.interpolation.fsthick_ev).abs()<1e-8 && (data.degaussw_ev-cfg.interpolation.degaussw_ev).abs()<1e-8,"input_conflict: selected fine data differs from Fermi-window or electron-smearing settings");
     let log=fs::read_to_string(crate::foundation::scientific_logs::output(&dir,"epw_fine"))?;
+    crate::interpolation::native::checked_log(&log, 0)?;
+    ensure!(data.grid == cfg.interpolation.k_grid, "data_invalid: Native egnv Grid does not match");
     let offset=crate::interpolation::native_matrices::band_offset(&log,data.bands)?;
     ensure!(offset+data.bands<=cfg.wannier.num_wann as usize,"data_invalid: fine band range exceeds Wannier subspace");
     for state in &mut data.states {state.band+=offset;}
     let mut paths=["egnv","freq","ikmap"].iter().map(|n|matrix.join(n)).collect::<Vec<_>>();
     if matrix.join("npool").is_file() { paths.push(matrix.join("npool")); }
-    let metadata_count=paths.len();
-    let mut shards=fs::read_dir(&matrix)?.filter_map(|e|e.ok()).map(|e|e.path()).filter(|p|p.file_name().is_some_and(|n|n.to_string_lossy().starts_with("ephmat"))).collect::<Vec<_>>();shards.sort();paths.extend(shards);
-    ensure!(paths.len()==result.ephmat_shards+metadata_count,"data_invalid: inconsistent matrix shard count");
+    paths.extend(crate::interpolation::fine::matrix_shards(&matrix)?);
     let a2f=dir.join(format!("{}.a2f",cfg.qe.prefix));
 
     Ok(NativeInputs{configured_stages:Some(configured_stages(cfg)?),

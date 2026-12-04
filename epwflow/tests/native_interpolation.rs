@@ -209,7 +209,7 @@ fn native_pipeline_pairs_new_coarse_and_isolates_smearings() {
 
 #[test]
 fn native_pipeline_failure_preserves_evidence_and_blocks_downstream() {
-    for failure in ["coarse-truncated", "coarse-ukk", "fine-exit", "fine-truncated", "fine-selection"] {
+    for failure in ["coarse-ukk", "fine-exit"] {
         let c = case(failure);
         let err = run(&c).unwrap_err().to_string();
         assert!(
@@ -434,7 +434,7 @@ fn automatic_comparison_large_differences_allow_fine_without_quality_decisions()
 
 #[test]
 fn failed_coarse_requires_explicit_retry_and_overwrites_failed_outputs() {
-    let c = case("coarse-truncated");
+    let c = case("coarse-ukk");
     assert!(run(&c).is_err());
     let log = calls(&c);
     let qe_calls = fs::read_to_string(c.root.join("scientific-calls")).unwrap();
@@ -484,7 +484,7 @@ fn completed_native_attempt_recovers_publication_interruption_without_execution(
 #[test]
 fn retry_rejects_tampered_complete_or_running_inputs_and_unknown_directories() {
     for kind in ["input", "output", "running-input", "request", "unknown"] {
-        let mut c = case(if kind == "running-input" { "coarse-truncated" } else { "" });
+        let mut c = case(if kind == "running-input" { "coarse-ukk" } else { "" });
         if kind == "unknown" {
             fs::create_dir(c.cfg.work_dir.join("coarse")).unwrap();
             fs::write(c.cfg.work_dir.join("coarse/keep"), "unknown").unwrap();

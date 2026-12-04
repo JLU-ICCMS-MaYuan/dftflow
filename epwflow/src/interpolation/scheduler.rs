@@ -290,12 +290,7 @@ pub fn run_fine_with_retry(
     let mut other_smearings = vec![];
     for (index, smearing_mev) in cfg.interpolation.phonon_smearings_mev.iter().enumerate() {
         for artifact in &coarse.artifacts {
-            let path = work.join(&artifact.relative_path);
-            ensure!(
-                std::fs::metadata(&path)?.len() == artifact.byte_size
-                    && store::hash_file(&path)? == artifact.sha256,
-                "input_conflict: coarse grid source changed before fine grid implementation"
-            );
+            crate::superconductivity::source::artifact_path(work, artifact)?;
         }
         let root=crate::foundation::layout::path(work,"fine");
         let dir=if cfg.interpolation.phonon_smearings_mev.len()==1 {root}else{root.join(format!("smearing-{:04}",index+1))};

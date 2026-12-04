@@ -36,7 +36,7 @@ Slurm 未启用 accounting 数据库时，活动状态从控制器读取，明�
 
 ## 原生数据含义
 
-F3 交付 freq、egnv、ikmap、npool、ephmat 分片、a2f、crystal.fmt、selecq.fmt 和原生日志的角色、大小及 SHA-256，格式标识为 epw5.9-le-i4-r8。二进制适配限定小端 INTEGER(4)／REAL(8)，不猜测其他布局。
+F3 交付频率、电子态、α²F 和原生日志等结果，并记录原生交接路径。分片、映射及原生重启载荷按 0067 传递，流程不为核验计算这些载荷的大小和哈希。
 
 egnv 恢复费米面 k 映射、能量和物理权重；带编号还要核对同源原生日志的 ibndmin／ibndmax，恢复到细网格带索引。原始 imag_aniso 没有 k／band 列，必须按同源映射、频率和能量交叉核对，不能靠行号赋予物理身份。
 
@@ -77,7 +77,7 @@ collect／plot 通过发布日志记录新旧文件身份，中断时可显式�
 
 F2 当前代码事实与真实文件证据见 [原生 QE 交接验收](../../specs/0015-epwflow-mgb2-real-validation/native-qe-handoff-validation.md)。仅有版本 1 F2 清单可历史读取但不能供 F3 执行；版本 2 逐文件核对完整保存集合、原生数值与 q 响应，不以 valid 标签替代身份。
 
-F3 当前路径将每个展宽写入 fine/smearing-NNNN，F4 使用 spectrum_index 所选目录；其余展宽文件仍带前缀角色保留并验源。质量来源在粗网格前冻结、粗网格后派生并记录身份，F1/F4 重验同一绑定。粗网格不再调用独立不完整的 Wannier 链，也不要求虚构 coarse.ephmat；细网格不回退简化文本，并用最终写入计数检查矩阵负载。代码与只读证据及未完成项见 [原生插值验收](../../specs/0015-epwflow-mgb2-real-validation/native-interpolation-validation.md)。
+F3 当前路径将每个展宽写入 fine/smearing-NNNN，F4 使用 spectrum_index 所选目录；其余展宽文件仍带前缀角色保留并验源。质量来源在粗网格前冻结、粗网格后派生并记录身份，F1/F4 重验同一绑定。粗网格不再调用独立不完整的 Wannier 链，也不要求虚构 coarse.ephmat；细网格使用原生输出，矩阵负载由 EPW 读取。代码与只读证据及未完成项见 [原生插值验收](../../specs/0015-epwflow-mgb2-real-validation/native-interpolation-validation.md)。
 
 
 ## LDA 细网格的真实阶段证据

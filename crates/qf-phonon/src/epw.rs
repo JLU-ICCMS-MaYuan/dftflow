@@ -48,10 +48,16 @@ fn digest(path: &Path) -> Result<(u64, String)> {
 }
 
 fn add(files: &mut Vec<File>, role: String, source: PathBuf, relative_path: PathBuf) -> Result<()> {
-    let (bytes, sha256) = digest(&source)?;
+    let unchecked = qf_io::epw_payload::unchecked(&source);
+    let (source, bytes, sha256) = if unchecked {
+        (source, 0, String::new())
+    } else {
+        let (bytes, sha256) = digest(&source)?;
+        (source.canonicalize()?, bytes, sha256)
+    };
     files.push(File {
         role,
-        source: source.canonicalize()?,
+        source,
         relative_path,
         bytes,
         sha256,
@@ -158,8 +164,7 @@ pub fn export_nosplit(work: &Path, outdir: &Path, prefix: &str) -> Result<PathBu
             dir.join(format!("{prefix}.dvscf")),
             dir.join(format!("{prefix}.dvscf1")),
         ];
-        let candidates = candidates.iter().filter(|p| p.exists()).collect::<Vec<_>>();
-        ensure!(candidates.len() == 1, "EPW q={q} Lack of a PV q dvscf Or there's a ambiguity");
+        let response = candidates.iter().find(|p| p.is_file()).unwrap_or(&candidates[0]);
         digest(&metadata.join(format!("patterns.{q}.xml")))?;
         add(
             &mut files,
@@ -170,7 +175,7 @@ pub fn export_nosplit(work: &Path, outdir: &Path, prefix: &str) -> Result<PathBu
         add(
             &mut files,
             format!("dvscf_q{q}"),
-            candidates[0].clone(),
+            response.clone(),
             format!("{prefix}.dvscf_q{q}").into(),
         )?;
     }
@@ -183,12 +188,16 @@ pub fn export_nosplit(work: &Path, outdir: &Path, prefix: &str) -> Result<PathBu
     };
     let destination = work.join("save");
     if destination.exists() {
-        let old: Manifest = serde_json::from_slice(
+        let mut old: Manifest = serde_json::from_slice(
             &fs::read(destination.join("manifest.json"))
                 .context("EPW save Existing but missing archive manifest, prohibited to overwrite")?,
         )?;
-        ensure!(old == manifest, "EPW save Different sources have been bound and coverage is prohibited");
-        for file in &manifest.files {
+        old.files.retain(|file| !qf_io::epw_payload::unchecked(&file.source));
+        let checked = manifest.files.iter().filter(|file| !qf_io::epw_payload::unchecked(&file.source));
+        ensure!(old.schema_version == manifest.schema_version && old.prefix == manifest.prefix
+            && old.qpoints == manifest.qpoints && old.files.iter().eq(checked),
+            "EPW save Different sources have been bound and coverage is prohibited");
+        for file in &old.files {
             ensure!(
                 digest(&destination.join(&file.relative_path))?
                     == (file.bytes, file.sha256.clone()),
@@ -203,13 +212,14 @@ pub fn export_nosplit(work: &Path, outdir: &Path, prefix: &str) -> Result<PathBu
         let target = partial.join(&file.relative_path);
         fs::create_dir_all(target.parent().context("EPW Destination Missing Parent Directory")?)?;
         fs::copy(&file.source, &target)?;
+        if qf_io::epw_payload::unchecked(&file.source) { continue; }
         ensure!(
             digest(&target)? == (file.bytes, file.sha256.clone())
                 && digest(&file.source)? == (file.bytes, file.sha256.clone()),
             "EPW Source changed during archiving"
         );
     }
-    for file in &manifest.files {
+    for file in manifest.files.iter().filter(|f| !qf_io::epw_payload::unchecked(&f.source)) {
         ensure!(
             digest(&file.source)? == (file.bytes, file.sha256.clone()),
             "EPW Source Change Before Release"

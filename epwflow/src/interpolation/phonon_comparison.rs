@@ -193,7 +193,6 @@ pub(crate) fn link_model(cfg: &Config, dir: &std::path::Path) -> Result<()> {
         "dmedata.fmt".into(),
     ] {
         let source = model.join(&name);
-        crate::qe_data::save::nonempty(&source)?;
         crate::foundation::reuse_files::link(&source, &dir.join(&name))?;
         used.push(source);
     }
@@ -205,7 +204,6 @@ pub(crate) fn link_model(cfg: &Config, dir: &std::path::Path) -> Result<()> {
         }
     }
     let source = model.join("out").join(format!("{}.epmatwp", cfg.qe.prefix));
-    crate::qe_data::save::nonempty(&source)?;
     crate::foundation::reuse_files::link(
         &source,
         &dir.join("out").join(source.file_name().unwrap()),

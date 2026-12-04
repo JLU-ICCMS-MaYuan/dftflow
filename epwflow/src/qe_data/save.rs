@@ -21,7 +21,7 @@ pub fn files(root: &Path) -> Result<Vec<TreeFile>> {
         for e in fs::read_dir(dir)? {
             let e = e?;
             let path = e.path();
-            if qf_io::qe_payload::unchecked(&path) || path.file_name().is_some_and(|n|n=="atomic_proj.xml" || n.to_string_lossy().starts_with("AUX")) { continue; }
+            if (qf_io::qe_payload::unchecked(&path) || qf_io::epw_payload::unchecked(&path)) || path.file_name().is_some_and(|n|n=="atomic_proj.xml" || n.to_string_lossy().starts_with("AUX")) { continue; }
             let kind = e.file_type()?;
             if kind.is_symlink() {
                 if path.is_dir() { continue; }
@@ -79,7 +79,7 @@ pub fn all_files(root: &Path) -> Result<Vec<PathBuf>> {
 
 /// 兼容旧记录：仅在内存中过滤，不改写历史清单。
 pub fn checked_entries(entries: &[TreeFile]) -> Vec<TreeFile> {
-    entries.iter().filter(|f| !qf_io::qe_payload::unchecked(&f.relative_path)).cloned().collect()
+    entries.iter().filter(|f| !qf_io::qe_payload::unchecked(&f.relative_path) && !qf_io::epw_payload::unchecked(&f.relative_path)).cloned().collect()
 }
 
 /// 复制全部文件到空目录；只对受保护文件核对复制结果。
@@ -177,7 +177,9 @@ pub fn stage_ground_state(work:&Path,outdir:&Path,prefix:&str)->Result<()> {
 }
 
 pub fn nonempty(path: &Path) -> Result<()> {
-    if qf_io::qe_payload::unchecked(path) { return Ok(()); }
+    if qf_io::qe_payload::unchecked(path) || qf_io::epw_payload::unchecked(path) {
+        return Ok(());
+    }
     ensure!(
         path.is_file() && fs::metadata(path)?.len() > 0,
         "data_invalid: Missing or empty files must be saved {}",

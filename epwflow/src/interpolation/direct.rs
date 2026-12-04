@@ -16,7 +16,7 @@ pub fn coarse(cfg: &Config) -> Result<InterpolationManifest> {
         checks: vec![check(
             "coarse_complete",
             true,
-            "Native Matrix, Log、Wannier Proposed line-by-line inspection",
+            "Native coarse-grid input, log and model dimensions pass",
         )],
         units: BTreeMap::new(),
         thresholds: BTreeMap::new(),
@@ -82,7 +82,7 @@ pub fn fine(cfg: &Config) -> Result<InterpolationManifest> {
     manifest.validation.check(
         "fine_complete",
         true,
-        "All widths, arrays, restart count and native spectroscopy pass",
+        "Native fine-grid log, electronic states, frequencies and spectrum pass",
     );
     Ok(manifest)
 }

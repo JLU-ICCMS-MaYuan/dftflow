@@ -259,7 +259,8 @@ pub fn command(config: &Path, root: &Path, check: bool, submit: bool, resume: bo
         require_electronic(&cfg)?;
     }
     if bound(&cfg) {
-        let previous: Source = store::read(&binding(&cfg))?;
+        let mut previous: Source = store::read(&binding(&cfg))?;
+        previous.files = save::checked_entries(&previous.files);
         ensure!(
             previous == s,
             "input_conflict: import source path or content changed; current data preserved; mixing phonon sources prohibited"
@@ -300,7 +301,6 @@ fn inspect(
         let name = file.relative_path.to_string_lossy();
         for base in [
             format!("{}.dyn_q", s.prefix),
-            format!("{}.dvscf_q", s.prefix),
             format!("{}.phsave/patterns.", s.prefix),
         ] {
             if let Some(tail) = name.strip_prefix(&base) {
@@ -490,7 +490,7 @@ pub(crate) fn collect(cfg: &Config, qe: &qe_data::qe_config::QeSettings) -> Resu
     let report = cfg.work_dir.join("epw-state/imports/external-source.json");
     store::write(
         &report,
-        &json!({"schema_version":1,"source":s,"conversion":"QE text to io_dyn_mat XML; complete q stars; Fortran column-major complex matrices; AMU_RY to amu","not_checked":["historical SCF pseudopotentials","historical SCF cutoffs","historical smooth FFT dimensions absent in source"],"fft_check":"current SCF/NSCF dense and smooth grids agree; dvscf byte count agrees with current dense FFT and perturbation count"}),
+        &json!({"schema_version":1,"source":s,"conversion":"QE text to io_dyn_mat XML; complete q stars; Fortran column-major complex matrices; AMU_RY to amu","not_checked":["historical SCF pseudopotentials","historical SCF cutoffs","historical smooth FFT dimensions absent in source"],"fft_check":"current SCF/NSCF dense and smooth grids agree; dvscf payload is passed to EPW without validation"}),
     )?;
     m.artifacts.push(qe_data::manifest::Artifact {
         role: "external_source".into(),

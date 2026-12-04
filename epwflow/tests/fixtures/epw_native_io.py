@@ -160,6 +160,7 @@ else:
         (matrix/'ephmat1').write_bytes(integer([1,2])+real([.001,.002]))
         (matrix/'restart_0.fmt').write_text(f'{selected}\n0\n0\n{pools}\n{images}\n2\n0\n')
         if mode=='fine-61-truncated':(matrix/'ephmat1').write_bytes(integer([1,2]))
+        if mode=='fine-61-missing':(matrix/'ephmat1').unlink()
     if mode=='fine-selection':Path('selecq.fmt').write_text(f'{selected}\n{nq+1}\n'+ ' '.join(map(str,range(1,selected+1)))+'\n')
     scale=float(value('degaussq'))
     samples=int(value('nqstep'))
