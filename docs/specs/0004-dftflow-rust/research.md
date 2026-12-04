@@ -28,7 +28,6 @@
 
 ## 测试、构建与 Issue
 
-- `test_auto/MgB2/` 的 11 个测试脚本当前被 `.gitignore` 忽略，未形成 Git 可复现黄金基线；P0 必须跟踪它们、冻结 Python 参考提交、环境与输入哈希。文档原指向的 `validate_scflow_isif4.py` 不存在，ISIF4 对照须绑定可取得的真实验收资料。
 - 发布目标为 `x86_64-unknown-linux-musl` 静态链接并 strip。当前 musl 骨架不能证明未来的 OpenBLAS、spglib、PDF 全部可静态交付；P0 是阻断门。Darwin 只承担开发构建。
 - 用户选择性能只记录、不设通过门槛，因此重写不能仅凭本计划宣称达成量化提速。
 - 0004 作为 Epic，P0–P5 是待编号子 Issue 草稿；线上编号、标签与双向链接由用户建立后回填。P1–P4 的正式 Feature Spec 使用真实 Issue number；本目录暂保存跨阶段资料。

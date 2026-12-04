@@ -31,7 +31,7 @@ epw_wannier -c "input.toml" --stage path-coupling --plot
 
 本节说明源码行为；隔离 I/O 回归不代表真实 QE／EPW 数值或网格收敛验收。
 
-仅支持按八阶段填写原生参数的 `schema_version=2`；名称、单位与实际输入对应关系见[参数说明](native-stage-config.md)。2026-10-26 的固定私有构建完成 PBE MgB₂ 八阶段及 iso／aniso 的 20／30／40 K 六点能隙验收；2026-10-27 原始声子导入版本已发布至正式入口，具体构建和 SiP₂ 验收见 [0010](../../specs/0010-epwflow-qe-data/acceptance.md)。Tc 与网格收敛不在这些结论中。
+仅支持按八阶段填写原生参数的 `schema_version=2`。名称、单位与实际输入对应关系见[参数说明](native-stage-config.md)。原始声子导入的发布和接口验证见 [0010](../../specs/0010-epwflow-qe-data/acceptance.md)。
 
 编号工作区新原生脚本使用 `<功能>.sh`（如 `scf.sh`、`bands.sh`、`epw_wannier.sh`），Slurm 两路日志合并到 `slurm-<功能>.log` 并覆盖写入。公开命令在实际计算目录调用 sbatch；脚本仅用 `#SBATCH --chdir=绝对目标目录`，正文没有 cd，也不重复传命令行 --chdir。手工可从其他目录通过脚本绝对路径提交，科学输出和相对 Slurm 日志仍在目标目录；`squeue -o "%i %j %Z"` 可查看 WorkDir。SLURM_SUBMIT_DIR 仍表示调用 sbatch 的原目录。直接 bash 执行不会解释 #SBATCH，需由调用方指定工作目录。历史冻结脚本保持原字节，细节见 [0046 验收](../../specs/0046-epw-submit-simplification/acceptance.md)。
 
@@ -97,7 +97,6 @@ source "/path/to/oneapi/setvars.sh" --force
 mpirun -np 32 /path/to/pw.x < scf.in > scf.out 2>&1
 ```
 
-
 `epw_phonon --all` 只准备下一就绪脚本与 `native-plan.json` 待完成清单，零提交，不生成自动全流程总脚本。`--status [--json]` 只读区分运行中、已结束待核验、失败及已核验。
 
 可手工修改脚本并 `sbatch` 独立 debug，但它不产生正式完成记录；准备或活动任务的脚本被修改时，正式命令仍拒绝接管。版本 2／3 任务结束并完成核验后，覆盖功能脚本或 Slurm 日志不影响科学复用；输入、来源和科学输出仍严格校验。版本 3 的两路日志身份指向同一 `.out`；版本 1／2 历史任务继续读取并验证原分离日志，不能删除其 `.err`。普通本地执行器保留原日志行为。旧封存脚本和默认安装不随源码修改自动更新。旧非编号布局的新 `-s` 拒绝继续提交包装脚本；使用新的编号工作目录并通过 `--import-work` 显式导入。`-r` 的既有分配执行路径保留。日志契约和验证见 [0053](../../specs/0053-epw-merged-program-output/acceptance.md)。
@@ -155,10 +154,9 @@ ecutwfc = 40.0  # 此次 pw.x 独立设置，不从 SCF 继承
 # 其余科学参数也须分别填写；本片段不是完整配置。
 ```
 
-八主阶段完整示例见 [SiP₂ 配置](../../../examples/SiP2/epwinput.toml)，本机示例见 [Ubuntu MgB₂ 配置](../../../examples/MgB2/ubuntu/input.toml)，字段和单位见[原生阶段参数说明](native-stage-config.md)。所有科学调用读取对应阶段配置；修改 NSCF 截断能不会改写 SCF。数据交接必须匹配的前缀、粗细网格、Wannier 维数等出现冲突时，执行前列出两处配置和值。顶层 `workflow` 单独保存自动选窗、输入来源、PH 拆分及搜索设置。自动绑定在程序内部登记，无需填写 derived 表；同一目标同时手填和内部推导会被拒绝。第 3 步使用 `3.qe-electronic` 主段及 `.bands/.dos/.projwfc` 子段，第 5 步使用 `5.epw-wannier` 主段及 `.wannier90/.postw90` 子段。新旧主段不能混写，未知用途、程序／namelist 的额外嵌套明确拒绝。配置简化及验证见 [0061](../../specs/0061-epw-flat-stage-config/spec.md)。
+[Ubuntu MgB₂ 配置](../../../examples/MgB2/ubuntu/input.toml)和[原生阶段参数说明](native-stage-config.md)列出字段及单位。所有科学调用读取对应阶段配置；修改 NSCF 截断能不会改写 SCF。数据交接必须匹配的前缀、粗细网格、Wannier 维数等出现冲突时，执行前列出两处配置和值。顶层 `workflow` 单独保存自动选窗、输入来源、PH 拆分及搜索设置。自动绑定在程序内部登记，无需填写 derived 表；同一目标同时手填和内部推导会被拒绝。第 3 步使用 `3.qe-electronic` 主段及 `.bands/.dos/.projwfc` 子段，第 5 步使用 `5.epw-wannier` 主段及 `.wannier90/.postw90` 子段。新旧主段不能混写，未知用途、程序／namelist 的额外嵌套明确拒绝。配置简化及验证见 [0061](../../specs/0061-epw-flat-stage-config/spec.md)。
 
 数组使用原生名，例如 `amass`、`temps`，生成 Fortran 索引数组；`ATOMIC_SPECIES` 保存原生卡片文本。SCF 的 `K_POINTS = [A, B, C]` 表示零偏移，也支持六元素 `[A, B, C, s1, s2, s3]`，偏移标志只能为 `0/1`；旧 SCF 卡片继续读取，`automatic` 卡片序列化为数组。NSCF 的 `K_POINTS = [A, B, C]` 仅填写三个正整数。Rust 按官方 `kmesh.pl` 的公式、顺序及精度展开到实际 `nscf.in`，配置中不保存长点表。完整 EPW 工作流仍要求 SCF 与 NSCF 同维度、零位移。独立 QE 声子工作流使用 `[qe_phonon.scf].kpoints` 的三／六元素数组，允许非零偏移，独立 `k_shift` 字段须迁移到六元素数组。输入文件不再前置参数来源注释；原文配置使用编号版本保存，当前及计算使用的版本由阶段日志说明；内部算法类型不是另一份用户配置。
-
 
 实际计算目录保存运行到该任务时生成的原生输入、功能脚本和日志。分 q、细网格展宽及各温度尝试也在自己的目录生成提交脚本。依赖上游产物才能确定的输入和子任务在运行到该阶段时生成；未得到 NSCF 时不会伪造 EPW 选窗。脚本固定工作目录，能够从其他目录提交。一个阶段分配只执行目标范围内缺少的任务，不生成自动推进全部物理阶段的总提交脚本。
 
@@ -240,7 +238,6 @@ broyden_beta = -0.3
 
 `muc`、`gap_edge` 和求解控制必须显式配置，程序不注入科学默认值。两种方法独立读取自己的参数与温度；第 7 步也有自己的 `nstemp/temps`。温度列表为 1～50 个互不重复的 0.01～999.99 K 值，按配置顺序传递；频率截断须容纳首个 Matsubara 频率。负 `broyden_beta` 为原生线性混合、正值为 Broyden，绝对值须在 `(0,1]`。
 
-
 目录使用实际 μ* 和配置列表首尾温度，去掉数值冗余零，不按温度建立子目录。新点清单为 schema 4，旧 schema 3 继续核验；结果包保留 `points.csv`、有效的 `gap_summary.csv`／`gap_states.csv` 与图，不生成 Tc 表。执行完成、收敛和数据有效性分别记录，缺失或 NaN 不补零。
 
 EPW 原生多温度循环可能因不收敛提前停止，另一方法独立运行。保留已完成前缀，明确记录未执行温度；修正原因后用同命令加 `--resume -s`，只把剩余点交给新的原生批次。每个成功温度的科学数据保持，失败温度在显式恢复时覆盖；不保留失败批次的旧输入或日志副本。活动或未知回执不重提；第二个提交失败也保留第一个作业号。`workflow.task="tc"` 显式选择原有搜索和双初值规则。设计及源码验证见 [0049](../../specs/0049-epw-multitemperature-submit/spec.md)，历史安装及六单点真实运行见 [0045](../../specs/0045-epw-gap-temperatures/acceptance.md)；初次 0049 未自动部署；后续真实双批次六点均有效，见 [联合验收](../../specs/0050-epw-stage-results/real-chain-validation.md)。
@@ -320,7 +317,6 @@ bash scripts/build-native.sh test -p epwflow -p qeflow --locked
 
 公开进程及脚本测试使用隔离替身，证明调度、布局、复用和数据防护，不认证科学数值。后续授权的真实 MgB₂ PBE 八阶段及 iso／aniso 三温度 gap 已完成，见 [联合验收](../../specs/0050-epw-stage-results/real-chain-validation.md)；原生线性化 Tc 不在该轮验收范围。作业登记、来源保护及原生收敛检查继续有效，历史科学证据见 [0015 验收](../../specs/0015-epwflow-mgb2-real-validation/acceptance.md)。
 
-
 ## 八阶段可读状态与重建
 
 `epw-state/` 固定保存八份纯文本日志：
@@ -344,7 +340,6 @@ imports/                 # 外部声子导入时保留
 删除必要产物后，下一次公开推进会检查并补齐，保留相容上游；改变上游会使受影响下游待更新。结果包保留其自包含科学清单和图参，用于核验和离线重绘，不作为任务续算状态。
 
 旧可见状态自动进行一次性退出，先核对旧作业终态，不要求已归档的旧输入仍存在。旧隐藏编号布局使用 `epw_wannier --migrate-state`，未知内容明确保留并报出路径；旧非编号数据使用 `--import-work`。不复制旧历史，不读取旧账本。当前改动的源码、测试与安装边界见 [0064 验收](../../specs/0064-epw-readable-state-logs/acceptance.md)。
-
 
 显式声子路径使用专用 matdyn 解析：QE 7.4.1 的未使用第四列可未初始化，按固定宽度跳过该列，坐标、全部频率和点序仍严格核验；普通加权格式保持有限非负权重检查。编号自动比较直接读取科学来源，已完成子任务的续算位置保存于第 6 步日志，不生成冻结请求。依据见 [0037](../../specs/0037-matdyn-path-unused-weight/acceptance.md)、[0038](../../specs/0038-comparison-orchestrator-upgrade/acceptance.md)。
 
@@ -389,7 +384,6 @@ epw_superconductivity --plot --results "results"
 
 第 4、6 步使用 phonon.png，共用 0 到路径最高频率的纵轴；第 6 步取两侧最大值。负频原始数据与科学判断保留。新生成端不再输出分离图、-valence 图或重复比较总览；逐带范围与衰减诊断保留。历史结果包保持有界重绘兼容。
 
-
 ## NSCF 完整网格与 FFT 接续（0060）
 
 NSCF 完成及复用时，程序直接核对实际 `nscf.in` 的声明点数和坐标行数、输出 XML 的 `nks` 和电子态记录数，并检查点序、重复点、坐标与权重。SCF 的对称约化数量可以不同：SCF 16 点、NSCF 输入及输出各 36 点属于合法场景。导入交付后也从计算目录重验，不要求共享状态清单。
@@ -397,8 +391,6 @@ NSCF 完成及复用时，程序直接核对实际 `nscf.in` 的声明点数和�
 若 NSCF 添加或改变 k 点，程序中断，不发布完成记录。按错误提示将 `stages."2.qe-nscf".calculation` 显式改为 `"bands"`，按既有失败恢复流程只重新运行 NSCF。仍调用 `pw.x`；`bands.x` 是后处理程序。程序不自动改模式或重试。
 
 SCF、NSCF 的 `SYSTEM` 支持 `nr1/nr2/nr3`（密度 FFT）与 `nr1s/nr2s/nr3s`（平滑 FFT）；每套独立设置，但必须写全三个正整数。不填时由 QE 决定，阶段间不静默复制。程序对照两份实际 XML 的密度和平滑 FFT，任一不同即停止并报告来源和尺寸；PH 响应继续按绑定 SCF 来源、文件身份及尺寸核验。k 点网格和实空间 FFT 是两种网格。
-
-0060 最初只修改源码和受控测试；后续 0010 已整合发布正式 CLI 并完成 SiP₂ 声子导入出图，未重算 PH，见本页外部导入说明及验收记录。配置与恢复示例见 [0060 操作说明](../../specs/0060-epw-nscf-grid-contract/quickstart.md)。
 
 ## 外部声子 save 单命令导入（0010）
 
@@ -412,7 +404,7 @@ epw_phonon --config "epwinput.toml" --import-phonon "external-phonon/save" -s
 
 `--check` 不提交任务或改写科学数据；配置仍按 CLI 观察到的内容变化保存原文版本。无 `-s` 只准备；失败后相同命令加 `--resume`。重复完成请求不重提，只缺图时只补图；来源变化或产物损坏拒绝。显式导入可受控读取旧嵌套版本 2 TOML，不改写用户输入；外部来源和转换信息保存在 `epw-state/imports/`，进度进入第 4 步日志。历史赝势/截断能记录按用户例外不设门槛，报告明确未核验范围。
 
-声子交付成功后使用 `epw_wannier --config "epwinput.toml" --stage wannier -s`，可补缺失的第三阶段电子参考，已有 SCF/NSCF/PH 复用。实际结果和路径见 [SiP₂ 说明](../../../examples/SiP2/README.md) 与 [0010 验收](../../specs/0010-epwflow-qe-data/acceptance.md)。
+声子交付成功后使用 `epw_wannier --config "epwinput.toml" --stage wannier -s`，可补缺失的第三阶段电子参考，已有 SCF/NSCF/PH 复用。
 
 ## 未启用 Slurm accounting 的本机环境
 
@@ -425,7 +417,6 @@ epw_phonon --config "epwinput.toml" --import-phonon "external-phonon/save" -s
 按用户明确要求，SCF／NSCF 的原始电荷密度和波函数不参与完整性核对，包括 charge-density 的 dat／hdf5／xml、wfc 的 dat／hdf5、prefix.wfcN 和旧 evc.dat。复用、完成检查、导入、电子后处理和复制交接均不对这些文件计算哈希，也不比较大小、非空、存在性或文件集合。历史记录中的对应条目在内存中忽略，不重写历史文件，不设严格模式开关。
 
 实际复制仍传递这些数据；QE／EPW／projwfc 在计算时仍读取所需文件，实际复制或原生读取错误照常报告。结构、赝势、程序、原生输入、XML、日志、收敛及其他科学产物仍核验。当前目录、12 MPI、Slurm header／launcher 和覆盖构建约定保持，见 [0067](../../specs/0067-unchecked-density-wavefunctions/spec.md)。
-
 
 ## SCF／NSCF／electronic 完成后即时绘制能带范围
 
@@ -445,7 +436,6 @@ epw_phonon --config "epwinput.toml" --import-phonon "external-phonon/save" -s
 
 旧版本门将真实 EPW 6.0 成功 Wannier 作业误标失败时，正常阶段命令会核对原错误、实际 6.0 日志、零退出码、COMPLETED 作业和输入存在性，再恢复到待验证；随后完整核验拟合、窗口和模型，不直接宣告科学成功或重跑拟合。其他失败不自动恢复。此前 MgB₂ 恢复时准备的是旧 comparison-native/electron/postw90.sh。当前第 5 步在同一分配内自动完成 DOS 和绘图，电子文件直接位于 comparison-native/；本次 Ubuntu 工作区已迁移。不要为此强制 --resume。见 [0069](../../specs/0069-epw6-runtime-evidence/acceptance.md)。
 
-
 ### 第 5、6 步自动计算和绘图
 
 `epw_wannier -c "input.toml" --stage wannier -s` 提交一个阶段 Slurm 作业，脚本从开始调用阶段 CLI，在同一分配内完成 Wannier 拟合、科学核验、能带／DOS 后处理及绘图，不需要重复命令或等待 coarse 补齐。
@@ -453,7 +443,6 @@ epw_phonon --config "epwinput.toml" --import-phonon "external-phonon/save" -s
 `epw_wannier -c "input.toml" --stage coarse -s` 同样在一个分配内完成粗网格、沿高对称路径插值及 QE／EPW 比较绘图。路径插值属于比较后处理，不是第 7 步 EPC 细网格。阶段内部不调用 sbatch；失败后修复原因并用相同阶段加 `--resume -s`，复用已核验结果。第 7、8 步仍直接提交原生任务并在作业外推进。
 
 默认不带 `-s` 时，第 5、6 步只生成阶段脚本，不执行科学程序；`--all` 保持已有准备清单语义。已有历史脚本不重写，新提交使用新入口。
-
 
 编号布局的电子后处理直接位于 `5.epw-wannier/comparison-native/`；QE 声子比较的力常数和频率直接位于 `6.epw-coarse/comparison-native/{force-constants,frequencies}/`，不再套 electron／phonon 层。EPW 路径求值仍位于第 6 步的 epw 子目录。仅电子模型变化时复用相容声子比较检查点，原始 PH 来源重建时失效，避免跨来源复用。
 
@@ -482,7 +471,6 @@ EPW 所有阶段禁用多 image，默认或显式单 image 可用；PH 保留自
 第 3、5 步近费米图和全能窗图共用 `[plot]` 的近费米能窗来确定 DOS 横轴：所有待绘曲线在该窗内的最大值乘 1.10，再向上整理刻度。例如最大值 4.24 时上限为 5 states/eV/cell。全能窗图仍显示全部能级，深能级超出峰用箭头及真实峰值标注，原始数据和积分不变。参考窗没有正 DOS 时明确注明并回退可见数据；声子图保持原规则。
 
 编译后在算例目录执行 `epw_phonon -c "input.toml" --stage electronic --plot`，即可用已有图参原位更新两张 PNG；第 5 步使用 `epw_wannier -c "input.toml" --plot`。两者均不补算科学数据或提交任务。独立包保留 DOS 参考窗，使用 `--plot --results "run/results/3.qe-electronic"` 可离线重绘。
-
 
 ## 超导计算自动绘图
 
@@ -513,6 +501,5 @@ EPW 5.9 的 `lpade = true` 会在 Padé 延拓成功后自动写出 `qdos_*`；q
 测试与本机数据缺口见 [0076 验收记录](../../specs/0076-epw-superconductivity-plot-suite/acceptance.md)。
 
 绘图只在当前方法文件缺少 λ 分布、且已选 a2f 是符号链接时，读取该链接目标同前缀的 lambda_pairs／lambda_k_pairs；不搜索其他细网格、不补算上游。实际来源路径写入 plot.log。
-
 
 超导态密度图片名称为 superconducting_dos.{png,svg,pdf}，读取当前 iso/aniso 参数目录的原生 qdos；默认展示 10 K，缺少 10 K 时展示最低可用温度并标注。分析图保存在 run/results/8.epw-superconductivity/ 的网格和方法参数子目录中，不另外创建 q_dos 命名副本。

@@ -4,7 +4,7 @@
 
 ## P0 基线与可行性
 
-- [x] 12 个 `test_auto/MgB2/` pytest 脚本已纳入 Git（原记录 11 个，实际含 `validate_scflow_isif4.py` 共 12 个）；Python 参考提交冻结为 `9396b3a`（标签 `python-reference-0004`），本机 Python 3.14.7 / numpy 2.5.3；输入 SHA-256 与脚本哈希见 `p0-evidence.md`。
+- [x] 12 个 `test_auto/MgB2/` pytest 脚本已纳入 Git；Python 参考提交冻结为 `9396b3a`（标签 `python-reference-0004`），本机 Python 3.14.7 / numpy 2.5.3；输入 SHA-256 与脚本哈希见 `p0-evidence.md`。
 - [x] 根 workspace 在 Python/Rust 并存阶段构建通过；P5 切换后（仅 Rust）`cargo build --workspace` 通过。
 - [ ] `ndarray-linalg` + 静态 OpenBLAS、spglib、PNG/JPG/PDF 与 CIF 在 Linux musl 环境完成静态构建和离线样例验证。**待 Linux 节点**；可复现命令见 `docs/overview/dftflow-rust.md` §4。
 

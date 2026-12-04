@@ -51,7 +51,7 @@ conv_thr = 1e-6 # Ry
 
 新默认值不会转换已存在的模型，也不会改写历史输入或日志。原有实际输入一致性检查继续保留；旧粗模型输入没有开启时，不能视为新模型，应按正常阶段命令显式重算。独立重绘使用已有数据，不表示旧计算已应用新参数。
 
-用户报告的 SiP₂ Γ–X 对照支持采用此默认值；它不证明所有路径、材料和粗网格的插值收敛。模型体积可能明显增大，提交前按实际模型核对内存和 I/O，DFTFlow 不自动修改 Slurm header 或 MPI。实现与验收见 [0080](../../specs/0080-epw-use-ws-required/spec.md)。
+开启该选项后模型体积可能明显增大。提交前按实际模型核对内存和 I/O。实现与验收见 [0080](../../specs/0080-epw-use-ws-required/spec.md)。
 
 ## 第 7 步费米面文件
 
@@ -77,7 +77,7 @@ TOML 无需填写 outdir、pseudo_dir、nat 等自动绑定项或 derived 表。
 
 原输入旁的旧编号快照会先核验工作区归属、目标内容及旧任务终态，独立写入状态目录、更新日志引用后才移除旧位置文件。冲突、缺来源记录或活动／未知旧任务时保留原文件并明确报错，不覆盖科学输入，不自动重算；迁移中断可重试。细节与验收见 [0064](../../specs/0064-epw-readable-state-logs/acceptance.md)。
 
-八主阶段示例见 [SiP₂ TOML](../../../examples/SiP2/epwinput.toml)，历史平层示例见 [MgB₂ TOML](../../../examples/MgB2/sugon-amd/run/epwflow/epwinput.toml)，细节见 [0061 契约](../../specs/0061-epw-flat-stage-config/contracts/config.md)与[验收记录](../../specs/0061-epw-flat-stage-config/acceptance.md)。注释移除及来源追溯见 [0062](../../specs/0062-epw-clean-input-headers/origin.md)。源码、私有构建和默认安装分别核对，旧安装不能据此视为已支持新格式。
+八主阶段字段说明见 [0061 契约](../../specs/0061-epw-flat-stage-config/contracts/config.md)与[验收记录](../../specs/0061-epw-flat-stage-config/acceptance.md)。
 
 ## 已有真实验证边界
 
@@ -129,7 +129,6 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 
 旧程序子表需要用户改为平铺字段；不自动改写历史配置快照、已生成脚本或计算数据，不保证旧工作区透明续算。源码、回归及安装边界见 [0065 验收](../../specs/0065-slurm-header-launcher/acceptance.md)。
 
-
 ## 第 8 步超导分析图
 
 `epw_superconductivity -c "input.toml" --stage superconductivity --plot` 与兼容的 `--plot-only` 只读取已有科学数据与根级路径／绘图配置，不运行科学程序、不提交作业、不备份或迁移科学配置。根级 `[plot].formats` 控制 SVG／PNG／PDF，默认 `["svg"]`，也接受共享导出器的 JPG。原有电子显示能窗字段继续有效。
@@ -150,7 +149,6 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 
 2026-11-19 方案 B 实跑已验证：iso/aniso 各 20／30／40 K 收敛，生成 Padé 与 qdos；aniso 目录生成五类图三格式共 15 个文件，iso 目录生成可用图共 12 个。此前合成样本与缺数据回测记录仍保留在 0076 验收文档。
 
-
 ## 第 6 步路径与第 7 步 DOS（0081）
 
 第 6 步用 `interpolate=false` 保存粗模型，仅保留 `phonon-band` 重读：电子取 Γ，q 点沿高对称路径。分支从主段获取物理参数，不要求旧 `comparison` 子段。第 6 步只交付色散对比，不再提交独立 `phonon-dos` 科学任务；历史文件保留。
@@ -160,7 +158,6 @@ EPW 从 Wannier、粗网格到细网格、超导求解全部禁用多 image；�
 第 7 步使用自身 `nkf/nqf`，默认 `mp_mesh_k=true`、`mp_mesh_q=false`；允许显式完整 k 网格，但矩阵元交付要求完整 q 网格，`mp_mesh_q=true` 在执行前报错。两个约化开关不能同时开启；布尔字段不接受字符串或数字。
 
 本组完整原生 `freq` 用于 DOS 绘图，按第 4 步 workflow 的 `phonon_sigma_cm1`（默认 10 cm⁻¹）作 Gaussian 统计，保留负频率和零值。各组保存输入决定自身网格，不用当前配置解释历史组。第 7 步完成科学后自动绘图，显式 `--plot` 只读重绘全部已有组；失败保留科学，普通推进不自动重试。
-
 
 ## 声子 q 点目录与分组
 

@@ -4,7 +4,7 @@
 JSON 配置可用于未安装 TOML 解析器的 Python 3.10 环境：
 
 ```json
-{"qe_phonon": {"work_dir": "/absolute/path/to/plot-workspace", "prefix": "Si8P16"}}
+{"qe_phonon": {"work_dir": "/absolute/path/to/plot-workspace", "prefix": "sample"}}
 ```
 
 将示例绝对路径替换为实际工作区，保存到该目录的 `input.json` 后执行：

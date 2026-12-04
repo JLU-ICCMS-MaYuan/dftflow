@@ -20,7 +20,6 @@
 
 - [ ] P0 不把 `qeflow-rust/` 改成已占用的 `qeflow/`；P2/P3 不提前删除仍有反向依赖的 Python 包；P5 才集中切换。
 - [ ] P0 静态 OpenBLAS、spglib、PDF/CIF 和 Linux musl 离线样例构成阻断门；失败不静默替换已确认求解器。
-- [ ] 11 个被忽略的 pytest 文件须纳入 Git；不存在的 `validate_scflow_isif4.py` 不得作为通过证据；参考输入与环境须冻结。
 - [ ] Python 黄金基线与 Rust 集成测试均通过，不以“或”替代；真实性能只记录、不设通过门槛。
 
 ## Issue 与文档治理

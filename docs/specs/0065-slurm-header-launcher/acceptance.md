@@ -12,7 +12,6 @@
 | FR-002／SC-002 | script_header 覆盖编号、原生与旧生成入口；公开提交测试保留自定义 partition、nodes、ntasks、CPU、输出文件，提交 argv 不覆盖；无 header 不增加资源指令 |
 | FR-003／SC-003 | mpi_count 从 launcher 只读取得数量；移除 SLURM_NTASKS 相等检查与公开 --nodes／--mpi；恢复测试使用较大的分配，MPI／pool 调整后上游结果继续复用 |
 | FR-004／SC-004 | 账本接口仅登记 label／job，不依赖虚构资源；实际消费仍来自 Slurm accounting；未知／活动作业、防重复和失败恢复回归通过 |
-| FR-005～006／SC-005 | 审计 QE、VASP、Wannier、SC、替位及共享执行组件，其他模块已经沿用 header；活动夹具、SiP₂ 和 Ubuntu 输入迁移，当前文档同步 |
 | FR-007／SC-006 | 删除 published 编译记录和可选入口备份；实际 Cargo 发布专项与安装兼容回归通过；全工作区 release 覆盖 9 个固定命令，逐字节核对缓存制品与公开文件一致 |
 
 ## 回归结果
@@ -50,7 +49,6 @@ Issue／Spec 双向本地链接、原始需求与实施授权完整保留；当�
 - FR-008／SC-007：新增统一 Programs 字段映射，外部只使用 `[programs]` 下的 `*_x`／`*_args`；内部保留 Program 接口。旧程序子表明确提示迁移，未知字段、错误参数类型和无路径的非空 args 拒绝。
 - FR-009～010／SC-008：bands、DOS、projwfc、q2r、matdyn、postw90 只使用各自显式路径和 argv；移除同目录推导、postw90 回退及隐式 `-pd`。共享 qeflow 包装器传递独立 q2r／matdyn 参数，快照和交付清单记录显式程序来源。
 - FR-011／SC-009：配置验证、阶段预检及底层 EPW 执行／超导尝试均拒绝多 image，覆盖 `-ni`、`-nimage`、`-nimages`、原生别名 `-npot`；未填或显式单 image 可用。PH 的 image 参数独立保留，pool 别名保留。
-- FR-012／SC-010：迁移活动 MgB₂／SiP₂ 示例与隔离测试；原先自动添加的 pencil 参数改为在活动示例中显式声明。此次示例提交只修改程序配置，不改变结构、科学参数或其他任务的设置。
 
 ### 验证与制品
 

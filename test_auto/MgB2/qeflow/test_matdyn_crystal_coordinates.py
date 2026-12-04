@@ -30,12 +30,12 @@ def test_non_cubic_band_input_uses_crystal_coordinates(
     config = get_qe_phonon_parameters_template()
     config["qe_phonon"]["phband"].update(kpath_points=7, q_in_band_form=band_form)
 
-    output = Path(write_matdyn_phband_input(str(tmp_path), config, {"lattice": lattice}, "Si8P16"))
+    output = Path(write_matdyn_phband_input(str(tmp_path), config, {"lattice": lattice}, "sample"))
     namelist, points_text = output.read_text().split("/\n", 1)
     assert namelist.count("q_in_cryst_coord = .true.") == 1
     assert ("q_in_band_form = .true." in namelist) is band_form
-    assert "flfrc = 'Si8P16.fc'" in namelist
-    assert "flfrq = 'Si8P16.phband.freq'" in namelist
+    assert "flfrc = 'sample.fc'" in namelist
+    assert "flfrq = 'sample.phband.freq'" in namelist
 
     lines = points_text.splitlines()
     assert lines[0] == "4"
@@ -48,7 +48,7 @@ def test_non_cubic_band_input_uses_crystal_coordinates(
     reciprocal = 2 * np.pi * np.array(reciprocal_without_2pi)
     cartesian = fractional @ reciprocal
     expected_distances = np.r_[0, np.cumsum(np.linalg.norm(np.diff(cartesian, axis=0), axis=1))]
-    labels = [line.split() for line in (tmp_path / "Si8P16_band.labelinfo.dat").read_text().splitlines()]
+    labels = [line.split() for line in (tmp_path / "sample_band.labelinfo.dat").read_text().splitlines()]
     assert [row[0] for row in labels] == ["G", "Y", "T", "R"]
     assert [int(row[1]) for row in labels] == [1, 8, 15, 22]
     np.testing.assert_allclose([float(row[2]) for row in labels], expected_distances, atol=1e-10, rtol=0)
@@ -62,12 +62,12 @@ def test_non_cubic_band_input_uses_crystal_coordinates(
 def test_phdos_input_contract_is_unchanged(tmp_path):
     config = get_qe_phonon_parameters_template()
     config["qe_phonon"]["phdos"].update(qpoints=[6, 9, 18], ndos=500)
-    output = Path(write_matdyn_phdos_input(str(tmp_path), config, "Si8P16"))
+    output = Path(write_matdyn_phdos_input(str(tmp_path), config, "sample"))
     assert output.read_text() == (
         "&input\n"
         "  asr = 'simple'\n"
-        "  flfrc = 'Si8P16.fc'\n"
-        "  fldos = 'Si8P16.phdos.dat'\n"
+        "  flfrc = 'sample.fc'\n"
+        "  fldos = 'sample.phdos.dat'\n"
         "  dos = .true.\n"
         "  ndos = 500\n"
         "  nk1 = 6\n"

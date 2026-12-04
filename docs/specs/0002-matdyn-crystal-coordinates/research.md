@@ -3,7 +3,6 @@
 - `qeflow/input_deck/kpath.py` 从 KPATH 读取坐标，直接作为路径点；标签距离用这些坐标乘以 `2π * inv(lattice).T` 计算，约定是晶体分数坐标。
 - `qeflow/input_deck/matdyn.py` 原样写入路径，却未声明 `q_in_cryst_coord`。
 - 仓库 QE 源码 `external/q-e/PHonon/PH/matdyn.f90` 明确该参数默认 `.FALSE.`；为真时调用 `cryst_to_cart`。本次只读该源码，不修改外部 QE。
-- SiP2 已有 ISIF4 的 matdyn 输入包含 `.true.`，与其路径约定一致；本次不改归档数据。
 
 ## 决策
 

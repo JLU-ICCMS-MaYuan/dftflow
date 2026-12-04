@@ -42,7 +42,6 @@ python3 test_auto/MgB2/_local_paths.py test_auto/MgB2/local_run
 | `local_run/run_vasp_scf.sh` | 跟踪 | 归档的真实运行命令记录：`vasp_scf` 工作目录内执行 VASP |
 | `local_run/run_vasp_cohp_uniform.sh` | 跟踪 | 归档的真实运行命令记录：`vasp_cohp_uniform` 工作目录内执行 VASP |
 | 各 flow 的 `test_*.py` | 跟踪 | pytest 黄金基线脚本 |
-| `scflow/validate_scflow_isif4.py` | 跟踪 | scflow ISIF4 独立验证脚本 |
 | `MgB2_calc/`、`local_run/` 运行输出 | **不入 Git** | 真实计算产物保留本地磁盘，重算可再生成 |
 
 ## 三、pytest 命令序列
@@ -147,14 +146,7 @@ qe_phonon   -c input_qe.toml        # 声子 split-merge 全流程（ph/q2r/matd
 > 旧名命令与 Rust 家族二进制等价（`argv[0]` 分派）；具体参数以各命令 `--help` 与
 > `docs/specs/0004-dftflow-rust/contracts/` 为准。
 
-## 七、scflow 独立验证脚本
-
-```bash
-# ISIF4 完整验收脚本（读取 Tc-236 等 ISIF4 工作区，输出对照表）
-python3 test_auto/MgB2/scflow/validate_scflow_isif4.py --help
-```
-
-## 八、注意事项
+## 七、注意事项
 
 1. 注入占位符后生成的文件（含真实路径）**不要提交**；提交前用 `git status` 检查，
    `git checkout -- <file>` 可恢复占位符版本。

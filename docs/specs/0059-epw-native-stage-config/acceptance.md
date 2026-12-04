@@ -53,7 +53,6 @@ release 首轮 EPW 287 项通过、5 项失败、11 项既有真实环境用例�
 | `actual_lda_native_nonlinear_diagnostic` | 历史 LDA 独立非线性诊断，不属于当前范围 |
 | `actual_lda_native_tc` | 历史 LDA 两模式 Tc，不属于当前能隙任务 |
 | `numbered_real_legacy_pw_is_read_only` | 需显式指定旧真实工作区，本轮从头计算 |
-| `actual_sip2_fft_evidence_is_read_only_and_rejected`（0060） | 需显式指定 SiP₂ 历史 XML，默认套件只执行隔离 FFT 用例 |
 
 ## 最终回归覆盖与固定构建
 

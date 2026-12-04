@@ -96,7 +96,6 @@
 2. substitutionflow status/workflow 隐式协议多（OUTCAR 启发式探测）。
 3. plotters 非像素级一致（已达成一致，内容等价）。
 4. 静态构建风险：当前 `qf-scflow` 切片尚未链接 OpenBLAS；`spglib`、OpenBLAS 与 PDF 转换必须先通过 Linux musl 完整构建与离线运行门。
-5. 测试资产风险：现有 `test_auto/MgB2/` 的 11 个测试脚本未被 Git 跟踪，文档曾指向不存在的 `validate_scflow_isif4.py`；未冻结基线前不能据此宣称验收通过。
 6. 切换风险：Python `substitutionflow` 导入 `qeflow.common`，多个包导入 `public`；P5 前保留旧目录与可回滚的并行运行环境。
 
 ## 七、Issue 管理口径

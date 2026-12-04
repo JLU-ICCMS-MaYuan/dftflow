@@ -20,10 +20,8 @@
 | `delivery::decay::tests::real_bound_native_decay_files_render_without_scientific_calls` | 需要显式指定真实粗网格回执及全新派生输出目录；只读科学数据 |
 | `foundation::phonon_import::tests::historical_electronic_binding_diagnostic` | 仅供显式指定旧配置的只读接续诊断 |
 | `interpolation::electronic_sampling::tests::real_workspace_wdata_readonly` | 显式提供既有 MgB2 配置，只读检查 wdata，不运行科学程序 |
-| `real_sip2_all_text_stars_convert_without_loss` | 需要本地已复制 SiP2 save；仅解析，不运行科学程序 |
 | `real_electronic_dual_windows_and_pdos` | 需要指定真实 PBE 工作区、新目录及 Slurm 分配；只执行必要 projwfc 后处理 |
 | `actual_lda_coarse_restart_and_wannier` | 依赖本机忽略的真实 LDA 粗网格，只读核验须显式指定 |
-| `actual_sip2_fft_evidence_is_read_only_and_rejected` | 需要显式指定 EPWFLOW_SIP2_EVIDENCE_ROOT；只读历史 XML，不执行计算 |
 | `actual_lda_native_layout` | 需要 EPWFLOW_REAL_QE_ROOT 指向已有 LDA 证据，显式执行只读核验 |
 | `existing_real_qe_data_plot_without_scientific_execution` | 需要显式指定已有真实工作区和新的图像输出目录 |
 | `actual_lda_fine_matrices` | 真实 40³/20³ EPC；须显式配置、预留原共享预算并在 Slurm 中执行 |
@@ -56,8 +54,6 @@
 ## 证据边界
 
 [Tasks](tasks.md) 的本地实现、验证和文档任务已完成，SC-001～014 的证据如上。正常编号运行不再读写被删除的状态树；旧路径只用于固定范围的兼容退出和旧历史清理。科学结果包及其原生数据记录继续保留，不作为另一套调度状态。
-
-源码、受控进程测试、安装和材料科学结果是不同证据。本次没有新增真实 QE／EPW、Slurm 科学提交或材料科学验收结论，没有转换现用 SiP₂／MgB₂ 科学现场，没有更新默认安装或推送。线上 Issue 及远程链接仍由用户管理。原有无关未提交修改按任务开始基线保留。
 
 ## 追加真实重算（2026-10-28）
 
@@ -118,45 +114,6 @@
 
 文档核查：本项设计、总览与示例共 145 个本地 Markdown 链接可达；任务开始时已有的七份无关脏文件逐字节保持不变。仅提交本轮九份文档，不纳入原始科学数据、构建产物或共享账本。
 
-## SiP₂ 迁移命令补充文档（2026-10-28）
-
-按用户批注在 `examples/SiP2/README.md` 末尾追加正式 `--migrate-state` 命令、无提交选项、删除与保留范围、转换后的八日志检查及失败处理。明确“撤下”为删除旧状态及历史，不移动、不自动备份；历史内科学副本随历史删除，当前计算目录、results、声子来源及 imports 保留。没有重写上文历史内容；旧 README 是修改后文件逐字节一致的前缀。
-
-对照 `program::dispatch`、`readable_state::register_config` 与 `legacy_state::finish` 核查真实入口和删除范围。修改所涉文档共 30 个 Bash 代码块通过 `bash -n`，31 个本地链接目标存在，记录在忽略目录 `docs/local/0061-eight-stage-layout-20261028/migration-doc-checks.txt`。只做文档和语法核验，不运行转换、科学程序或 Slurm 提交，不宣称真实 SiP₂ 已转换。
-
-用户追加的八主阶段 TOML 命名由 0061 继续澄清；当前用户要求先列重名字段的实际例子，尚未确认子段方案。本次文档提交不修改配置语法、CLI、实际 TOML 或科学数值，不触及线上 Issue 或推送。
-
-## SiP₂ 旧能带赝势目录兼容修复（2026-10-28）
-
-### 原因与处理
-
-旧 `3.qe-electronic/qe_eband/eband.in` 的 `CONTROL.pseudo_dir` 和 QE XML 仍记录已删除的 `epw-state/attempts/.../pp`。原比较包含目录字符串，使已保存有效结果被判输入冲突。本次保持原始输入和 XML 字节不变，仅在完整输入比较时允许该目录字段位置不同；实际保存 XML 的元素／赝势文件映射与配置一致，保存的 UPF 和当前配置逐个 SHA-256 相等，才能接续。字符串内的空格、注释符与斜杠均保留语义，不能忽略其他原生参数、结构卡或路径变化。
-
-`--migrate-state` 增加已转换电子阶段的显式重验：检查活动／未知任务、历史配置、上游科学状态及批次，复用已有子任务验证和完成登记；不运行输入生成器或科学程序，不提交 Slurm。职责分别归入输入兼容检查和迁移编排，避免第二套完成标记和额外持久状态。
-
-### 受控回归
-
-- release 库测试：61 通过、0 失败、4 项既有真实数据测试忽略；新增引号／注释／空格、重复字段、截断能和 k 路径区别检查。
-- 相关公开进程：八日志、电子／Wannier／粗网格恢复及 NSCF 契约共 23 个用例。首次 22 通过、1 失败：失败发生在 `Case::numbered` 读取临时 `inputepw.toml` 的构造阶段，返回文件不存在，尚未进入产品检查。该用例独立复跑五种失败场景全部通过；保留初次失败和复测日志，不将初次失败算作通过，不推断未证实的文件系统原因。
-- 新增迁移回归验证旧目录不存在时完成重验；保存的赝势缺失／内容改变、截断能、k 路径及依赖批次不符时拒绝。恢复证据后可以重验成功；科学调用、后处理调用、提交记录和原电子目录内容保持不变。
-
-### 正式安装
-
-使用 `scripts/build-native.sh build --release -p epwflow --bins --locked`，覆盖 `bin/epwflow/` 四个入口。实际命令加载 `scripts/env.sh`，解析至仓库正式 `epw_wannier`，帮助信息及四份发布清单的源文件／发布文件 SHA-256 均核对一致。
-
-`epw_wannier` 构建产物 SHA-256：`925feb73cb8c2035b168e7881f5a0c63ae6ec1b2986eb0f306059860c64f92a1`；正式发布 SHA-256：`e89149e59443d6935e0792d381aab781af4b195783456d4a0f5b0578abe63abc`。构建来源为 `bdb9b96` 加本任务源码补丁；安装后未在真实重验期间替换程序。
-
-### SiP₂ 实际无计算验收
-
-在 `examples/SiP2` 使用正式入口执行 `epw_wannier --config "epwinput.toml" --migrate-state`，返回 0，输出“第 3 步旧电子结果已重新核验；科学文件未改写，未提交计算”。第 3 步日志的阶段／科学状态均为“已完成”，问题分区已清除；仍使用 `converted-electronic` 批次和 `0000-config.toml` 计算配置。重复同一命令返回 0，不重复核算或提交。
-
-- 现场 1784 个文件集合保持不变；除八份阶段日志外，1776 个文件的尺寸和修改时间逐项一致。
-- 另比较配置、KPATH、科学输入、XML、UPF、输出日志和能带／DOS 表格等 42 份选定文件，SHA-256 全部一致。未对所有大文件额外执行前后全量哈希；复用检查自身仍按原有规则读取保存树和哈希证据。
-- 原 `eband.in`／XML 保留旧路径，旧 `attempts/` 未重建；Si/P 保存的 UPF 均与当前配置赝势相同。现有 SCF、NSCF、PH 和电子结果均未重算，未执行新 Wannier 或更下游任务。
-- 科学配置 `epwinput.toml` 的 SHA-256 仍为 `fcfa97159645a8c60a15fe82e28e1625341d6d7d1b4fc85345b1716bdb41ff95`；按配置原文版本规则新增逐字节相同的 `0001-config.toml`，原 `0000-config.toml` 不改。八日志更新当前输入版本，第 3 步登记完成，imports 不变。
-
-真实重验存在多次读取保存树的既有性能开销，未将其作为本轮优化。源码／回归、正式安装和现场验证证据留在忽略的 `docs/local/0064-sip2-pseudo-relocation-20261028/`；包含构建／测试日志、两次公开调用输出、发布身份、前后文件清单及最终核验 JSON。README 与 Quickstart 共 30 个 Bash 块语法通过，修改涉及文档的 133 个本地链接目标存在。不操作线上 Issue、不推送。
-
 ## 追加验收：配置原文集中存入 epw-state（2026-10-28）
 
 用户最新要求覆盖此前“在输入旁保存”的位置约定，沿用本项 FR-031～032／SC-016、T024～T027。原始需求完整保存在 Issue 与 Spec，既有引文及历史验收保留。
@@ -183,17 +140,6 @@
 使用 `scripts/build-native.sh build --release -p epwflow --bins --locked`，覆盖仓库 `bin/epwflow/` 四个正式入口。加载 `scripts/env.sh` 后，四个实际命令路径、帮助信息及发布清单的原始构建文件／发布文件 SHA-256 均核对通过。构建来源为 `caa3fa1` 加本轮源码补丁；十份实现文件的哈希保存在本轮本地证据中，安装及现场验收期间不再修改实现或替换二进制。
 
 `epw_wannier` 原始构建 SHA-256：`15831e7d82b65ef9719929a4af333fe7f7b9382b803ca45d58f1436f43e1a4c2`；正式发布 SHA-256：`8ac82cc5abf3f046a223ab6bc8e6454c9925319b2966cc0dc29cb1e594615cba`。四份完整身份及帮助信息见本轮证据的 `release-verification.json` 和对应帮助文本。
-
-### SiP₂ 实际迁移与幂等验收
-
-加载正式环境，在 `examples/SiP2` 两次执行 `epw_wannier --config "epwinput.toml" --migrate-state`，均返回 0。原根目录 `0000-config.toml`、`0001-config.toml` 独立迁入 `epw-state/`，根目录旧位置已移除；编号和原文字节不变，目标不是软链接或硬链接。当前可编辑输入保持原位。
-
-- 迁移前后文件总数均为 1922；授权修改的 README 单列，1892 个输入／科学文件及 19 个 imports 文件的尺寸、修改时间、文件类型逐项不变。另核对 1120 份选定文件的 SHA-256，包含原输入、两份迁移快照、结构、路径及编号计算目录中的科学输入／XML／输出日志，全部一致；不宣称对其余大文件执行了额外全量哈希。
-- 八日志的既有字段逐项核对，只允许配置位置和更新时间变化；新增两份来源记录。阶段科学状态、批次、依赖均保留，第 3 步仍为已完成及 `converted-electronic`，计算配置改指 `epw-state/0000-config.toml`；当前输入版本为 `epw-state/0001-config.toml`。
-- 重复调用未新增 `0002-config.toml`；十个顶层状态文件的 SHA-256 和修改时间与首次迁移结束时一致。迁移前后 Slurm 队列为空，本轮没有 `-s/-r` 科学调用，没有重算 SCF、NSCF、PH、电子参考或 Wannier。
-- 版本 0000 SHA-256 保持 `deba4df68f6e1ffa480d402806cc4ae576b3c0bf04428e66793d61d7853df59e`；版本 0001 与现用输入保持 `fcfa97159645a8c60a15fe82e28e1625341d6d7d1b4fc85345b1716bdb41ff95`。第 1 步来源日志记录原解析目录为 SiP₂ 根目录。
-
-原始证据、首轮失败及复测、最终编译／发布清单、两次实际调用、文件身份与幂等核验 JSON 均保留于本轮本地证据目录。Documentation Impact 已落实到本项全部设计／任务／操作文档、根及模块 README、SiP₂ README 和三份相关 Overview；文档 Bash 语法及本地链接核验通过。线上 Gitee 仍由用户管理，不推送。
 
 ## 2026-11-16：全部程序输出英文
 

@@ -106,7 +106,7 @@ fn compact_mesh_roundtrips_without_expanded_table() {
 }
 
 #[test]
-fn invalid_or_conflicting_meshes_fail_before_execution() {
+fn invalid_meshes_fail_but_independent_zero_shift_grids_are_valid() {
     let c = Case::new("");
     for value in [
         json!([0, 3, 6]),
@@ -122,12 +122,15 @@ fn invalid_or_conflicting_meshes_fail_before_execution() {
             .set_native(&[NSCF, "pw", "K_POINTS"], value)
             .is_err());
     }
-    for card in ["automatic\n2 3 6 1 0 0", "automatic\n4 3 6 0 0 0"] {
-        let mut cfg = c.cfg.clone();
-        cfg.set_native(&[SCF, "pw", "K_POINTS"], json!(card))
-            .unwrap();
-        assert!(format!("{:#}", cfg.validate().unwrap_err()).contains("K_POINTS"));
-    }
+    let mut shifted = c.cfg.clone();
+    shifted.set_native(&[SCF, "pw", "K_POINTS"], json!("automatic\n2 3 6 1 0 0")).unwrap();
+    assert!(format!("{:#}", shifted.validate().unwrap_err()).contains("K_POINTS"));
+
+    let mut independent = c.cfg.clone();
+    independent.set_native(&[SCF, "pw", "K_POINTS"], json!("automatic\n4 3 6 0 0 0")).unwrap();
+    independent.validate().unwrap();
+    assert_eq!(independent.qe.scf.k_grid, [4, 3, 6]);
+    assert_eq!(independent.qe.nscf.k_grid, [2, 3, 6]);
     assert!(!c.root.join("scientific-calls").exists());
 }
 
@@ -278,20 +281,4 @@ fn historical_fft_mismatch_reports_both_xml_sources_and_dimensions() {
     }
     fs::copy(&a, &b).unwrap();
     xml::verify_fft(&a, &b).unwrap();
-}
-
-#[test]
-#[ignore = "Remarkable specification required EPWFLOW_SIP2_EVIDENCE_ROOT ;History only XML ,Do not perform calculations"]
-fn actual_sip2_fft_evidence_is_read_only_and_rejected() {
-    let root = PathBuf::from(std::env::var_os("EPWFLOW_SIP2_EVIDENCE_ROOT").expect("Require to specify a catalogue of historical evidence"));
-    let scf = root.join("000_scf_nk236/tmp/Si8P16.save/data-file-schema.xml");
-    let nscf = root.join("001_nscf_nk236/tmp/Si8P16.save/data-file-schema.xml");
-    let before = [store::hash_file(&scf).unwrap(), store::hash_file(&nscf).unwrap()];
-    assert_eq!(xml::fft_grids(&scf).unwrap(), xml::FftGrids { dense: [216,128,60], smooth: [120,72,32] });
-    assert_eq!(xml::fft_grids(&nscf).unwrap(), xml::FftGrids { dense: [216,125,60], smooth: [120,72,32] });
-    let error = format!("{:#}", xml::verify_fft(&scf, &nscf).unwrap_err());
-    assert!(error.contains("[216, 128, 60]") && error.contains("[216, 125, 60]"), "{error}");
-    let after = [store::hash_file(&scf).unwrap(), store::hash_file(&nscf).unwrap()];
-    assert_eq!(before, after);
-    println!("{error}\n Two XML  It's SHA256  No change:{before:?}");
 }

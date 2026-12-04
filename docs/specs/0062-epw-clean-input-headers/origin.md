@@ -28,8 +28,4 @@ git show bf60776:docs/specs/0059-epw-native-stage-config/contracts/config.md
 
 ## 截图现场保护
 
-只读核对的 `examples/SiP2/1.qe-scf/scf.in` SHA-256：`376bf9d25be5c28ce5d92b82d739c5a9de468adf3f311b0adae2824fc46546ec`。
-
-`examples/SiP2/2.qe-nscf/nscf.in` SHA-256：`f4f7d8400edcd65a1aa1330e91c9b03fa9f6ee925150543fdedff4d82b906de5`。
-
 这些输入已经与现场计算回执绑定，本项不删除或改写它们。新输入生成不再添加注释，不意味着历史文件被静默修改。

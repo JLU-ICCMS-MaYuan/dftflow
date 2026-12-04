@@ -54,7 +54,6 @@ test_auto/MgB2/qeflow/*
 
 test_auto/MgB2/scflow/*
 !test_auto/MgB2/scflow/test_*.py
-!test_auto/MgB2/scflow/validate_scflow_isif4.py
 
 test_auto/MgB2/substitutionflow/*
 !test_auto/MgB2/substitutionflow/test_*.py

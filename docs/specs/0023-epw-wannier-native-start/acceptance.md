@@ -50,7 +50,6 @@ KISS／DRY：复用 EpwConfig、NSCF／Geometry 校验和共享 win 更新器，
 
 当时修改未 Git commit、未推送：AGENTS.md 要求验证失败或修改未完成时不得提交，所要求的完整公开原生验证仍受外部条件阻塞。后续须在可启动且可分配的 amd7513 节点，通过公开 epw_wannier --stage wannier -s 完成 W90／postw90 和图像／收据核验，再完成范围检查及自动提交；不手改历史脚本，不盲目清锁，不自动重复提交失败节点。
 
-
 ## 0027 指定目录的最终公开验收
 
 早期集群启动限制已解除。在用户新指定的 run/epwflow 工作区，以 ../POSCAR 和本目录 epwinput.toml，经规范构建安装后的公开命令提交作业 1314551，COMPLETED/0:0，12 节点秒。原生 Wannier、独立 W90/postw90 均完成；拟合 78 份、后处理 4 份输出与绑定哈希全部一致，两张 PNG 已实际查看，DOS CSV 2984 行与原生数值差不超过 5.1e-13，倍率为 1。原生零退出失败、失败续算、并发冻结和上游身份保护均由完整回归覆盖；最新协议统计与安装证据见 [0027 验收](../0027-mgb2-epwflow-example-debug/acceptance.md)。
@@ -59,13 +58,7 @@ KISS／DRY：复用 EpwConfig、NSCF／Geometry 校验和共享 win 更新器，
 
 ## 2026-10-27：500 轮与未收敛诊断
 
-源配置缺省迭代数为 500，EPW 继承同次 Wannier90 迭代数；显式值仍有效。SiP₂ `epwinput.toml` 的 EPW／Wannier90 两处 `num_iter` 为 500，投影为 `Si:s,p`、`P:s,p`。未修改既有 `.win`、`.in`、检查点、MMN 或科学日志。
-
 未收敛拟合的科学检查仍失败，但先输出 `5.epw-wannier/diagnostics/` 中的能带对比和 spread 曲线，附 CSV、图参、实际输入与来源快照。`epw_wannier --config ... --plot` 在没有 `--results` 时只从当前现场重绘；原有带 `--results` 的结果包重绘保留。未完整输出能带的现场先交付已有 spread 曲线，并在 `diagnostic.json` 记录缺项。诊断不创建 `completion.json`，也不以图像代替科学收敛。
-
-实际从终态 `FAILED/1` 的 SiP₂ 作业 1380018 读取 `_band.dat`、`_band.kpt`、`.win`、`.wout` 及既有 QE XML，已输出 `wannier-fit.png`、`wannier-fit-near-fermi.png`、`wannier-spread.png`；近费米图已实际查看。三张图属于旧 `sp3 / 5000` 模型，未冒充新 `s,p / 500` 结果，没有重算 SCF、NSCF、PH 或 Wannier。
-
-实际 EPW 输出同时记录 96 条带与 96 个 Wannier 函数；不存在额外能带供解纠缠选择子空间。W90 日志没有能窗采用记录，诊断的四色边界来自实际 `.win`，报告和图注均保留这个来源区别。不能从未收敛或图像近似重合单独断定窗口设置或局域化已经合格。
 
 诊断同时兼容历史固定采样和高对称端点两种现场。新格式从实际 `.win` 恢复端点，并复用原生 `kpt / labelinfo` 的坐标校验；两侧保留各自实际采样点数，不要求未收敛 Wannier 输出每一个 QE 点，也不缩放横轴。旧格式继续读取已保存的采样决定。两种格式均不修改科学原始文件。
 
